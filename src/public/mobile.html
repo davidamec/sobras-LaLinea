@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sobras · Taller</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0f1115">
+</head>
+<body>
+<header>
+  <span>📋 Sobras</span>
+  <button class="lk" id="salir">Salir</button>
+</header>
+
+<div class="wrap">
+  <!-- REGISTRAR -->
+  <div id="sec-reg">
+    <div class="card">
+      <h2>Nueva sobra</h2>
+      <label for="color">Color</label>
+      <input id="color" list="colores" placeholder="Ej: Blanco">
+      <datalist id="colores"></datalist>
+      <div class="row">
+        <div><label for="grosor">Grosor (mm)</label>
+          <select id="grosor"><option>15</option><option>18</option><option>25</option></select></div>
+        <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
+      </div>
+      <div class="row">
+        <div><label for="largo">Largo (mm)</label><input id="largo" type="number" inputmode="decimal"></div>
+        <div><label for="ancho">Ancho (mm)</label><input id="ancho" type="number" inputmode="decimal"></div>
+      </div>
+      <label for="estado">Estado</label>
+      <select id="estado">
+        <option value="disponible">Disponible (venta rápida)</option>
+        <option value="reservada">Reservada (proyecto serio)</option>
+        <option value="bloqueada">Bloqueada (no usar)</option>
+      </select>
+      <div id="motivo-wrap" class="hide"><label for="motivo">Motivo</label><input id="motivo"></div>
+      <label style="margin-top:12px"><input type="checkbox" id="por_refilar" style="width:auto;margin-right:6px">Necesita refilado</label>
+      <div id="refilado-box" class="refilado-box hide">
+        <h3>Milímetros a refilar por lado</h3>
+        <div class="row"><div><label for="refilar_izq">Izquierda</label><input id="refilar_izq" type="number" value="0"></div>
+          <div><label for="refilar_der">Derecha</label><input id="refilar_der" type="number" value="0"></div></div>
+        <div class="row"><div><label for="refilar_sup">Superior</label><input id="refilar_sup" type="number" value="0"></div>
+          <div><label for="refilar_inf">Inferior</label><input id="refilar_inf" type="number" value="0"></div></div>
+      </div>
+      <label for="nota_estado">Nota (golpes, fallas)</label><input id="nota_estado">
+      <label for="ubicacion">Ubicación</label><input id="ubicacion">
+      <button style="width:100%;margin-top:14px" id="guardar">Guardar sobra</button>
+    </div>
+  </div>
+
+  <!-- INVENTARIO -->
+  <div id="sec-inv" class="hide">
+    <div class="card">
+      <h2>Inventario</h2>
+      <div class="row">
+        <div><label for="f-color">Color</label><select id="f-color"><option value="">Todos</option></select></div>
+        <div><label for="f-estado">Estado</label><select id="f-estado">
+          <option value="">Todos</option><option value="disponible">Disponible</option>
+          <option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option></select></div>
+      </div>
+      <div id="lista" style="margin-top:10px"></div>
+    </div>
+  </div>
+</div>
+
+<nav class="bottomnav">
+  <button id="nav-reg" class="active">➕ Registrar</button>
+  <button id="nav-inv">📦 Inventario</button>
+</nav>
+
+<script src="/js/common.js"></script>
+<script src="/js/mobile.js"></script>
+</body>
+</html>

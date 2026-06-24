@@ -1,0 +1,6 @@
+node_modules/
+.env
+src/public/uploads/*
+!src/public/uploads/.gitkeep
+*.db
+__pycache__/

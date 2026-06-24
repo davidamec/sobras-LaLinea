@@ -1,0 +1,17 @@
+services:
+  sobras:
+    build: .
+    container_name: sobras
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:3600:3600"   # solo localhost; Nginx hace el proxy
+    networks:
+      - servicios_default
+    volumes:
+      - ./src/public/img:/app/src/public/img
+      - ./src/public/uploads:/app/src/public/uploads
+
+networks:
+  servicios_default:
+    external: true

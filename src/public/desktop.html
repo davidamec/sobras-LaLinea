@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uso de Sobras · Escritorio</title>
+<link rel="stylesheet" href="/css/style.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0f1115">
+</head>
+<body>
+<header>
+  <span>🪚 Uso de Sobras <span class="sub">· estación de trabajo</span></span>
+  <button class="lk" id="salir">Salir</button>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <button id="tab-opt" class="active">Optimizar cortes</button>
+    <button id="tab-inv">Inventario</button>
+  </div>
+
+  <!-- OPTIMIZAR -->
+  <div id="sec-opt">
+    <div class="grid2">
+      <div class="card">
+        <h2>Diseño a cortar</h2>
+        <div class="row">
+          <div><label for="o-color">Color</label><select id="o-color"></select></div>
+          <div><label for="o-grosor">Grosor</label><select id="o-grosor"></select></div>
+        </div>
+        <p class="muted" id="o-stock" style="margin:8px 0 4px"></p>
+        <h3 style="margin-top:14px">Piezas requeridas</h3>
+        <table><thead><tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Rota</th><th></th></tr></thead>
+          <tbody id="piezas"></tbody></table>
+        <button class="ghost mini" style="margin-top:8px" id="add-pieza">+ Añadir pieza</button>
+        <div class="row" style="margin-top:14px">
+          <div style="flex:0 0 120px"><label for="kerf">Sierra (mm)</label><input id="kerf" type="number" value="4"></div>
+          <div style="display:flex;align-items:flex-end"><button style="width:100%" id="btn-opt">Optimizar</button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Plan de corte</h2>
+        <div id="plan"><p class="muted">Define las piezas y pulsa Optimizar.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INVENTARIO -->
+  <div id="sec-inv" class="hide">
+    <div class="grid2">
+      <div class="card">
+        <h2>Registrar sobra</h2>
+        <label for="color">Color</label><input id="color" list="colores"><datalist id="colores"></datalist>
+        <div class="row">
+          <div><label for="grosor">Grosor</label><select id="grosor"><option>15</option><option>18</option><option>25</option></select></div>
+          <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
+        </div>
+        <div class="row">
+          <div><label for="largo">Largo (mm)</label><input id="largo" type="number"></div>
+          <div><label for="ancho">Ancho (mm)</label><input id="ancho" type="number"></div>
+        </div>
+        <label for="estado">Estado</label>
+        <select id="estado">
+          <option value="disponible">Disponible (venta rápida)</option>
+          <option value="reservada">Reservada (proyecto serio)</option>
+          <option value="bloqueada">Bloqueada (no usar)</option>
+        </select>
+        <div id="motivo-wrap" class="hide"><label for="motivo">Motivo</label><input id="motivo"></div>
+        <label style="margin-top:12px"><input type="checkbox" id="por_refilar" style="width:auto;margin-right:6px">Necesita refilado</label>
+        <div id="refilado-box" class="refilado-box hide">
+          <h3>Milímetros por lado</h3>
+          <div class="row"><div><label for="refilar_izq">Izq</label><input id="refilar_izq" type="number" value="0"></div>
+            <div><label for="refilar_der">Der</label><input id="refilar_der" type="number" value="0"></div></div>
+          <div class="row"><div><label for="refilar_sup">Sup</label><input id="refilar_sup" type="number" value="0"></div>
+            <div><label for="refilar_inf">Inf</label><input id="refilar_inf" type="number" value="0"></div></div>
+        </div>
+        <label for="nota_estado">Nota</label><input id="nota_estado">
+        <label for="ubicacion">Ubicación</label><input id="ubicacion">
+        <button style="width:100%;margin-top:14px" id="guardar">Guardar</button>
+      </div>
+      <div class="card">
+        <h2>Inventario</h2>
+        <div class="row">
+          <div><label for="f-color">Color</label><select id="f-color"><option value="">Todos</option></select></div>
+          <div><label for="f-estado">Estado</label><select id="f-estado">
+            <option value="">Todos</option><option value="disponible">Disponible</option>
+            <option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option></select></div>
+        </div>
+        <table style="margin-top:10px"><thead><tr><th>Medida</th><th>Color/Gr.</th><th>Estado</th><th></th></tr></thead>
+          <tbody id="lista"></tbody></table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="/js/common.js"></script>
+<script src="/js/desktop.js"></script>
+</body>
+</html>
