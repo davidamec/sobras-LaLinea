@@ -97,8 +97,8 @@ function addPieza(n = '', l = '', a = '', cant = '1') {
   const tr = document.createElement('tr');
   const mk = (type, val, w) => { const td = document.createElement('td'); const i = document.createElement('input');
     i.type = type; i.value = val; if (w) i.style.width = w; td.appendChild(i); tr.appendChild(td); return i; };
-  mk('text', n).placeholder = 'lateral';
-  mk('number', l, '75px'); mk('number', a, '75px'); mk('number', cant, '55px');
+  mk('text', n, '64px').placeholder = 'lateral';
+  mk('number', l, '58px'); mk('number', a, '58px'); mk('number', cant, '46px');
   const tdc = document.createElement('td'); tdc.style.textAlign = 'center';
   const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = true; chk.style.width = 'auto';
   tdc.appendChild(chk); tr.appendChild(tdc);

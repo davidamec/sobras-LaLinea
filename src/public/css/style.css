@@ -58,6 +58,10 @@ svg .panel{fill:#0c0f14;stroke:#3a4150;stroke-width:1.5}
 svg .pieza{fill:#1e3a8a;stroke:#60a5fa;stroke-width:1}
 svg .resto{fill:#11151c;stroke:#374151;stroke-width:1;stroke-dasharray:4 3}
 svg text{fill:#e6e8ec}
+/* Tabla de piezas compacta (que no se salga de la tarjeta) */
+#piezas td{padding:6px 3px}
+#piezas input{padding:7px 6px;font-size:14px}
+#piezas input[type=checkbox]{width:18px;height:18px;margin:0}
 .tabs,.bottomnav{display:flex;gap:8px}
 .tabs{margin-bottom:14px}
 .tabs button{background:transparent;color:var(--ink);border:1px solid var(--line)}

@@ -27,20 +27,24 @@ cd ~/apps && git clone https://github.com/davidamec/sobras-LaLinea.git sobras &&
 # 3. Construir la imagen (trae Node + Python + opcut)
 docker compose build
 
-# 4. Generar el hash de la contraseña de David y pegarlo en db/init.sql
-docker compose run --rm sobras node scripts/hash-password.js "TU_CLAVE_DE_DAVID"
-#   -> copia el hash y reemplaza __HASH_DAVID__ en db/init.sql
+# 4. Crear el .env (docker compose lo exige para cualquier comando).
+#    Se rellena de verdad en el paso 7; por ahora basta con que exista.
+cp .env.example .env
 
-# 5. Cargar el esquema
+# 5. Generar el hash de la contraseña de David y pegarlo en db/init.sql
+docker compose run --rm sobras node scripts/hash-password.js "TU_CLAVE_DE_DAVID"
+#   -> copia el hash y reemplaza __HASH_DAVID__ en db/init.sql (nano db/init.sql)
+
+# 6. Cargar el esquema
 docker exec -i servicios-postgres-n8n-1 psql -U n8n -d sobras < db/init.sql
 
-# 6. Variables de entorno
-cp .env.example .env && nano .env
+# 7. Rellenar las variables de entorno reales
+nano .env
 #   PGPASSWORD = (password real de n8n)
 #   SESSION_SECRET = cadena larga aleatoria (ej: openssl rand -hex 32)
 #   PGDATABASE=sobras, PGUSER=n8n, PGHOST=servicios-postgres-n8n-1
 
-# 7. Levantar
+# 8. Levantar
 docker compose up -d --build
 docker logs -f sobras   # debe decir "Sobras escuchando en :3600"
 ```
