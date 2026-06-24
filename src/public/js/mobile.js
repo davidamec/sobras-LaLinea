@@ -30,13 +30,13 @@ g('guardar').addEventListener('click', async () => {
 });
 
 async function refrescarColores() {
-  const cols = await API.colores();
-  const dl = g('colores'); dl.textContent = '';
+  const n = await llenarSelectColor(g('color'), g('color').value);
+  const cat = await API.catalogoColores();
   const fc = g('f-color'); fc.innerHTML = '<option value="">Todos</option>';
-  Object.keys(cols).forEach((c) => {
-    const o = document.createElement('option'); o.value = c; dl.appendChild(o);
-    const o2 = document.createElement('option'); o2.value = c; o2.textContent = c; fc.appendChild(o2);
+  cat.forEach((c) => {
+    const o = document.createElement('option'); o.value = c.nombre; o.textContent = c.nombre; fc.appendChild(o);
   });
+  return n;
 }
 
 async function cargarInv() {

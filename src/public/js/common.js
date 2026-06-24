@@ -23,6 +23,31 @@ window.API = {
     return r.json();
   },
   async logout() { await fetch('/auth/logout', { method: 'POST' }); location.href = '/login'; },
+  // Catálogo de colores
+  async catalogoColores() { const r = await fetch('/api/colores'); return r.json(); },
+  async crearColor(c) {
+    const r = await fetch('/api/colores', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
+    return r.json();
+  },
+  async borrarColor(id) { return fetch('/api/colores/' + id, { method: 'DELETE' }); },
+};
+
+// Rellena un <select> de color con el catálogo. Devuelve cuántos hay.
+window.llenarSelectColor = async function (sel, valorActual) {
+  const cat = await API.catalogoColores();
+  sel.textContent = '';
+  if (!cat.length) {
+    const o = document.createElement('option'); o.value = '';
+    o.textContent = '— crea un color primero —'; sel.appendChild(o);
+    return 0;
+  }
+  cat.forEach((c) => {
+    const o = document.createElement('option'); o.value = c.nombre; o.textContent = c.nombre;
+    if (valorActual && c.nombre === valorActual) o.selected = true;
+    sel.appendChild(o);
+  });
+  return cat.length;
 };
 
 window.toast = function (msg) {

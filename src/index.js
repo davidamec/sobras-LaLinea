@@ -11,6 +11,7 @@ const { requireAuth } = require('./middleware/auth');
 const authRoutes = require('./routes/auth');
 const sobrasRoutes = require('./routes/sobras');
 const optimizarRoutes = require('./routes/optimizar');
+const coloresRoutes = require('./routes/colores');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3600', 10);
@@ -69,6 +70,7 @@ app.use('/auth', loginLimiter, authRoutes);
 app.use('/api', apiLimiter, requireAuth);
 app.use('/api/sobras', sobrasRoutes);
 app.use('/api/optimizar', optimizarRoutes);
+app.use('/api/colores', coloresRoutes);
 
 // Detección de dispositivo -> sirve la vista correspondiente.
 const MOBILE_RE = /Mobi|Android|iPhone|iPod|IEMobile|BlackBerry|Opera Mini/i;

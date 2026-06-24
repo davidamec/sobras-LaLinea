@@ -18,6 +18,7 @@
   <div class="tabs">
     <button id="tab-opt" class="active">Optimizar cortes</button>
     <button id="tab-inv">Inventario</button>
+    <button id="tab-col">Colores</button>
   </div>
 
   <!-- OPTIMIZAR -->
@@ -51,7 +52,7 @@
     <div class="grid2">
       <div class="card">
         <h2>Registrar sobra</h2>
-        <label for="color">Color</label><input id="color" list="colores"><datalist id="colores"></datalist>
+        <label for="color">Color</label><select id="color"></select>
         <div class="row">
           <div><label for="grosor">Grosor</label><select id="grosor"><option>15</option><option>18</option><option>25</option></select></div>
           <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
@@ -89,6 +90,26 @@
         </div>
         <table style="margin-top:10px"><thead><tr><th>Medida</th><th>Color/Gr.</th><th>Estado</th><th></th></tr></thead>
           <tbody id="lista"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- COLORES (catálogo) -->
+  <div id="sec-col" class="hide">
+    <div class="grid2">
+      <div class="card">
+        <h2>Nuevo color</h2>
+        <label for="c-nombre">Nombre del color</label>
+        <input id="c-nombre" placeholder="Ej: Blanco, Wengué, Nogal">
+        <label for="c-costo">Costo del tablero (opcional)</label>
+        <input id="c-costo" type="number" inputmode="decimal" placeholder="Se madura después">
+        <button style="width:100%;margin-top:14px" id="c-guardar">Agregar color</button>
+        <p class="muted" style="margin-top:10px">Los colores que crees aquí son los que aparecen al registrar sobras.</p>
+      </div>
+      <div class="card">
+        <h2>Colores configurados</h2>
+        <table><thead><tr><th>Color</th><th>Costo</th><th></th></tr></thead>
+          <tbody id="c-lista"></tbody></table>
       </div>
     </div>
   </div>

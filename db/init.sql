@@ -18,6 +18,14 @@ CREATE TABLE IF NOT EXISTS usuarios (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Catálogo de colores (con costo opcional, se madura después)
+CREATE TABLE IF NOT EXISTS colores (
+  id         serial PRIMARY KEY,
+  nombre     text UNIQUE NOT NULL,
+  costo      numeric,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
 -- Sobras (inventario de retales de melamina)
 CREATE TABLE IF NOT EXISTS sobras (
   id           serial PRIMARY KEY,

@@ -4,13 +4,17 @@ let COLORES = {};
 function ver(s) {
   g('sec-opt').classList.toggle('hide', s !== 'opt');
   g('sec-inv').classList.toggle('hide', s !== 'inv');
+  g('sec-col').classList.toggle('hide', s !== 'col');
   g('tab-opt').classList.toggle('active', s === 'opt');
   g('tab-inv').classList.toggle('active', s === 'inv');
-  if (s === 'inv') cargarInv();
+  g('tab-col').classList.toggle('active', s === 'col');
+  if (s === 'inv') { refrescarColores(); cargarInv(); }
   if (s === 'opt') cargarColoresOpt();
+  if (s === 'col') cargarColores();
 }
 g('tab-opt').addEventListener('click', () => ver('opt'));
 g('tab-inv').addEventListener('click', () => ver('inv'));
+g('tab-col').addEventListener('click', () => ver('col'));
 g('salir').addEventListener('click', () => API.logout());
 
 g('estado').addEventListener('change', () => {
@@ -32,14 +36,15 @@ g('guardar').addEventListener('click', async () => {
   refrescarColores(); cargarInv();
 });
 
+// Llena el <select> de color del registro (catálogo) y el filtro f-color.
 async function refrescarColores() {
-  const cols = await API.colores();
-  const dl = g('colores'); dl.textContent = '';
+  const n = await llenarSelectColor(g('color'), g('color').value);
+  const cat = await API.catalogoColores();
   const fc = g('f-color'); fc.innerHTML = '<option value="">Todos</option>';
-  Object.keys(cols).forEach((c) => {
-    const o = document.createElement('option'); o.value = c; dl.appendChild(o);
-    const o2 = document.createElement('option'); o2.value = c; o2.textContent = c; fc.appendChild(o2);
+  cat.forEach((c) => {
+    const o = document.createElement('option'); o.value = c.nombre; o.textContent = c.nombre; fc.appendChild(o);
   });
+  return n;
 }
 
 async function cargarInv() {
@@ -127,7 +132,40 @@ g('btn-opt').addEventListener('click', async () => {
   dibujarPlan(plan, g('plan'));
 });
 
+// ---- Colores (catálogo) ----
+async function cargarColores() {
+  const cat = await API.catalogoColores();
+  const tb = g('c-lista'); tb.textContent = '';
+  if (!cat.length) { tb.innerHTML = '<tr><td colspan="3" class="muted">Aún no hay colores. Crea el primero.</td></tr>'; return; }
+  cat.forEach((c) => {
+    const tr = document.createElement('tr');
+    const t1 = document.createElement('td'); t1.textContent = c.nombre;
+    const t2 = document.createElement('td'); t2.textContent = (c.costo != null && c.costo !== '') ? ('$' + c.costo) : '—';
+    const t3 = document.createElement('td');
+    const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
+    del.addEventListener('click', async () => {
+      const r = await API.borrarColor(c.id);
+      if (r.status === 409) { const j = await r.json(); toast(j.error); return; }
+      cargarColores(); refrescarColores();
+    });
+    t3.appendChild(del);
+    tr.append(t1, t2, t3); tb.appendChild(tr);
+  });
+}
+g('c-guardar').addEventListener('click', async () => {
+  const nombre = g('c-nombre').value.trim();
+  if (!nombre) { toast('Escribe el nombre del color'); return; }
+  const costoRaw = g('c-costo').value;
+  const body = { nombre, costo: costoRaw === '' ? null : parseFloat(costoRaw) };
+  const r = await API.crearColor(body);
+  if (r && r.error) { toast(r.error); return; }
+  toast('Color agregado ✓');
+  g('c-nombre').value = ''; g('c-costo').value = '';
+  cargarColores(); refrescarColores();
+});
+
 // init
+refrescarColores();
 cargarColoresOpt();
 addPieza('lateral', 800, 250, '2'); addPieza('tapa', 600, 250, '1');
 addPieza('base', 600, 250, '1'); addPieza('balda', 570, 250, '3');
