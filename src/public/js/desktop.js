@@ -1,7 +1,10 @@
 const g = (id) => document.getElementById(id);
 
+// Registro que se está editando en cada formulario (null = creando nuevo).
+const editId = { mat: null, sob: null, tab: null, mar: null };
+
 // ---- Navegación ----
-const SECCIONES = ['opt', 'sob', 'tab', 'mat'];
+const SECCIONES = ['opt', 'sob', 'tab', 'mat', 'mar'];
 function ver(s) {
   SECCIONES.forEach((x) => {
     g('sec-' + x).classList.toggle('hide', x !== s);
@@ -10,7 +13,8 @@ function ver(s) {
   if (s === 'opt') cargarMaterialesOpt();
   if (s === 'sob') { refrescarMateriales(); cargarInv(); }
   if (s === 'tab') { refrescarMateriales(); cargarTableros(); }
-  if (s === 'mat') cargarMateriales();
+  if (s === 'mat') { llenarSelectMarca(g('m-marca'), g('m-marca').value); cargarMateriales(); }
+  if (s === 'mar') cargarMarcas();
 }
 SECCIONES.forEach((x) => g('tab-' + x).addEventListener('click', () => ver(x)));
 g('salir').addEventListener('click', () => API.logout());
@@ -40,33 +44,57 @@ async function cargarMateriales() {
     const t1 = document.createElement('td'); t1.textContent = m.nombre + (m.tiene_veta ? ' 🪵' : '');
     const t2 = document.createElement('td'); t2.textContent = m.precio_m2 != null ? ('$' + Number(m.precio_m2).toFixed(2)) : '—';
     const t3 = document.createElement('td'); t3.textContent = (m.largo && m.ancho) ? (Math.round(m.largo) + '×' + Math.round(m.ancho)) : '—';
-    const t4 = document.createElement('td');
+    const t4 = document.createElement('td'); t4.style.whiteSpace = 'nowrap';
+    const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
+    ed.addEventListener('click', () => editarMaterialForm(m));
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
     del.addEventListener('click', async () => {
       const r = await API.borrarMaterial(m.id);
       if (r.status === 409) { const j = await r.json(); toast(j.error); return; }
       cargarMateriales();
     });
-    t4.appendChild(del);
+    t4.append(ed, del);
     tr.append(t1, t2, t3, t4); tb.appendChild(tr);
   });
 }
+async function editarMaterialForm(m) {
+  await llenarSelectMarca(g('m-marca'), m.marca_id || '');
+  g('m-color').value = m.color || '';
+  g('m-grosor').value = m.grosor;
+  g('m-precio').value = m.precio_m2 != null ? m.precio_m2 : '';
+  g('m-largo').value = m.largo != null ? Math.round(m.largo) : '';
+  g('m-ancho').value = m.ancho != null ? Math.round(m.ancho) : '';
+  g('m-veta').checked = !!m.tiene_veta;
+  editId.mat = m.id;
+  g('m-titulo').textContent = 'Editar material';
+  g('m-guardar').textContent = 'Guardar cambios';
+  g('m-cancelar').classList.remove('hide');
+}
+function resetMaterialForm() {
+  editId.mat = null;
+  ['m-color', 'm-precio', 'm-largo', 'm-ancho'].forEach((i) => (g(i).value = ''));
+  g('m-veta').checked = false;
+  if (g('m-marca').options.length) g('m-marca').selectedIndex = 0;
+  g('m-titulo').textContent = 'Nuevo material';
+  g('m-guardar').textContent = 'Agregar material';
+  g('m-cancelar').classList.add('hide');
+}
+g('m-cancelar').addEventListener('click', resetMaterialForm);
 g('m-guardar').addEventListener('click', async () => {
-  const marca = g('m-marca').value.trim();
   const color = g('m-color').value.trim();
   if (!color) { toast('Falta el color'); return; }
   const body = {
-    marca, color, grosor: parseInt(g('m-grosor').value, 10),
+    marca_id: g('m-marca').value ? parseInt(g('m-marca').value, 10) : null,
+    color, grosor: parseInt(g('m-grosor').value, 10),
     precio_m2: g('m-precio').value === '' ? null : parseFloat(g('m-precio').value),
     largo: g('m-largo').value === '' ? null : parseFloat(g('m-largo').value),
     ancho: g('m-ancho').value === '' ? null : parseFloat(g('m-ancho').value),
     tiene_veta: g('m-veta').checked,
   };
-  const r = await API.crearMaterial(body);
+  const r = editId.mat ? await API.editarMaterial(editId.mat, body) : await API.crearMaterial(body);
   if (r && r.error) { toast(r.error); return; }
-  toast('Material agregado ✓');
-  ['m-marca', 'm-color', 'm-precio', 'm-largo', 'm-ancho'].forEach((i) => (g(i).value = ''));
-  g('m-veta').checked = false;
+  toast(editId.mat ? 'Material actualizado ✓' : 'Material agregado ✓');
+  resetMaterialForm();
   cargarMateriales();
 });
 
@@ -75,14 +103,45 @@ g('por_refilar').addEventListener('change', () => {
   g('refilado-box').classList.toggle('hide', !g('por_refilar').checked);
 });
 g('material').addEventListener('change', actualizarVetaHint);
+async function editarSobraForm(s) {
+  await llenarSelectMaterial(g('material'), s.material_id);
+  g('largo').value = Math.round(s.largo);
+  g('ancho').value = Math.round(s.ancho);
+  g('cantidad').value = s.cantidad;
+  g('estado').value = s.estado;
+  g('por_refilar').checked = !!s.por_refilar;
+  g('refilado-box').classList.toggle('hide', !s.por_refilar);
+  g('refilar_izq').value = s.refilar_izq || 0;
+  g('refilar_der').value = s.refilar_der || 0;
+  g('refilar_sup').value = s.refilar_sup || 0;
+  g('refilar_inf').value = s.refilar_inf || 0;
+  g('nota_estado').value = s.nota_estado || '';
+  g('ubicacion').value = s.ubicacion || '';
+  actualizarVetaHint();
+  editId.sob = s.id;
+  g('s-titulo').textContent = 'Editar sobra';
+  g('guardar').textContent = 'Guardar cambios';
+  g('s-cancelar').classList.remove('hide');
+  window.scrollTo(0, 0);
+}
+function resetSobraForm() {
+  editId.sob = null;
+  ['largo', 'ancho', 'nota_estado', 'ubicacion'].forEach((i) => (g(i).value = ''));
+  g('cantidad').value = 1; g('estado').value = 'disponible';
+  g('por_refilar').checked = false; g('refilado-box').classList.add('hide');
+  g('s-titulo').textContent = 'Registrar sobra';
+  g('guardar').textContent = 'Guardar sobra';
+  g('s-cancelar').classList.add('hide');
+}
+g('s-cancelar').addEventListener('click', resetSobraForm);
 g('guardar').addEventListener('click', async () => {
   const s = leerFormSobra(g);
   const err = validarSobra(s);
   if (err) { toast(err); return; }
-  const r = await API.crear(s);
+  const r = editId.sob ? await API.editar(editId.sob, s) : await API.crear(s);
   if (r && r.error) { toast('Error: ' + r.error); return; }
-  toast('Sobra guardada ✓');
-  ['largo', 'ancho', 'nota_estado', 'ubicacion'].forEach((i) => (g(i).value = ''));
+  toast(editId.sob ? 'Sobra actualizada ✓' : 'Sobra guardada ✓');
+  resetSobraForm();
   cargarInv();
 });
 g('f-material').addEventListener('change', cargarInv);
@@ -94,7 +153,7 @@ async function cargarInv() {
   if (g('f-estado').value) p.estado = g('f-estado').value;
   const list = await API.listar(p);
   const tb = g('lista'); tb.textContent = '';
-  if (!list.length) { tb.innerHTML = '<tr><td colspan="7" class="muted">Sin sobras.</td></tr>'; g('sob-total').textContent = ''; g('sel-all').checked = false; return; }
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="8" class="muted">Sin sobras.</td></tr>'; g('sob-total').textContent = ''; g('sel-all').checked = false; return; }
   let total = 0;
   list.forEach((s) => {
     if (s.costo_total != null) total += Number(s.costo_total);
@@ -109,11 +168,14 @@ async function cargarInv() {
     const td3 = document.createElement('td'); td3.textContent = fmtMoneda(s.costo_total);
     const td4 = document.createElement('td');
     const b = document.createElement('span'); b.className = 'badge ' + s.estado; b.textContent = s.estado; td4.appendChild(b);
-    const td5 = document.createElement('td');
+    const tdf = document.createElement('td'); tdf.textContent = fmtFecha(s.created_at);
+    const td5 = document.createElement('td'); td5.style.whiteSpace = 'nowrap';
+    const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
+    ed.addEventListener('click', () => editarSobraForm(s));
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
     del.addEventListener('click', async () => { await API.borrar(s.id); cargarInv(); });
-    td5.appendChild(del);
-    tr.append(tdc, tdcod, td1, td2, td3, td4, td5); tb.appendChild(tr);
+    td5.append(ed, del);
+    tr.append(tdc, tdcod, td1, td2, td3, td4, tdf, td5); tb.appendChild(tr);
   });
   g('sob-total').textContent = 'Valor total del inventario de sobras: ' + fmtMoneda(Math.round(total * 100) / 100);
 }
@@ -166,6 +228,32 @@ g('t-completa').addEventListener('change', () => {
   aplicarCompleta();
 });
 g('t-material').addEventListener('change', () => { if (g('t-completa').checked) aplicarCompleta(); });
+async function editarTableroForm(t) {
+  await llenarSelectMaterial(g('t-material'), t.material_id);
+  g('t-completa').checked = false;
+  g('t-largo').readOnly = false; g('t-ancho').readOnly = false;
+  g('t-largo').value = Math.round(t.largo);
+  g('t-ancho').value = Math.round(t.ancho);
+  g('t-cantidad').value = t.cantidad;
+  g('t-estado').value = t.estado;
+  g('t-ubicacion').value = t.ubicacion || '';
+  g('t-notas').value = t.notas || '';
+  editId.tab = t.id;
+  g('t-titulo').textContent = 'Editar tablero';
+  g('t-guardar').textContent = 'Guardar cambios';
+  g('t-cancelar').classList.remove('hide');
+  window.scrollTo(0, 0);
+}
+function resetTableroForm() {
+  editId.tab = null;
+  ['t-largo', 't-ancho', 't-ubicacion', 't-notas'].forEach((i) => (g(i).value = ''));
+  g('t-cantidad').value = 1; g('t-estado').value = 'disponible';
+  g('t-completa').checked = false; g('t-largo').readOnly = false; g('t-ancho').readOnly = false;
+  g('t-titulo').textContent = 'Registrar tablero';
+  g('t-guardar').textContent = 'Guardar tablero';
+  g('t-cancelar').classList.add('hide');
+}
+g('t-cancelar').addEventListener('click', resetTableroForm);
 g('t-guardar').addEventListener('click', async () => {
   const material_id = parseInt(g('t-material').value, 10);
   if (!material_id) { toast('Elige un material'); return; }
@@ -178,10 +266,10 @@ g('t-guardar').addEventListener('click', async () => {
     ubicacion: g('t-ubicacion').value.trim() || null,
     notas: g('t-notas').value.trim() || null,
   };
-  const r = await API.crearTablero(body);
+  const r = editId.tab ? await API.editarTablero(editId.tab, body) : await API.crearTablero(body);
   if (r && r.error) { toast('Error: ' + r.error); return; }
-  toast('Tablero guardado ✓');
-  ['t-ubicacion', 't-notas'].forEach((i) => (g(i).value = ''));
+  toast(editId.tab ? 'Tablero actualizado ✓' : 'Tablero guardado ✓');
+  resetTableroForm();
   cargarTableros();
 });
 async function cargarTableros() {
@@ -200,10 +288,12 @@ async function cargarTableros() {
     const td2 = document.createElement('td'); td2.textContent = t.material_nombre;
     const td3 = document.createElement('td'); td3.textContent = '×' + t.cantidad + (t.estado === 'bloqueada' ? ' 🔒' : '');
     const td4 = document.createElement('td'); td4.textContent = fmtMoneda(t.costo_total);
-    const td5 = document.createElement('td');
+    const td5 = document.createElement('td'); td5.style.whiteSpace = 'nowrap';
+    const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
+    ed.addEventListener('click', () => editarTableroForm(t));
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
     del.addEventListener('click', async () => { await API.borrarTablero(t.id); cargarTableros(); });
-    td5.appendChild(del);
+    td5.append(ed, del);
     tr.append(tdc, tdcod, td1, td2, td3, td4, td5); tb.appendChild(tr);
   });
   g('tab-total').textContent = 'Valor total de tableros: ' + fmtMoneda(Math.round(total * 100) / 100);
@@ -266,6 +356,98 @@ g('btn-opt').addEventListener('click', async () => {
   g('plan').innerHTML = '<p class="muted">Calculando…</p>';
   const plan = await API.optimizar({ material_id, piezas, kerf: parseFloat(g('kerf').value || '4') });
   dibujarPlan(plan, g('plan'));
+});
+
+// ===== MARCAS =====
+let marcaSel = null; // marca cuyos precios se muestran
+
+async function cargarMarcas() {
+  const marcas = await API.marcas();
+  const tb = g('mar-lista'); tb.textContent = '';
+  if (!marcas.length) {
+    tb.innerHTML = '<tr><td colspan="3" class="muted">Aún no hay marcas. Crea la primera.</td></tr>';
+    g('mar-precios').classList.add('hide'); marcaSel = null; return;
+  }
+  marcas.forEach((m) => {
+    const tr = document.createElement('tr');
+    const t1 = document.createElement('td'); t1.textContent = m.nombre;
+    const t2 = document.createElement('td');
+    t2.textContent = m.precios.length ? (m.precios.length + ' lugar(es)') : '—';
+    t2.style.cursor = 'pointer'; t2.style.textDecoration = 'underline';
+    t2.addEventListener('click', () => mostrarPrecios(m));
+    const t3 = document.createElement('td'); t3.style.whiteSpace = 'nowrap';
+    const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
+    ed.addEventListener('click', () => editarMarcaForm(m));
+    const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
+    del.addEventListener('click', async () => {
+      const r = await API.borrarMarca(m.id);
+      if (r.status === 409) { const j = await r.json(); toast(j.error); return; }
+      cargarMarcas();
+    });
+    t3.append(ed, del);
+    tr.append(t1, t2, t3); tb.appendChild(tr);
+  });
+  // Refrescar panel de precios si hay una marca seleccionada.
+  if (marcaSel) {
+    const actual = marcas.find((x) => x.id === marcaSel.id);
+    if (actual) mostrarPrecios(actual); else { g('mar-precios').classList.add('hide'); marcaSel = null; }
+  }
+}
+function mostrarPrecios(m) {
+  marcaSel = m;
+  g('mar-precios').classList.remove('hide');
+  g('mar-precios-tit').textContent = 'Precios de ' + m.nombre;
+  const tb = g('mar-precios-lista'); tb.textContent = '';
+  if (!m.precios.length) {
+    tb.innerHTML = '<tr><td colspan="3" class="muted">Sin lugares aún.</td></tr>';
+  } else {
+    m.precios.forEach((p) => {
+      const tr = document.createElement('tr');
+      const t1 = document.createElement('td'); t1.textContent = p.lugar;
+      const t2 = document.createElement('td'); t2.textContent = fmtMoneda(p.precio);
+      const t3 = document.createElement('td');
+      const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
+      del.addEventListener('click', async () => { await API.borrarPrecioMarca(p.id); cargarMarcas(); });
+      t3.appendChild(del);
+      tr.append(t1, t2, t3); tb.appendChild(tr);
+    });
+  }
+}
+function editarMarcaForm(m) {
+  g('mar-nombre').value = m.nombre;
+  g('mar-notas').value = m.notas || '';
+  editId.mar = m.id;
+  g('mar-titulo').textContent = 'Editar marca';
+  g('mar-guardar').textContent = 'Guardar cambios';
+  g('mar-cancelar').classList.remove('hide');
+}
+function resetMarcaForm() {
+  editId.mar = null;
+  g('mar-nombre').value = ''; g('mar-notas').value = '';
+  g('mar-titulo').textContent = 'Nueva marca';
+  g('mar-guardar').textContent = 'Agregar marca';
+  g('mar-cancelar').classList.add('hide');
+}
+g('mar-cancelar').addEventListener('click', resetMarcaForm);
+g('mar-guardar').addEventListener('click', async () => {
+  const nombre = g('mar-nombre').value.trim();
+  if (!nombre) { toast('Falta el nombre de la marca'); return; }
+  const body = { nombre, notas: g('mar-notas').value.trim() || null };
+  const r = editId.mar ? await API.editarMarca(editId.mar, body) : await API.crearMarca(body);
+  if (r && r.error) { toast(r.error); return; }
+  toast(editId.mar ? 'Marca actualizada ✓' : 'Marca agregada ✓');
+  resetMarcaForm();
+  cargarMarcas();
+});
+g('mp-guardar').addEventListener('click', async () => {
+  if (!marcaSel) { toast('Selecciona una marca primero'); return; }
+  const lugar = g('mp-lugar').value.trim();
+  if (!lugar) { toast('Falta el lugar/proveedor'); return; }
+  const precio = g('mp-precio').value === '' ? null : parseFloat(g('mp-precio').value);
+  const r = await API.crearPrecioMarca(marcaSel.id, { lugar, precio });
+  if (r && r.error) { toast(r.error); return; }
+  g('mp-lugar').value = ''; g('mp-precio').value = '';
+  cargarMarcas();
 });
 
 // init

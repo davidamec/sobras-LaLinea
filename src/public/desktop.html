@@ -20,6 +20,7 @@
     <button id="tab-sob">Inventario de Sobras</button>
     <button id="tab-tab">Inventario Tableros</button>
     <button id="tab-mat">Material</button>
+    <button id="tab-mar">Marcas</button>
   </div>
 
   <!-- OPTIMIZAR -->
@@ -49,7 +50,7 @@
   <div id="sec-sob" class="hide">
     <div class="grid2">
       <div class="card">
-        <h2>Registrar sobra</h2>
+        <h2 id="s-titulo">Registrar sobra</h2>
         <label for="material">Material</label><select id="material"></select>
         <div class="row">
           <div><label for="largo">Largo (mm)</label><input id="largo" type="number"></div>
@@ -72,6 +73,7 @@
         <label for="nota_estado">Nota (golpes, fallas)</label><input id="nota_estado">
         <label for="ubicacion">Ubicación</label><input id="ubicacion">
         <button style="width:100%;margin-top:14px" id="guardar">Guardar sobra</button>
+        <button class="ghost mini hide" style="width:100%;margin-top:8px" id="s-cancelar">Cancelar edición</button>
       </div>
       <div class="card">
         <h2>Sobras</h2>
@@ -86,7 +88,7 @@
           <button class="ghost mini" id="et-ultimas">🏷️ Imprimir últimas</button>
           <button class="ghost mini" id="et-sel">🏷️ Imprimir selección</button>
         </div>
-        <table><thead><tr><th><input type="checkbox" id="sel-all" style="width:auto"></th><th>Cód.</th><th>Medida</th><th>Material</th><th>Costo</th><th>Estado</th><th></th></tr></thead>
+        <table><thead><tr><th><input type="checkbox" id="sel-all" style="width:auto"></th><th>Cód.</th><th>Medida</th><th>Material</th><th>Costo</th><th>Estado</th><th>Fecha</th><th></th></tr></thead>
           <tbody id="lista"></tbody></table>
         <p class="muted" id="sob-total" style="margin-top:8px"></p>
       </div>
@@ -97,7 +99,7 @@
   <div id="sec-tab" class="hide">
     <div class="grid2">
       <div class="card">
-        <h2>Registrar tablero</h2>
+        <h2 id="t-titulo">Registrar tablero</h2>
         <label for="t-material">Material</label><select id="t-material"></select>
         <label style="margin-top:10px"><input type="checkbox" id="t-completa" style="width:auto;margin-right:6px">Medida completa del tablero (estándar del material)</label>
         <div class="row" style="margin-top:8px">
@@ -112,6 +114,7 @@
         <label for="t-ubicacion">Ubicación</label><input id="t-ubicacion">
         <label for="t-notas">Notas</label><input id="t-notas">
         <button style="width:100%;margin-top:14px" id="t-guardar">Guardar tablero</button>
+        <button class="ghost mini hide" style="width:100%;margin-top:8px" id="t-cancelar">Cancelar edición</button>
       </div>
       <div class="card">
         <h2>Tableros</h2>
@@ -131,8 +134,8 @@
   <div id="sec-mat" class="hide">
     <div class="grid2">
       <div class="card">
-        <h2>Nuevo material</h2>
-        <label for="m-marca">Marca</label><input id="m-marca" placeholder="Ej: Masisa, Novopan">
+        <h2 id="m-titulo">Nuevo material</h2>
+        <label for="m-marca">Marca</label><select id="m-marca"></select>
         <div class="row">
           <div><label for="m-color">Color</label><input id="m-color" placeholder="Ej: Blanco"></div>
           <div><label for="m-grosor">Grosor (mm)</label>
@@ -146,12 +149,42 @@
         </div>
         <label style="margin-top:12px"><input type="checkbox" id="m-veta" style="width:auto;margin-right:6px">¿Tiene veta? (textura direccional — las piezas no rotan al cortar)</label>
         <button style="width:100%;margin-top:14px" id="m-guardar">Agregar material</button>
+        <button class="ghost mini hide" style="width:100%;margin-top:8px" id="m-cancelar">Cancelar edición</button>
         <p class="muted" style="margin-top:10px">El precio por m² calcula automáticamente el costo de sobras y tableros.</p>
       </div>
       <div class="card">
         <h2>Materiales configurados</h2>
         <table><thead><tr><th>Material</th><th>$/m²</th><th>Tamaño</th><th></th></tr></thead>
           <tbody id="m-lista"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MARCAS -->
+  <div id="sec-mar" class="hide">
+    <div class="grid2">
+      <div class="card">
+        <h2 id="mar-titulo">Nueva marca</h2>
+        <label for="mar-nombre">Nombre</label><input id="mar-nombre" placeholder="Ej: Novopan, Masisa">
+        <label for="mar-notas">Notas</label><input id="mar-notas" placeholder="Opcional">
+        <button style="width:100%;margin-top:14px" id="mar-guardar">Agregar marca</button>
+        <button class="ghost mini hide" style="width:100%;margin-top:8px" id="mar-cancelar">Cancelar edición</button>
+        <p class="muted" style="margin-top:10px">Una misma marca puede tener varios lugares de compra con precios distintos. Selecciona una marca de la lista para gestionar sus precios.</p>
+      </div>
+      <div class="card">
+        <h2>Marcas registradas</h2>
+        <table><thead><tr><th>Marca</th><th>Lugares/precios</th><th></th></tr></thead>
+          <tbody id="mar-lista"></tbody></table>
+        <div id="mar-precios" class="hide" style="margin-top:16px">
+          <h3 id="mar-precios-tit">Precios de la marca</h3>
+          <table><thead><tr><th>Lugar / proveedor</th><th>Precio</th><th></th></tr></thead>
+            <tbody id="mar-precios-lista"></tbody></table>
+          <div class="row" style="margin-top:10px">
+            <div><label for="mp-lugar">Lugar</label><input id="mp-lugar" placeholder="Ej: Ferretería Centro"></div>
+            <div><label for="mp-precio">Precio</label><input id="mp-precio" type="number" inputmode="decimal" placeholder="Ej: 12.50"></div>
+          </div>
+          <button class="ghost mini" style="margin-top:10px" id="mp-guardar">+ Añadir lugar/precio</button>
+        </div>
       </div>
     </div>
   </div>

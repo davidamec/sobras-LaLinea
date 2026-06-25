@@ -7,7 +7,32 @@ window.API = {
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
     return r.json();
   },
+  async editarMaterial(id, m) {
+    const r = await fetch('/api/materiales/' + id, { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+    return r.json();
+  },
   async borrarMaterial(id) { return fetch('/api/materiales/' + id, { method: 'DELETE' }); },
+
+  // ---- Marcas ----
+  async marcas() { const r = await fetch('/api/marcas'); return r.json(); },
+  async crearMarca(m) {
+    const r = await fetch('/api/marcas', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+    return r.json();
+  },
+  async editarMarca(id, m) {
+    const r = await fetch('/api/marcas/' + id, { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+    return r.json();
+  },
+  async borrarMarca(id) { return fetch('/api/marcas/' + id, { method: 'DELETE' }); },
+  async crearPrecioMarca(id, p) {
+    const r = await fetch('/api/marcas/' + id + '/precios', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+    return r.json();
+  },
+  async borrarPrecioMarca(pid) { return fetch('/api/marcas/precios/' + pid, { method: 'DELETE' }); },
 
   // ---- Sobras ----
   async listar(params = {}) {
@@ -16,6 +41,11 @@ window.API = {
   },
   async crear(s) {
     const r = await fetch('/api/sobras', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s) });
+    return r.json();
+  },
+  async editar(id, s) {
+    const r = await fetch('/api/sobras/' + id, { method: 'PUT',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s) });
     return r.json();
   },
@@ -28,6 +58,11 @@ window.API = {
   },
   async crearTablero(t) {
     const r = await fetch('/api/tableros', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t) });
+    return r.json();
+  },
+  async editarTablero(id, t) {
+    const r = await fetch('/api/tableros/' + id, { method: 'PUT',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(t) });
     return r.json();
   },
@@ -52,6 +87,31 @@ window.toast = function (msg) {
 window.fmtMoneda = function (n) {
   if (n == null) return '—';
   return '$' + Number(n).toFixed(2);
+};
+
+window.fmtFecha = function (d) {
+  if (!d) return '—';
+  const f = new Date(d);
+  if (isNaN(f)) return '—';
+  return String(f.getDate()).padStart(2, '0') + '/' +
+    String(f.getMonth() + 1).padStart(2, '0') + '/' + f.getFullYear();
+};
+
+// Rellena un <select> de marcas. Devuelve cuántas hay.
+window.MARCAS = [];
+window.llenarSelectMarca = async function (sel, valorActual) {
+  const marcas = await API.marcas();
+  window.MARCAS = marcas;
+  sel.textContent = '';
+  const vacio = document.createElement('option');
+  vacio.value = ''; vacio.textContent = marcas.length ? '— sin marca —' : '— crea una marca primero —';
+  sel.appendChild(vacio);
+  marcas.forEach((m) => {
+    const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre;
+    if (valorActual && String(m.id) === String(valorActual)) o.selected = true;
+    sel.appendChild(o);
+  });
+  return marcas.length;
 };
 
 // Rellena un <select> de material con el catálogo. Devuelve cuántos hay.

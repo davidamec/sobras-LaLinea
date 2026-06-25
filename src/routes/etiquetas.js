@@ -17,10 +17,17 @@ router.get('/', async (req, res) => {
   if (!ids.length) return res.status(400).send('No hay piezas seleccionadas para etiquetar.');
 
   const { rows } = await db.query(
-    `SELECT t.id, t.largo, t.ancho, m.marca, m.color AS m_color, m.grosor AS m_grosor
+    `SELECT t.id, t.largo, t.ancho, t.created_at, m.marca, m.color AS m_color, m.grosor AS m_grosor
        FROM ${tipo} t LEFT JOIN materiales m ON m.id = t.material_id
       WHERE t.id = ANY($1::int[])
       ORDER BY t.id`, [ids]);
+
+  const fmtFecha = (d) => {
+    if (!d) return '';
+    const f = new Date(d);
+    return String(f.getDate()).padStart(2, '0') + '/' +
+      String(f.getMonth() + 1).padStart(2, '0') + '/' + f.getFullYear();
+  };
 
   const prefijo = tipo === 'tableros' ? 'T' : 'S';
   const labels = rows.map((r) => {
@@ -33,6 +40,7 @@ router.get('/', async (req, res) => {
       <div class="cod">${esc(codigo)}</div>
       <div class="med">${esc(med)}</div>
       <div class="mat">${esc(sub)}</div>
+      <div class="fecha">${esc(fmtFecha(r.created_at))}</div>
     </div>`;
   }).join('');
 

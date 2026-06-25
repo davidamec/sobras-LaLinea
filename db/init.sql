@@ -18,10 +18,27 @@ CREATE TABLE IF NOT EXISTS usuarios (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Marcas: catálogo de marcas y precios por lugar/proveedor.
+CREATE TABLE IF NOT EXISTS marcas (
+  id         serial PRIMARY KEY,
+  nombre     text UNIQUE NOT NULL,
+  notas      text,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS marca_precios (
+  id         serial PRIMARY KEY,
+  marca_id   integer NOT NULL REFERENCES marcas(id) ON DELETE CASCADE,
+  lugar      text NOT NULL,
+  precio     numeric,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_marca_precios_marca ON marca_precios (marca_id);
+
 -- Material: catálogo maestro (Marca + Grosor + Color, precio por m² y medidas)
 CREATE TABLE IF NOT EXISTS materiales (
   id         serial PRIMARY KEY,
   marca      text NOT NULL DEFAULT '',
+  marca_id   integer REFERENCES marcas(id),
   grosor     integer NOT NULL,
   color      text NOT NULL,
   precio_m2  numeric,          -- precio por metro cuadrado
@@ -31,6 +48,7 @@ CREATE TABLE IF NOT EXISTS materiales (
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (marca, grosor, color)
 );
+ALTER TABLE materiales ADD COLUMN IF NOT EXISTS marca_id integer REFERENCES marcas(id);
 
 -- Sobras (retales para muebles rápidos). Solo 2 estados: disponible | bloqueada.
 CREATE TABLE IF NOT EXISTS sobras (
