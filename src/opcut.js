@@ -9,6 +9,7 @@
 //     opcut sale con código != 0 -> devolvemos un mensaje claro (no crash).
 
 const { spawn } = require('child_process');
+const { secuenciaPlan } = require('./secuencia');
 
 const METODO = 'forward_greedy';
 const KERF_DEFECTO = 4;
@@ -105,10 +106,14 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
   for (const pid of usadas) areaUsadas += dimPanel[pid].width * dimPanel[pid].height;
   const aprov = areaUsadas ? Math.round((1000 * areaPiezas / areaUsadas)) / 10 : 0;
 
+  const sec = secuenciaPlan({ sobras_usadas, colocaciones }, { kerf });
+
   return {
     ok: true, metodo: METODO,
     sobras_usadas, colocaciones, restos,
     aprovechamiento_pct: aprov,
+    secuencia: sec.porTablero,   // { sobra_id: { feed, cortes:[...] } }
+    reglajes: sec.resumen,       // { guia:[{cota,veces}], tope:[...] }
   };
 }
 

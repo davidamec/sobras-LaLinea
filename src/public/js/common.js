@@ -206,9 +206,58 @@ window.dibujarPlan = function (plan, cont) {
       t2.setAttribute('font-size', 9); t2.setAttribute('fill', '#9aa3b2');
       t2.textContent = Math.round(p.w) + '×' + Math.round(p.h); svg.appendChild(t2);
     });
+
+    // Líneas de corte numeradas (secuencia guillotina).
+    const seq = plan.secuencia && plan.secuencia[sob.sobra_id];
+    if (seq) {
+      seq.cortes.forEach((c) => {
+        const ln = document.createElementNS(NS, 'line');
+        ln.setAttribute('class', c.tipo === 'al_hilo' ? 'corte-hilo' : 'corte-transv');
+        ln.setAttribute('x1', c.seg.x1 * scale); ln.setAttribute('y1', c.seg.y1 * scale);
+        ln.setAttribute('x2', c.seg.x2 * scale); ln.setAttribute('y2', c.seg.y2 * scale);
+        svg.appendChild(ln);
+        const mx = (c.seg.x1 + c.seg.x2) / 2 * scale, my = (c.seg.y1 + c.seg.y2) / 2 * scale;
+        const bola = document.createElementNS(NS, 'circle');
+        bola.setAttribute('class', 'corte-bola'); bola.setAttribute('cx', mx); bola.setAttribute('cy', my); bola.setAttribute('r', 8);
+        svg.appendChild(bola);
+        const num = document.createElementNS(NS, 'text');
+        num.setAttribute('class', 'corte-num'); num.setAttribute('x', mx); num.setAttribute('y', my + 3.5);
+        num.setAttribute('font-size', 10); num.setAttribute('text-anchor', 'middle'); num.textContent = c.n;
+        svg.appendChild(num);
+      });
+    }
     block.appendChild(svg);
+
+    // Lista de pasos de este tablero.
+    if (seq && seq.cortes.length) {
+      const panel = document.createElement('div'); panel.className = 'cortes-panel';
+      const ol = document.createElement('ol');
+      seq.cortes.forEach((c) => {
+        const li = document.createElement('li');
+        const chip = c.tipo === 'al_hilo' ? '<span class="chip-hilo">al hilo</span>' : '<span class="chip-transv">transversal</span>';
+        li.innerHTML = chip + ' · ' + c.herramienta + ' a <b>' + c.cota + ' mm</b>' +
+          (c.recorta === 'desperdicio' ? ' <span class="muted">(desperdicio)</span>' : '');
+        if (c.avisos && c.avisos.length) {
+          const av = document.createElement('div'); av.className = 'corte-aviso'; av.textContent = '⚠ ' + c.avisos.join(' · ');
+          li.appendChild(av);
+        }
+        ol.appendChild(li);
+      });
+      panel.appendChild(ol);
+      block.appendChild(panel);
+    }
     cont.appendChild(block);
   });
+
+  // Resumen de reglajes para todo el trabajo.
+  if (plan.reglajes && (plan.reglajes.guia.length || plan.reglajes.tope.length)) {
+    const r = document.createElement('div'); r.className = 'reglajes';
+    const fmt = (arr) => arr.map((x) => x.cota + ' mm ×' + x.veces).join(' · ');
+    let html = '<b>Reglajes de guía</b> (pon la guía y ripea todas): ' + (fmt(plan.reglajes.guia) || '—');
+    html += '<br><b>Topes transversales</b> (por largo): ' + (fmt(plan.reglajes.tope) || '—');
+    r.innerHTML = html;
+    cont.appendChild(r);
+  }
 };
 
 // Registra el service worker (PWA).
