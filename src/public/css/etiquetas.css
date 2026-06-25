@@ -27,6 +27,10 @@ body { font-family: system-ui, Arial, sans-serif; background: #e9eaee; color: #0
   position: absolute; top: 0.8mm; right: 1.4mm;
   font-size: 2.8mm; font-weight: 700; color: #555;
 }
+.label .copia {
+  position: absolute; bottom: 0.8mm; left: 1.4mm;
+  font-size: 2.3mm; color: #888;
+}
 .label .cod { font-size: 6mm; font-weight: 800; line-height: 1.05; letter-spacing: 0.3mm; }
 .label .med { font-size: 4mm; font-weight: 700; margin-top: 1mm; }
 .label .mat { font-size: 2.6mm; margin-top: 1.2mm; color: #333; line-height: 1.1; }
