@@ -22,7 +22,6 @@ async function refrescarMateriales() {
   const mats = window.MATERIALES || [];
   const fm = g('f-material'); fm.innerHTML = '<option value="">Todos</option>';
   mats.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre; fm.appendChild(o); });
-  autofillTablero();
 }
 
 // ===== MATERIAL (catálogo) =====
@@ -107,19 +106,36 @@ async function cargarInv() {
 }
 
 // ===== TABLEROS =====
-function autofillTablero() {
+// Por defecto las medidas son personalizadas (vacías). La casilla "medida
+// completa" las rellena con la estándar del material y las bloquea.
+function aplicarCompleta() {
   const mat = materialPorId(g('t-material').value);
-  if (mat && mat.largo && !g('t-largo').value) g('t-largo').value = Math.round(mat.largo);
-  if (mat && mat.ancho && !g('t-ancho').value) g('t-ancho').value = Math.round(mat.ancho);
+  if (g('t-completa').checked) {
+    if (mat && mat.largo && mat.ancho) {
+      g('t-largo').value = Math.round(mat.largo);
+      g('t-ancho').value = Math.round(mat.ancho);
+      g('t-largo').readOnly = true; g('t-ancho').readOnly = true;
+    } else {
+      toast('Ese material no tiene medida estándar definida');
+      g('t-completa').checked = false;
+      g('t-largo').readOnly = false; g('t-ancho').readOnly = false;
+    }
+  } else {
+    g('t-largo').readOnly = false; g('t-ancho').readOnly = false;
+  }
 }
-g('t-material').addEventListener('change', () => { g('t-largo').value = ''; g('t-ancho').value = ''; autofillTablero(); });
+g('t-completa').addEventListener('change', () => {
+  if (!g('t-completa').checked) { g('t-largo').value = ''; g('t-ancho').value = ''; }
+  aplicarCompleta();
+});
+g('t-material').addEventListener('change', () => { if (g('t-completa').checked) aplicarCompleta(); });
 g('t-guardar').addEventListener('click', async () => {
   const material_id = parseInt(g('t-material').value, 10);
   if (!material_id) { toast('Elige un material'); return; }
+  const largo = parseFloat(g('t-largo').value), ancho = parseFloat(g('t-ancho').value);
+  if (!(largo > 0) || !(ancho > 0)) { toast('Pon el largo y ancho (o marca "medida completa")'); return; }
   const body = {
-    material_id,
-    largo: g('t-largo').value === '' ? null : parseFloat(g('t-largo').value),
-    ancho: g('t-ancho').value === '' ? null : parseFloat(g('t-ancho').value),
+    material_id, largo, ancho,
     cantidad: parseInt(g('t-cantidad').value || '1', 10),
     estado: g('t-estado').value,
     ubicacion: g('t-ubicacion').value.trim() || null,

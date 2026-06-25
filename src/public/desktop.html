@@ -18,7 +18,7 @@
   <div class="tabs">
     <button id="tab-opt" class="active">Optimizar cortes</button>
     <button id="tab-sob">Inventario de Sobras</button>
-    <button id="tab-tab">Tableros Completos</button>
+    <button id="tab-tab">Inventario Tableros</button>
     <button id="tab-mat">Material</button>
   </div>
 
@@ -91,13 +91,13 @@
   <div id="sec-tab" class="hide">
     <div class="grid2">
       <div class="card">
-        <h2>Registrar tablero completo</h2>
+        <h2>Registrar tablero</h2>
         <label for="t-material">Material</label><select id="t-material"></select>
-        <div class="row">
+        <label style="margin-top:10px"><input type="checkbox" id="t-completa" style="width:auto;margin-right:6px">Medida completa del tablero (estándar del material)</label>
+        <div class="row" style="margin-top:8px">
           <div><label for="t-largo">Largo (mm)</label><input id="t-largo" type="number"></div>
           <div><label for="t-ancho">Ancho (mm)</label><input id="t-ancho" type="number"></div>
         </div>
-        <p class="muted" style="margin:2px 0 0">Se autocompleta con la medida estándar del material; puedes cambiarla.</p>
         <div class="row" style="margin-top:8px">
           <div><label for="t-cantidad">Cantidad</label><input id="t-cantidad" type="number" value="1" min="1"></div>
           <div><label for="t-estado">Estado</label>
