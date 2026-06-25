@@ -15,6 +15,8 @@ const materialesRoutes = require('./routes/materiales');
 const marcasRoutes = require('./routes/marcas');
 const tablerosRoutes = require('./routes/tableros');
 const etiquetasRoutes = require('./routes/etiquetas');
+const configRoutes = require('./routes/config');
+const config = require('./config');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3600', 10);
@@ -76,6 +78,7 @@ app.use('/api/tableros', tablerosRoutes);
 app.use('/api/optimizar', optimizarRoutes);
 app.use('/api/materiales', materialesRoutes);
 app.use('/api/marcas', marcasRoutes);
+app.use('/api/config', configRoutes);
 
 // Página imprimible de etiquetas (requiere sesión).
 app.use('/etiquetas', requireAuth, etiquetasRoutes);
@@ -91,4 +94,6 @@ app.get('/', requireAuth, (req, res) => {
   res.sendFile(path.join(PUBLIC, movil ? 'mobile.html' : 'desktop.html'));
 });
 
-app.listen(PORT, () => console.log(`Sobras escuchando en :${PORT}`));
+config.load().finally(() => {
+  app.listen(PORT, () => console.log(`Sobras escuchando en :${PORT}`));
+});

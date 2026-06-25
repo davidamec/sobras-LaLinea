@@ -1,7 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const db = require('../db');
-const { mapaMateriales, nombreMaterial, costoArea } = require('../costos');
+const { mapaMateriales, nombreMaterial, costoArea, utilRefilado, codigoPieza } = require('../costos');
 
 const router = express.Router();
 
@@ -24,14 +24,13 @@ const sobraSchema = z.object({
 
 // Añade medida útil (refilado) y costo (por m² del material).
 function enriquecer(s, mat) {
-  const li = s.por_refilar ? Number(s.refilar_izq) + Number(s.refilar_der) : 0;
-  const lu = s.por_refilar ? Number(s.refilar_sup) + Number(s.refilar_inf) : 0;
+  const { largo_util, ancho_util } = utilRefilado(s);
   const costoUnit = costoArea(s.largo, s.ancho, mat);
   return {
     ...s,
-    codigo: 'S' + String(s.id).padStart(4, '0'),
-    largo_util: Math.max(0, Number(s.largo) - li),
-    ancho_util: Math.max(0, Number(s.ancho) - lu),
+    codigo: codigoPieza('S', s.id, s.color),
+    largo_util,
+    ancho_util,
     material_nombre: nombreMaterial(mat),
     marca: mat ? mat.marca : null,
     precio_m2: mat ? mat.precio_m2 : null,

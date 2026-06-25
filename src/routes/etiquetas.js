@@ -3,6 +3,7 @@
 // CSP-safe: estilos en /css/etiquetas.css y el auto-print en /js/etiquetas-print.js.
 const express = require('express');
 const db = require('../db');
+const { codigoPieza } = require('../costos');
 
 const router = express.Router();
 
@@ -31,7 +32,7 @@ router.get('/', async (req, res) => {
 
   const prefijo = tipo === 'tableros' ? 'T' : 'S';
   const labels = rows.map((r) => {
-    const codigo = prefijo + String(r.id).padStart(4, '0');
+    const codigo = codigoPieza(prefijo, r.id, r.m_color);
     const med = Math.round(r.largo) + ' × ' + Math.round(r.ancho) + ' mm';
     const grosor = r.m_grosor != null ? r.m_grosor + 'mm' : '';
     const marcaColor = [r.marca, r.m_color].filter((x) => x && String(x).trim()).join(' · ');

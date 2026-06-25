@@ -15,9 +15,7 @@ g('nav-inv').addEventListener('click', () => ver('inv'));
 g('nav-tab').addEventListener('click', () => ver('tab'));
 g('salir').addEventListener('click', () => API.logout());
 
-g('por_refilar').addEventListener('change', () => {
-  g('refilado-box').classList.toggle('hide', !g('por_refilar').checked);
-});
+initRefilado(g);
 
 g('guardar').addEventListener('click', async () => {
   const s = leerFormSobra(g);
@@ -27,6 +25,8 @@ g('guardar').addEventListener('click', async () => {
   if (r && r.error) { toast('Error: ' + r.error); return; }
   toast('Sobra guardada ✓');
   ['largo', 'ancho', 'nota_estado', 'ubicacion'].forEach((i) => (g(i).value = ''));
+  LADOS_REFIL.forEach((id) => (g(id).value = 0));
+  g('por_refilar').checked = false; g('refilado-box').classList.add('hide'); sincronizarRefilado(g);
 });
 
 g('f-material').addEventListener('change', cargarInv);

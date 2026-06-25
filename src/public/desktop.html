@@ -21,6 +21,7 @@
     <button id="tab-tab">Inventario Tableros</button>
     <button id="tab-mat">Material</button>
     <button id="tab-mar">Marcas</button>
+    <button id="tab-aj">Ajustes</button>
   </div>
 
   <!-- OPTIMIZAR -->
@@ -34,9 +35,9 @@
         <table><thead><tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Rota</th><th></th></tr></thead>
           <tbody id="piezas"></tbody></table>
         <button class="ghost mini" style="margin-top:8px" id="add-pieza">+ Añadir pieza</button>
-        <div class="row" style="margin-top:14px">
-          <div style="flex:0 0 120px"><label for="kerf">Sierra (mm)</label><input id="kerf" type="number" value="4"></div>
-          <div style="display:flex;align-items:flex-end"><button style="width:100%" id="btn-opt">Optimizar</button></div>
+        <div style="margin-top:14px">
+          <p class="muted" id="o-kerf-nota" style="margin:0 0 8px">Ancho de sierra: 4 mm · cámbialo en Ajustes</p>
+          <button style="width:100%" id="btn-opt">Optimizar</button>
         </div>
       </div>
       <div class="card">
@@ -64,11 +65,35 @@
         </div>
         <label style="margin-top:12px"><input type="checkbox" id="por_refilar" style="width:auto;margin-right:6px">Necesita refilado</label>
         <div id="refilado-box" class="refilado-box hide">
-          <h3>Milímetros por lado</h3>
-          <div class="row"><div><label for="refilar_izq">Izq</label><input id="refilar_izq" type="number" value="0"></div>
-            <div><label for="refilar_der">Der</label><input id="refilar_der" type="number" value="0"></div></div>
-          <div class="row"><div><label for="refilar_sup">Sup</label><input id="refilar_sup" type="number" value="0"></div>
-            <div><label for="refilar_inf">Inf</label><input id="refilar_inf" type="number" value="0"></div></div>
+          <h3>Refilado — marca los lados a refilar</h3>
+          <p class="muted" style="margin:0 0 8px">Activa el lado que vas a cortar (por defecto 5 mm). Izquierda y derecha achican el <b>largo</b>; superior e inferior achican el <b>ancho</b>. La medida útil descuenta el refilado y el ancho de sierra por cada lado.</p>
+          <div class="refilar-grid">
+            <div class="rf-cell rf-sup">
+              <label class="rf-chk"><input type="checkbox" id="refilar_sup-on"><span>Superior</span></label>
+              <input id="refilar_sup" type="number" value="0" min="0" disabled>
+            </div>
+            <div class="rf-cell rf-izq">
+              <label class="rf-chk"><input type="checkbox" id="refilar_izq-on"><span>Izquierda</span></label>
+              <input id="refilar_izq" type="number" value="0" min="0" disabled>
+            </div>
+            <div class="rf-board">
+              <span class="rf-axis-x">↔ largo</span>
+              <span class="rf-axis-y">↕ ancho</span>
+              <span class="rf-tag rf-tag-sup">sup</span>
+              <span class="rf-tag rf-tag-inf">inf</span>
+              <span class="rf-tag rf-tag-izq">izq</span>
+              <span class="rf-tag rf-tag-der">der</span>
+            </div>
+            <div class="rf-cell rf-der">
+              <label class="rf-chk"><input type="checkbox" id="refilar_der-on"><span>Derecha</span></label>
+              <input id="refilar_der" type="number" value="0" min="0" disabled>
+            </div>
+            <div class="rf-cell rf-inf">
+              <label class="rf-chk"><input type="checkbox" id="refilar_inf-on"><span>Inferior</span></label>
+              <input id="refilar_inf" type="number" value="0" min="0" disabled>
+            </div>
+          </div>
+          <p class="rf-util" id="rf-util">Medida útil: pon largo y ancho arriba</p>
         </div>
         <label for="nota_estado">Nota (golpes, fallas)</label><input id="nota_estado">
         <label for="ubicacion">Ubicación</label><input id="ubicacion">
@@ -185,6 +210,22 @@
           </div>
           <button class="ghost mini" style="margin-top:10px" id="mp-guardar">+ Añadir lugar/precio</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AJUSTES -->
+  <div id="sec-aj" class="hide">
+    <div class="grid2">
+      <div class="card">
+        <h2>Ajustes globales</h2>
+        <label for="cfg-kerf">Ancho de sierra (mm)</label>
+        <input id="cfg-kerf" type="number" min="0" step="0.1" value="4">
+        <p class="muted" style="margin-top:8px">El grosor de la hoja (kerf). Se usa en la optimización, la lista de corte y el cálculo de la medida útil tras el refilado. Se guarda automáticamente al cambiarlo.</p>
+      </div>
+      <div class="card">
+        <h2>Más adelante</h2>
+        <p class="muted">Aquí se irán agregando los demás parámetros globales de la app.</p>
       </div>
     </div>
   </div>

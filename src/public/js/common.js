@@ -74,8 +74,21 @@ window.API = {
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return r.json();
   },
+  // ---- Configuración global (ancho de sierra, etc.) ----
+  async config() { const r = await fetch('/api/config'); return r.json(); },
+  async guardarConfig(c) {
+    const r = await fetch('/api/config', { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
+    return r.json();
+  },
+
   async logout() { await fetch('/auth/logout', { method: 'POST' }); location.href = '/login'; },
 };
+
+// Carga el ancho de sierra global al iniciar (lo usan refilado, optimizador y lista de corte).
+window.KERF_LISTO = (async () => {
+  try { const c = await API.config(); if (c && c.kerf_mm != null) window.KERF_REFILADO = Number(c.kerf_mm); } catch (e) { /* usa default */ }
+})();
 
 window.toast = function (msg) {
   let t = document.querySelector('.toast');
@@ -135,6 +148,62 @@ window.llenarSelectMaterial = async function (sel, valorActual) {
 
 window.materialPorId = function (id) {
   return (window.MATERIALES || []).find((m) => String(m.id) === String(id)) || null;
+};
+
+// ===== Refilado (compartido escritorio/móvil) =====
+// Mismo kerf que usa el backend (costos.js). Cada lado con valor > 0 cuenta un corte.
+window.KERF_REFILADO = 4;
+window.LADOS_REFIL = ['refilar_izq', 'refilar_der', 'refilar_sup', 'refilar_inf'];
+
+// Medida útil en vivo. Pinta #rf-util si existe.
+window.actualizarRefilUtil = function (g) {
+  const el = g('rf-util');
+  if (!el) return;
+  const num = (id) => parseFloat(g(id).value) || 0;
+  const k = window.KERF_REFILADO;
+  const act = (id) => (num(id) > 0 ? num(id) + k : 0);
+  const largo = num('largo'), ancho = num('ancho');
+  if (!largo || !ancho) { el.textContent = 'Medida útil: pon largo y ancho arriba'; el.style.color = ''; return; }
+  const utilL = largo - act('refilar_izq') - act('refilar_der');
+  const utilA = ancho - act('refilar_sup') - act('refilar_inf');
+  if (utilL <= 0 || utilA <= 0) {
+    el.textContent = '⚠ El refilado deja medida ≤ 0 — revisa los valores';
+    el.style.color = 'var(--blok)'; return;
+  }
+  el.textContent = 'Medida útil: ' + Math.round(utilL) + ' × ' + Math.round(utilA) +
+    ' mm (de ' + Math.round(largo) + ' × ' + Math.round(ancho) + ', incluye sierra)';
+  el.style.color = '';
+};
+
+// Pone el estado de los checkboxes/inputs según los valores actuales (para editar).
+window.sincronizarRefilado = function (g) {
+  window.LADOS_REFIL.forEach((id) => {
+    const on = (parseFloat(g(id).value) || 0) > 0;
+    const chk = g(id + '-on');
+    if (chk) chk.checked = on;
+    g(id).disabled = !on;
+  });
+  window.actualizarRefilUtil(g);
+};
+
+// Conecta toda la interacción del bloque de refilado. La llaman desktop.js y mobile.js.
+window.initRefilado = function (g) {
+  g('por_refilar').addEventListener('change', () => {
+    g('refilado-box').classList.toggle('hide', !g('por_refilar').checked);
+    if (g('por_refilar').checked) window.actualizarRefilUtil(g);
+  });
+  window.LADOS_REFIL.forEach((id) => {
+    const chk = g(id + '-on');
+    if (chk) chk.addEventListener('change', () => {
+      if (chk.checked) { g(id).disabled = false; if (!((parseFloat(g(id).value) || 0) > 0)) g(id).value = 5; }
+      else { g(id).value = 0; g(id).disabled = true; }
+      window.actualizarRefilUtil(g);
+    });
+    g(id).addEventListener('input', () => window.actualizarRefilUtil(g));
+  });
+  ['largo', 'ancho'].forEach((id) => g(id).addEventListener('input', () => {
+    if (g('por_refilar').checked) window.actualizarRefilUtil(g);
+  }));
 };
 
 // Lee el formulario de una sobra. g = función que devuelve el elemento por id.

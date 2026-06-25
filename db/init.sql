@@ -18,6 +18,14 @@ CREATE TABLE IF NOT EXISTS usuarios (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- Configuración global (clave/valor): ancho de sierra, etc.
+CREATE TABLE IF NOT EXISTS config (
+  clave text PRIMARY KEY,
+  valor text NOT NULL
+);
+INSERT INTO config (clave, valor) VALUES ('kerf_mm', '4')
+ON CONFLICT (clave) DO NOTHING;
+
 -- Marcas: catálogo de marcas y precios por lugar/proveedor.
 CREATE TABLE IF NOT EXISTS marcas (
   id         serial PRIMARY KEY,

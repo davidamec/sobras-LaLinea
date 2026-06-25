@@ -1,7 +1,7 @@
 const express = require('express');
 const { z } = require('zod');
 const db = require('../db');
-const { mapaMateriales, nombreMaterial, costoArea } = require('../costos');
+const { mapaMateriales, nombreMaterial, costoArea, codigoPieza } = require('../costos');
 
 const router = express.Router();
 
@@ -19,7 +19,7 @@ function enriquecer(t, mat) {
   const costoUnit = costoArea(t.largo, t.ancho, mat);
   return {
     ...t,
-    codigo: 'T' + String(t.id).padStart(4, '0'),
+    codigo: codigoPieza('T', t.id, mat ? mat.color : ''),
     material_nombre: nombreMaterial(mat),
     color: mat ? mat.color : null,
     grosor: mat ? mat.grosor : null,

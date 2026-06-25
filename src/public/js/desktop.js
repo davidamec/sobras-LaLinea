@@ -4,7 +4,7 @@ const g = (id) => document.getElementById(id);
 const editId = { mat: null, sob: null, tab: null, mar: null };
 
 // ---- Navegación ----
-const SECCIONES = ['opt', 'sob', 'tab', 'mat', 'mar'];
+const SECCIONES = ['opt', 'sob', 'tab', 'mat', 'mar', 'aj'];
 function ver(s) {
   SECCIONES.forEach((x) => {
     g('sec-' + x).classList.toggle('hide', x !== s);
@@ -15,6 +15,7 @@ function ver(s) {
   if (s === 'tab') { refrescarMateriales(); cargarTableros(); }
   if (s === 'mat') { llenarSelectMarca(g('m-marca'), g('m-marca').value); cargarMateriales(); }
   if (s === 'mar') cargarMarcas();
+  if (s === 'aj') cargarAjustes();
 }
 SECCIONES.forEach((x) => g('tab-' + x).addEventListener('click', () => ver(x)));
 g('salir').addEventListener('click', () => API.logout());
@@ -99,9 +100,7 @@ g('m-guardar').addEventListener('click', async () => {
 });
 
 // ===== SOBRAS =====
-g('por_refilar').addEventListener('change', () => {
-  g('refilado-box').classList.toggle('hide', !g('por_refilar').checked);
-});
+initRefilado(g);
 g('material').addEventListener('change', actualizarVetaHint);
 async function editarSobraForm(s) {
   await llenarSelectMaterial(g('material'), s.material_id);
@@ -115,6 +114,7 @@ async function editarSobraForm(s) {
   g('refilar_der').value = s.refilar_der || 0;
   g('refilar_sup').value = s.refilar_sup || 0;
   g('refilar_inf').value = s.refilar_inf || 0;
+  sincronizarRefilado(g);
   g('nota_estado').value = s.nota_estado || '';
   g('ubicacion').value = s.ubicacion || '';
   actualizarVetaHint();
@@ -129,6 +129,7 @@ function resetSobraForm() {
   ['largo', 'ancho', 'nota_estado', 'ubicacion'].forEach((i) => (g(i).value = ''));
   g('cantidad').value = 1; g('estado').value = 'disponible';
   g('por_refilar').checked = false; g('refilado-box').classList.add('hide');
+  LADOS_REFIL.forEach((id) => (g(id).value = 0)); sincronizarRefilado(g);
   g('s-titulo').textContent = 'Registrar sobra';
   g('guardar').textContent = 'Guardar sobra';
   g('s-cancelar').classList.add('hide');
@@ -354,7 +355,7 @@ g('btn-opt').addEventListener('click', async () => {
   const piezas = leerPiezas();
   if (!piezas.length) { toast('Añade al menos una pieza con medidas'); return; }
   g('plan').innerHTML = '<p class="muted">Calculando…</p>';
-  const plan = await API.optimizar({ material_id, piezas, kerf: parseFloat(g('kerf').value || '4') });
+  const plan = await API.optimizar({ material_id, piezas, kerf: window.KERF_REFILADO });
   dibujarPlan(plan, g('plan'));
 });
 
@@ -449,6 +450,27 @@ g('mp-guardar').addEventListener('click', async () => {
   g('mp-lugar').value = ''; g('mp-precio').value = '';
   cargarMarcas();
 });
+
+// ===== AJUSTES (parámetros globales) =====
+function actualizarKerfNota() {
+  const el = g('o-kerf-nota');
+  if (el) el.textContent = 'Ancho de sierra: ' + window.KERF_REFILADO + ' mm · cámbialo en Ajustes';
+}
+async function cargarAjustes() {
+  await (window.KERF_LISTO || Promise.resolve());
+  g('cfg-kerf').value = window.KERF_REFILADO;
+}
+g('cfg-kerf').addEventListener('change', async () => {
+  const v = parseFloat(g('cfg-kerf').value);
+  if (!(v >= 0)) { toast('Ancho de sierra inválido'); return; }
+  window.KERF_REFILADO = v;
+  actualizarKerfNota();
+  if (g('por_refilar').checked) actualizarRefilUtil(g);
+  try { await API.guardarConfig({ kerf_mm: v }); toast('Ancho de sierra global: ' + v + ' mm ✓'); }
+  catch (e) { toast('No se pudo guardar el ancho de sierra'); }
+});
+// Mostrar el valor global en la nota del optimizador al iniciar.
+(async () => { await (window.KERF_LISTO || Promise.resolve()); actualizarKerfNota(); })();
 
 // init
 cargarMaterialesOpt();

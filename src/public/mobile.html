@@ -32,11 +32,35 @@
       </div>
       <label style="margin-top:12px"><input type="checkbox" id="por_refilar" style="width:auto;margin-right:6px">Necesita refilado</label>
       <div id="refilado-box" class="refilado-box hide">
-        <h3>Milímetros a refilar por lado</h3>
-        <div class="row"><div><label for="refilar_izq">Izquierda</label><input id="refilar_izq" type="number" value="0"></div>
-          <div><label for="refilar_der">Derecha</label><input id="refilar_der" type="number" value="0"></div></div>
-        <div class="row"><div><label for="refilar_sup">Superior</label><input id="refilar_sup" type="number" value="0"></div>
-          <div><label for="refilar_inf">Inferior</label><input id="refilar_inf" type="number" value="0"></div></div>
+        <h3>Refilado — marca los lados a refilar</h3>
+        <p class="muted" style="margin:0 0 8px">Activa el lado a cortar (por defecto 5 mm). Izq/Der achican el largo; Sup/Inf el ancho. La medida útil descuenta refilado + ancho de sierra.</p>
+        <div class="refilar-grid">
+          <div class="rf-cell rf-sup">
+            <label class="rf-chk"><input type="checkbox" id="refilar_sup-on"><span>Superior</span></label>
+            <input id="refilar_sup" type="number" inputmode="decimal" value="0" min="0" disabled>
+          </div>
+          <div class="rf-cell rf-izq">
+            <label class="rf-chk"><input type="checkbox" id="refilar_izq-on"><span>Izquierda</span></label>
+            <input id="refilar_izq" type="number" inputmode="decimal" value="0" min="0" disabled>
+          </div>
+          <div class="rf-board">
+            <span class="rf-axis-x">↔ largo</span>
+            <span class="rf-axis-y">↕ ancho</span>
+            <span class="rf-tag rf-tag-sup">sup</span>
+            <span class="rf-tag rf-tag-inf">inf</span>
+            <span class="rf-tag rf-tag-izq">izq</span>
+            <span class="rf-tag rf-tag-der">der</span>
+          </div>
+          <div class="rf-cell rf-der">
+            <label class="rf-chk"><input type="checkbox" id="refilar_der-on"><span>Derecha</span></label>
+            <input id="refilar_der" type="number" inputmode="decimal" value="0" min="0" disabled>
+          </div>
+          <div class="rf-cell rf-inf">
+            <label class="rf-chk"><input type="checkbox" id="refilar_inf-on"><span>Inferior</span></label>
+            <input id="refilar_inf" type="number" inputmode="decimal" value="0" min="0" disabled>
+          </div>
+        </div>
+        <p class="rf-util" id="rf-util">Medida útil: pon largo y ancho arriba</p>
       </div>
       <label for="nota_estado">Nota (golpes, fallas)</label><input id="nota_estado">
       <label for="ubicacion">Ubicación</label><input id="ubicacion">
