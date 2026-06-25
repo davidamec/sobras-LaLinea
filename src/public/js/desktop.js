@@ -148,37 +148,75 @@ g('guardar').addEventListener('click', async () => {
 g('f-material').addEventListener('change', cargarInv);
 g('f-estado').addEventListener('change', cargarInv);
 
-async function cargarInv() {
+const invState = { list: [], page: 0, porPagina: 20 };
+
+async function cargarInv(resetPage = true) {
   const p = {};
   if (g('f-material').value) p.material_id = g('f-material').value;
   if (g('f-estado').value) p.estado = g('f-estado').value;
-  const list = await API.listar(p);
+  invState.list = await API.listar(p);
+  if (resetPage) invState.page = 0;
+  renderInv();
+}
+
+function filaSobra(s) {
+  const tr = document.createElement('tr');
+  const ref = s.por_refilar ? ' (útil ' + Math.round(s.largo_util) + '×' + Math.round(s.ancho_util) + ')' : '';
+  const tdc = document.createElement('td');
+  const chk = document.createElement('input'); chk.type = 'checkbox'; chk.style.width = 'auto'; chk.className = 'sel'; chk.value = s.id;
+  tdc.appendChild(chk);
+  const tdcod = document.createElement('td'); tdcod.textContent = s.codigo;
+  const td1 = document.createElement('td'); td1.textContent = Math.round(s.largo) + '×' + Math.round(s.ancho) + ' ×' + s.cantidad + ref;
+  const td2 = document.createElement('td'); td2.textContent = s.material_nombre;
+  const td3 = document.createElement('td'); td3.textContent = fmtMoneda(s.costo_total);
+  const td4 = document.createElement('td');
+  const b = document.createElement('span'); b.className = 'badge ' + s.estado; b.textContent = s.estado; td4.appendChild(b);
+  const tdf = document.createElement('td'); tdf.textContent = fmtFecha(s.created_at);
+  const td5 = document.createElement('td'); td5.style.whiteSpace = 'nowrap';
+  const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
+  ed.addEventListener('click', () => editarSobraForm(s));
+  const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
+  del.addEventListener('click', async () => { await API.borrar(s.id); cargarInv(false); });
+  td5.append(ed, del);
+  tr.append(tdc, tdcod, td1, td2, td3, td4, tdf, td5);
+  return tr;
+}
+
+function renderInv() {
+  const list = invState.list;
   const tb = g('lista'); tb.textContent = '';
-  if (!list.length) { tb.innerHTML = '<tr><td colspan="8" class="muted">Sin sobras.</td></tr>'; g('sob-total').textContent = ''; g('sel-all').checked = false; return; }
+  g('sel-all').checked = false;
+  if (!list.length) {
+    tb.innerHTML = '<tr><td colspan="8" class="muted">Sin sobras.</td></tr>';
+    g('sob-total').textContent = ''; g('sob-pag').textContent = ''; return;
+  }
+  // Valor total sobre TODO el inventario (no solo la página).
   let total = 0;
-  list.forEach((s) => {
-    if (s.costo_total != null) total += Number(s.costo_total);
-    const tr = document.createElement('tr');
-    const ref = s.por_refilar ? ' (útil ' + Math.round(s.largo_util) + '×' + Math.round(s.ancho_util) + ')' : '';
-    const tdc = document.createElement('td');
-    const chk = document.createElement('input'); chk.type = 'checkbox'; chk.style.width = 'auto'; chk.className = 'sel'; chk.value = s.id;
-    tdc.appendChild(chk);
-    const tdcod = document.createElement('td'); tdcod.textContent = s.codigo;
-    const td1 = document.createElement('td'); td1.textContent = Math.round(s.largo) + '×' + Math.round(s.ancho) + ' ×' + s.cantidad + ref;
-    const td2 = document.createElement('td'); td2.textContent = s.material_nombre;
-    const td3 = document.createElement('td'); td3.textContent = fmtMoneda(s.costo_total);
-    const td4 = document.createElement('td');
-    const b = document.createElement('span'); b.className = 'badge ' + s.estado; b.textContent = s.estado; td4.appendChild(b);
-    const tdf = document.createElement('td'); tdf.textContent = fmtFecha(s.created_at);
-    const td5 = document.createElement('td'); td5.style.whiteSpace = 'nowrap';
-    const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
-    ed.addEventListener('click', () => editarSobraForm(s));
-    const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
-    del.addEventListener('click', async () => { await API.borrar(s.id); cargarInv(); });
-    td5.append(ed, del);
-    tr.append(tdc, tdcod, td1, td2, td3, td4, tdf, td5); tb.appendChild(tr);
-  });
+  list.forEach((s) => { if (s.costo_total != null) total += Number(s.costo_total); });
+
+  const pp = invState.porPagina;
+  const numPags = Math.ceil(list.length / pp);
+  if (invState.page >= numPags) invState.page = numPags - 1;
+  const ini = invState.page * pp;
+  const pagina = list.slice(ini, ini + pp);
+  pagina.forEach((s) => tb.appendChild(filaSobra(s)));
+
   g('sob-total').textContent = 'Valor total del inventario de sobras: ' + fmtMoneda(Math.round(total * 100) / 100);
+  renderPag(numPags, list.length, ini, pagina.length);
+}
+
+function renderPag(numPags, totalItems, ini, count) {
+  const cont = g('sob-pag'); cont.textContent = '';
+  if (numPags <= 1) return;
+  const prev = document.createElement('button'); prev.className = 'ghost mini'; prev.textContent = '‹ Anterior';
+  prev.disabled = invState.page === 0;
+  prev.addEventListener('click', () => { if (invState.page > 0) { invState.page--; renderInv(); } });
+  const info = document.createElement('span'); info.className = 'muted';
+  info.textContent = 'Página ' + (invState.page + 1) + ' de ' + numPags + ' · ' + (ini + 1) + '–' + (ini + count) + ' de ' + totalItems;
+  const next = document.createElement('button'); next.className = 'ghost mini'; next.textContent = 'Siguiente ›';
+  next.disabled = invState.page >= numPags - 1;
+  next.addEventListener('click', () => { if (invState.page < numPags - 1) { invState.page++; renderInv(); } });
+  cont.append(prev, info, next);
 }
 
 // ---- Selección / etiquetas ----
@@ -194,7 +232,7 @@ g('sel-all').addEventListener('change', () => {
 g('et-sel').addEventListener('click', () => abrirEtiquetas('sobras', idsSel('lista')));
 g('et-ultimas').addEventListener('click', () => {
   const n = Math.max(1, parseInt(g('et-num').value || '20', 10));
-  abrirEtiquetas('sobras', idsTodos('lista').slice(0, n));
+  abrirEtiquetas('sobras', invState.list.slice(0, n).map((s) => String(s.id)));
 });
 g('t-sel-all').addEventListener('change', () => {
   document.querySelectorAll('#t-lista input.sel').forEach((c) => { c.checked = g('t-sel-all').checked; });
