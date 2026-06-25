@@ -18,23 +18,29 @@ CREATE TABLE IF NOT EXISTS usuarios (
   created_at timestamptz NOT NULL DEFAULT now()
 );
 
--- Catálogo de colores (con costo opcional, se madura después)
-CREATE TABLE IF NOT EXISTS colores (
+-- Material: catálogo maestro (Marca + Grosor + Color, precio por m² y medidas)
+CREATE TABLE IF NOT EXISTS materiales (
   id         serial PRIMARY KEY,
-  nombre     text UNIQUE NOT NULL,
-  costo      numeric,
-  created_at timestamptz NOT NULL DEFAULT now()
+  marca      text NOT NULL DEFAULT '',
+  grosor     integer NOT NULL,
+  color      text NOT NULL,
+  precio_m2  numeric,          -- precio por metro cuadrado
+  largo      numeric,          -- medida estándar del tablero (mm)
+  ancho      numeric,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (marca, grosor, color)
 );
 
--- Sobras (inventario de retales de melamina)
+-- Sobras (retales para muebles rápidos). Solo 2 estados: disponible | bloqueada.
 CREATE TABLE IF NOT EXISTS sobras (
   id           serial PRIMARY KEY,
-  color        text    NOT NULL,
-  grosor       integer NOT NULL,          -- mm: 15, 18, 25...
+  material_id  integer REFERENCES materiales(id),
+  color        text    NOT NULL,          -- denormalizado del material (display/optimizador)
+  grosor       integer NOT NULL,
   largo        numeric NOT NULL,          -- mm (medida real)
   ancho        numeric NOT NULL,          -- mm (medida real)
   cantidad     integer NOT NULL DEFAULT 1,
-  estado       text    NOT NULL DEFAULT 'disponible',  -- disponible | reservada | bloqueada
+  estado       text    NOT NULL DEFAULT 'disponible',  -- disponible | bloqueada
   motivo       text,
   por_refilar  boolean NOT NULL DEFAULT false,
   refilar_izq  numeric NOT NULL DEFAULT 0,
@@ -45,10 +51,25 @@ CREATE TABLE IF NOT EXISTS sobras (
   ubicacion    text,
   notas        text,
   created_at   timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT chk_estado CHECK (estado IN ('disponible','reservada','bloqueada'))
+  CONSTRAINT chk_estado CHECK (estado IN ('disponible','bloqueada'))
 );
-CREATE INDEX IF NOT EXISTS idx_sobras_color_grosor ON sobras (color, grosor);
+CREATE INDEX IF NOT EXISTS idx_sobras_material ON sobras (material_id);
 CREATE INDEX IF NOT EXISTS idx_sobras_estado ON sobras (estado);
+
+-- Inventario de Tableros Completos
+CREATE TABLE IF NOT EXISTS tableros (
+  id          serial PRIMARY KEY,
+  material_id integer NOT NULL REFERENCES materiales(id),
+  largo       numeric NOT NULL,
+  ancho       numeric NOT NULL,
+  cantidad    integer NOT NULL DEFAULT 1,
+  estado      text NOT NULL DEFAULT 'disponible',  -- disponible | bloqueada
+  ubicacion   text,
+  notas       text,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT chk_tab_estado CHECK (estado IN ('disponible','bloqueada'))
+);
+CREATE INDEX IF NOT EXISTS idx_tableros_material ON tableros (material_id);
 
 -- Usuario inicial: David (admin).
 -- El hash se genera con scripts/hash-password.js y se pega aquí antes de cargar.

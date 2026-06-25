@@ -1,27 +1,16 @@
 const express = require('express');
 const { z } = require('zod');
 const db = require('../db');
+const { mapaMateriales, nombreMaterial, costoArea } = require('../costos');
 
 const router = express.Router();
 
-// Medida útil tras refilado (la que usa el optimizador).
-function conUtil(s) {
-  const li = s.por_refilar ? Number(s.refilar_izq) + Number(s.refilar_der) : 0;
-  const lu = s.por_refilar ? Number(s.refilar_sup) + Number(s.refilar_inf) : 0;
-  return {
-    ...s,
-    largo_util: Math.max(0, Number(s.largo) - li),
-    ancho_util: Math.max(0, Number(s.ancho) - lu),
-  };
-}
-
 const sobraSchema = z.object({
-  color: z.string().min(1).max(60),
-  grosor: z.coerce.number().int().positive(),
+  material_id: z.coerce.number().int().positive(),
   largo: z.coerce.number().positive(),
   ancho: z.coerce.number().positive(),
   cantidad: z.coerce.number().int().positive().default(1),
-  estado: z.enum(['disponible', 'reservada', 'bloqueada']).default('disponible'),
+  estado: z.enum(['disponible', 'bloqueada']).default('disponible'),
   motivo: z.string().max(200).nullish(),
   por_refilar: z.coerce.boolean().default(false),
   refilar_izq: z.coerce.number().min(0).default(0),
@@ -33,62 +22,79 @@ const sobraSchema = z.object({
   notas: z.string().max(500).nullish(),
 });
 
-// Listar (filtros: color, grosor, estado)
+// Añade medida útil (refilado) y costo (por m² del material).
+function enriquecer(s, mat) {
+  const li = s.por_refilar ? Number(s.refilar_izq) + Number(s.refilar_der) : 0;
+  const lu = s.por_refilar ? Number(s.refilar_sup) + Number(s.refilar_inf) : 0;
+  const costoUnit = costoArea(s.largo, s.ancho, mat);
+  return {
+    ...s,
+    largo_util: Math.max(0, Number(s.largo) - li),
+    ancho_util: Math.max(0, Number(s.ancho) - lu),
+    material_nombre: nombreMaterial(mat),
+    marca: mat ? mat.marca : null,
+    precio_m2: mat ? mat.precio_m2 : null,
+    costo_unit: costoUnit,
+    costo_total: costoUnit != null ? Math.round(costoUnit * s.cantidad * 100) / 100 : null,
+  };
+}
+
+async function materialDe(id) {
+  const { rows } = await db.query('SELECT * FROM materiales WHERE id=$1', [id]);
+  return rows[0] || null;
+}
+
 router.get('/', async (req, res) => {
   const cond = [], val = [];
-  if (req.query.color) { val.push(req.query.color); cond.push(`color = $${val.length}`); }
-  if (req.query.grosor) { val.push(parseInt(req.query.grosor, 10)); cond.push(`grosor = $${val.length}`); }
+  if (req.query.material_id) { val.push(parseInt(req.query.material_id, 10)); cond.push(`material_id = $${val.length}`); }
   if (req.query.estado) { val.push(req.query.estado); cond.push(`estado = $${val.length}`); }
   const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
   const { rows } = await db.query(`SELECT * FROM sobras ${where} ORDER BY id DESC`, val);
-  res.json(rows.map(conUtil));
-});
-
-// Combinaciones color+grosor (para los menús)
-router.get('/colores', async (req, res) => {
-  const { rows } = await db.query('SELECT DISTINCT color, grosor FROM sobras ORDER BY color, grosor');
-  const out = {};
-  for (const r of rows) { (out[r.color] ||= []).push(r.grosor); }
-  res.json(out);
+  const mats = await mapaMateriales();
+  res.json(rows.map((s) => enriquecer(s, mats[s.material_id])));
 });
 
 router.get('/:id', async (req, res) => {
-  const { rows } = await db.query('SELECT * FROM sobras WHERE id = $1', [req.params.id]);
+  const { rows } = await db.query('SELECT * FROM sobras WHERE id=$1', [req.params.id]);
   if (!rows[0]) return res.status(404).json({ error: 'Sobra no encontrada' });
-  res.json(conUtil(rows[0]));
+  res.json(enriquecer(rows[0], await materialDe(rows[0].material_id)));
 });
 
 router.post('/', async (req, res) => {
   const p = sobraSchema.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: 'Datos inválidos', detalle: p.error.issues });
   const d = p.data;
+  const mat = await materialDe(d.material_id);
+  if (!mat) return res.status(400).json({ error: 'Material inexistente' });
   const { rows } = await db.query(
-    `INSERT INTO sobras (color,grosor,largo,ancho,cantidad,estado,motivo,por_refilar,
+    `INSERT INTO sobras (material_id,color,grosor,largo,ancho,cantidad,estado,motivo,por_refilar,
        refilar_izq,refilar_der,refilar_sup,refilar_inf,nota_estado,ubicacion,notas)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
-    [d.color, d.grosor, d.largo, d.ancho, d.cantidad, d.estado, d.motivo || null,
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+    [mat.id, mat.color, mat.grosor, d.largo, d.ancho, d.cantidad, d.estado, d.motivo || null,
      d.por_refilar, d.refilar_izq, d.refilar_der, d.refilar_sup, d.refilar_inf,
      d.nota_estado || null, d.ubicacion || null, d.notas || null]);
-  res.json(conUtil(rows[0]));
+  res.json(enriquecer(rows[0], mat));
 });
 
 router.put('/:id', async (req, res) => {
   const p = sobraSchema.safeParse(req.body);
-  if (!p.success) return res.status(400).json({ error: 'Datos inválidos', detalle: p.error.issues });
+  if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });
   const d = p.data;
+  const mat = await materialDe(d.material_id);
+  if (!mat) return res.status(400).json({ error: 'Material inexistente' });
   const { rows } = await db.query(
-    `UPDATE sobras SET color=$1,grosor=$2,largo=$3,ancho=$4,cantidad=$5,estado=$6,motivo=$7,
-       por_refilar=$8,refilar_izq=$9,refilar_der=$10,refilar_sup=$11,refilar_inf=$12,
-       nota_estado=$13,ubicacion=$14,notas=$15 WHERE id=$16 RETURNING *`,
-    [d.color, d.grosor, d.largo, d.ancho, d.cantidad, d.estado, d.motivo || null,
+    `UPDATE sobras SET material_id=$1,color=$2,grosor=$3,largo=$4,ancho=$5,cantidad=$6,estado=$7,motivo=$8,
+       por_refilar=$9,refilar_izq=$10,refilar_der=$11,refilar_sup=$12,refilar_inf=$13,
+       nota_estado=$14,ubicacion=$15,notas=$16 WHERE id=$17 RETURNING *`,
+    [mat.id, mat.color, mat.grosor, d.largo, d.ancho, d.cantidad, d.estado, d.motivo || null,
      d.por_refilar, d.refilar_izq, d.refilar_der, d.refilar_sup, d.refilar_inf,
      d.nota_estado || null, d.ubicacion || null, d.notas || null, req.params.id]);
   if (!rows[0]) return res.status(404).json({ error: 'Sobra no encontrada' });
-  res.json(conUtil(rows[0]));
+  res.json(enriquecer(rows[0], mat));
 });
 
 router.delete('/:id', async (req, res) => {
-  const { rowCount } = await db.query('DELETE FROM sobras WHERE id = $1', [req.params.id]);
+  const { rowCount } = await db.query('DELETE FROM sobras WHERE id=$1', [req.params.id]);
   if (!rowCount) return res.status(404).json({ error: 'Sobra no encontrada' });
   res.json({ ok: true });
 });

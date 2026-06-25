@@ -3,17 +3,18 @@ const g = (id) => document.getElementById(id);
 function ver(s) {
   g('sec-reg').classList.toggle('hide', s !== 'reg');
   g('sec-inv').classList.toggle('hide', s !== 'inv');
+  g('sec-tab').classList.toggle('hide', s !== 'tab');
   g('nav-reg').classList.toggle('active', s === 'reg');
   g('nav-inv').classList.toggle('active', s === 'inv');
+  g('nav-tab').classList.toggle('active', s === 'tab');
   if (s === 'inv') cargarInv();
+  if (s === 'tab') cargarTableros();
 }
 g('nav-reg').addEventListener('click', () => ver('reg'));
 g('nav-inv').addEventListener('click', () => ver('inv'));
+g('nav-tab').addEventListener('click', () => ver('tab'));
 g('salir').addEventListener('click', () => API.logout());
 
-g('estado').addEventListener('change', () => {
-  g('motivo-wrap').classList.toggle('hide', g('estado').value === 'disponible');
-});
 g('por_refilar').addEventListener('change', () => {
   g('refilado-box').classList.toggle('hide', !g('por_refilar').checked);
 });
@@ -26,22 +27,21 @@ g('guardar').addEventListener('click', async () => {
   if (r && r.error) { toast('Error: ' + r.error); return; }
   toast('Sobra guardada ✓');
   ['largo', 'ancho', 'nota_estado', 'ubicacion'].forEach((i) => (g(i).value = ''));
-  refrescarColores();
 });
 
-async function refrescarColores() {
-  const n = await llenarSelectColor(g('color'), g('color').value);
-  const cat = await API.catalogoColores();
-  const fc = g('f-color'); fc.innerHTML = '<option value="">Todos</option>';
-  cat.forEach((c) => {
-    const o = document.createElement('option'); o.value = c.nombre; o.textContent = c.nombre; fc.appendChild(o);
-  });
-  return n;
+g('f-material').addEventListener('change', cargarInv);
+g('f-estado').addEventListener('change', cargarInv);
+
+async function refrescarMateriales() {
+  await llenarSelectMaterial(g('material'), g('material').value);
+  const mats = window.MATERIALES || [];
+  const fm = g('f-material'); fm.innerHTML = '<option value="">Todos</option>';
+  mats.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre; fm.appendChild(o); });
 }
 
 async function cargarInv() {
   const p = {};
-  if (g('f-color').value) p.color = g('f-color').value;
+  if (g('f-material').value) p.material_id = g('f-material').value;
   if (g('f-estado').value) p.estado = g('f-estado').value;
   const list = await API.listar(p);
   const cont = g('lista');
@@ -52,19 +52,39 @@ async function cargarInv() {
     const ref = s.por_refilar ? ' (útil ' + Math.round(s.largo_util) + '×' + Math.round(s.ancho_util) + ')' : '';
     const left = document.createElement('div');
     const meas = document.createElement('div'); meas.className = 'meas';
-    meas.textContent = Math.round(s.largo) + '×' + Math.round(s.ancho) + ' mm' + ref;
+    meas.textContent = Math.round(s.largo) + '×' + Math.round(s.ancho) + ' mm ×' + s.cantidad + ref;
     const meta = document.createElement('div'); meta.className = 'meta';
-    meta.textContent = s.color + ' · ' + s.grosor + 'mm · x' + s.cantidad +
+    meta.textContent = s.material_nombre + ' · ' + fmtMoneda(s.costo_total) +
       (s.ubicacion ? ' · ' + s.ubicacion : '') + (s.nota_estado ? ' · ' + s.nota_estado : '');
     left.appendChild(meas); left.appendChild(meta);
     const right = document.createElement('div'); right.style.textAlign = 'right';
     const b = document.createElement('span'); b.className = 'badge ' + s.estado; b.textContent = s.estado;
     const del = document.createElement('button'); del.className = 'mini danger'; del.style.marginTop = '6px';
-    del.textContent = 'Borrar'; del.addEventListener('click', async () => { await API.borrar(s.id); cargarInv(); refrescarColores(); });
+    del.textContent = 'Borrar'; del.addEventListener('click', async () => { await API.borrar(s.id); cargarInv(); });
     right.appendChild(b); right.appendChild(document.createElement('br')); right.appendChild(del);
     div.appendChild(left); div.appendChild(right); cont.appendChild(div);
   });
 }
 
+async function cargarTableros() {
+  const list = await API.tableros();
+  const cont = g('t-lista');
+  if (!list.length) { cont.innerHTML = '<p class="muted">Sin tableros.</p>'; return; }
+  cont.textContent = '';
+  list.forEach((t) => {
+    const div = document.createElement('div'); div.className = 'sobra';
+    const left = document.createElement('div');
+    const meas = document.createElement('div'); meas.className = 'meas';
+    meas.textContent = Math.round(t.largo) + '×' + Math.round(t.ancho) + ' mm ×' + t.cantidad;
+    const meta = document.createElement('div'); meta.className = 'meta';
+    meta.textContent = t.material_nombre + ' · ' + fmtMoneda(t.costo_total) + (t.ubicacion ? ' · ' + t.ubicacion : '');
+    left.appendChild(meas); left.appendChild(meta);
+    const right = document.createElement('div'); right.style.textAlign = 'right';
+    const b = document.createElement('span'); b.className = 'badge ' + t.estado; b.textContent = t.estado;
+    right.appendChild(b);
+    div.appendChild(left); div.appendChild(right); cont.appendChild(div);
+  });
+}
+
 // Inicio
-refrescarColores();
+refrescarMateriales();

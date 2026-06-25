@@ -15,28 +15,20 @@
 </header>
 
 <div class="wrap">
-  <!-- REGISTRAR -->
+  <!-- REGISTRAR SOBRA -->
   <div id="sec-reg">
     <div class="card">
       <h2>Nueva sobra</h2>
-      <label for="color">Color</label>
-      <select id="color"></select>
-      <div class="row">
-        <div><label for="grosor">Grosor (mm)</label>
-          <select id="grosor"><option>15</option><option>18</option><option>25</option></select></div>
-        <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
-      </div>
+      <label for="material">Material</label><select id="material"></select>
       <div class="row">
         <div><label for="largo">Largo (mm)</label><input id="largo" type="number" inputmode="decimal"></div>
         <div><label for="ancho">Ancho (mm)</label><input id="ancho" type="number" inputmode="decimal"></div>
       </div>
-      <label for="estado">Estado</label>
-      <select id="estado">
-        <option value="disponible">Disponible (venta rápida)</option>
-        <option value="reservada">Reservada (proyecto serio)</option>
-        <option value="bloqueada">Bloqueada (no usar)</option>
-      </select>
-      <div id="motivo-wrap" class="hide"><label for="motivo">Motivo</label><input id="motivo"></div>
+      <div class="row">
+        <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
+        <div><label for="estado">Estado</label>
+          <select id="estado"><option value="disponible">Disponible</option><option value="bloqueada">Bloqueada</option></select></div>
+      </div>
       <label style="margin-top:12px"><input type="checkbox" id="por_refilar" style="width:auto;margin-right:6px">Necesita refilado</label>
       <div id="refilado-box" class="refilado-box hide">
         <h3>Milímetros a refilar por lado</h3>
@@ -51,24 +43,33 @@
     </div>
   </div>
 
-  <!-- INVENTARIO -->
+  <!-- INVENTARIO DE SOBRAS -->
   <div id="sec-inv" class="hide">
     <div class="card">
-      <h2>Inventario</h2>
+      <h2>Sobras</h2>
       <div class="row">
-        <div><label for="f-color">Color</label><select id="f-color"><option value="">Todos</option></select></div>
+        <div><label for="f-material">Material</label><select id="f-material"><option value="">Todos</option></select></div>
         <div><label for="f-estado">Estado</label><select id="f-estado">
           <option value="">Todos</option><option value="disponible">Disponible</option>
-          <option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option></select></div>
+          <option value="bloqueada">Bloqueada</option></select></div>
       </div>
       <div id="lista" style="margin-top:10px"></div>
+    </div>
+  </div>
+
+  <!-- TABLEROS COMPLETOS -->
+  <div id="sec-tab" class="hide">
+    <div class="card">
+      <h2>Tableros completos</h2>
+      <div id="t-lista"></div>
     </div>
   </div>
 </div>
 
 <nav class="bottomnav">
-  <button id="nav-reg" class="active">➕ Registrar</button>
-  <button id="nav-inv">📦 Inventario</button>
+  <button id="nav-reg" class="active">➕ Sobra</button>
+  <button id="nav-inv">📦 Sobras</button>
+  <button id="nav-tab">🪵 Tableros</button>
 </nav>
 
 <script src="/js/common.js"></script>

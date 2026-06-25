@@ -13,8 +13,7 @@ const piezaSchema = z.object({
   puede_rotar: z.coerce.boolean().default(true),
 });
 const optSchema = z.object({
-  color: z.string().min(1),
-  grosor: z.coerce.number().int().positive(),
+  material_id: z.coerce.number().int().positive(),
   piezas: z.array(piezaSchema).min(1),
   kerf: z.coerce.number().min(0).default(opcut.KERF_DEFECTO),
 });
@@ -22,12 +21,11 @@ const optSchema = z.object({
 router.post('/', async (req, res) => {
   const p = optSchema.safeParse(req.body);
   if (!p.success) return res.status(400).json({ ok: false, error: 'Datos inválidos' });
-  const { color, grosor, piezas, kerf } = p.data;
+  const { material_id, piezas, kerf } = p.data;
 
-  // Solo sobras DISPONIBLES de ese color + grosor.
+  // Solo sobras DISPONIBLES de ese material.
   const { rows } = await db.query(
-    `SELECT * FROM sobras WHERE color=$1 AND grosor=$2 AND estado='disponible'`,
-    [color, grosor]);
+    `SELECT * FROM sobras WHERE material_id=$1 AND estado='disponible'`, [material_id]);
 
   const sobras = rows.map((s) => {
     const li = s.por_refilar ? Number(s.refilar_izq) + Number(s.refilar_der) : 0;

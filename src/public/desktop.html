@@ -17,8 +17,9 @@
 <div class="wrap">
   <div class="tabs">
     <button id="tab-opt" class="active">Optimizar cortes</button>
-    <button id="tab-inv">Inventario</button>
-    <button id="tab-col">Colores</button>
+    <button id="tab-sob">Inventario de Sobras</button>
+    <button id="tab-tab">Tableros Completos</button>
+    <button id="tab-mat">Material</button>
   </div>
 
   <!-- OPTIMIZAR -->
@@ -26,10 +27,7 @@
     <div class="grid2">
       <div class="card">
         <h2>Diseño a cortar</h2>
-        <div class="row">
-          <div><label for="o-color">Color</label><select id="o-color"></select></div>
-          <div><label for="o-grosor">Grosor</label><select id="o-grosor"></select></div>
-        </div>
+        <label for="o-material">Material</label><select id="o-material"></select>
         <p class="muted" id="o-stock" style="margin:8px 0 4px"></p>
         <h3 style="margin-top:14px">Piezas requeridas</h3>
         <table><thead><tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Rota</th><th></th></tr></thead>
@@ -42,32 +40,26 @@
       </div>
       <div class="card">
         <h2>Plan de corte</h2>
-        <div id="plan"><p class="muted">Define las piezas y pulsa Optimizar.</p></div>
+        <div id="plan"><p class="muted">Elige material, define las piezas y pulsa Optimizar.</p></div>
       </div>
     </div>
   </div>
 
-  <!-- INVENTARIO -->
-  <div id="sec-inv" class="hide">
+  <!-- INVENTARIO DE SOBRAS -->
+  <div id="sec-sob" class="hide">
     <div class="grid2">
       <div class="card">
         <h2>Registrar sobra</h2>
-        <label for="color">Color</label><select id="color"></select>
-        <div class="row">
-          <div><label for="grosor">Grosor</label><select id="grosor"><option>15</option><option>18</option><option>25</option></select></div>
-          <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
-        </div>
+        <label for="material">Material</label><select id="material"></select>
         <div class="row">
           <div><label for="largo">Largo (mm)</label><input id="largo" type="number"></div>
           <div><label for="ancho">Ancho (mm)</label><input id="ancho" type="number"></div>
         </div>
-        <label for="estado">Estado</label>
-        <select id="estado">
-          <option value="disponible">Disponible (venta rápida)</option>
-          <option value="reservada">Reservada (proyecto serio)</option>
-          <option value="bloqueada">Bloqueada (no usar)</option>
-        </select>
-        <div id="motivo-wrap" class="hide"><label for="motivo">Motivo</label><input id="motivo"></div>
+        <div class="row">
+          <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
+          <div><label for="estado">Estado</label>
+            <select id="estado"><option value="disponible">Disponible</option><option value="bloqueada">Bloqueada</option></select></div>
+        </div>
         <label style="margin-top:12px"><input type="checkbox" id="por_refilar" style="width:auto;margin-right:6px">Necesita refilado</label>
         <div id="refilado-box" class="refilado-box hide">
           <h3>Milímetros por lado</h3>
@@ -76,40 +68,78 @@
           <div class="row"><div><label for="refilar_sup">Sup</label><input id="refilar_sup" type="number" value="0"></div>
             <div><label for="refilar_inf">Inf</label><input id="refilar_inf" type="number" value="0"></div></div>
         </div>
-        <label for="nota_estado">Nota</label><input id="nota_estado">
+        <label for="nota_estado">Nota (golpes, fallas)</label><input id="nota_estado">
         <label for="ubicacion">Ubicación</label><input id="ubicacion">
-        <button style="width:100%;margin-top:14px" id="guardar">Guardar</button>
+        <button style="width:100%;margin-top:14px" id="guardar">Guardar sobra</button>
       </div>
       <div class="card">
-        <h2>Inventario</h2>
+        <h2>Sobras</h2>
         <div class="row">
-          <div><label for="f-color">Color</label><select id="f-color"><option value="">Todos</option></select></div>
+          <div><label for="f-material">Material</label><select id="f-material"><option value="">Todos</option></select></div>
           <div><label for="f-estado">Estado</label><select id="f-estado">
             <option value="">Todos</option><option value="disponible">Disponible</option>
-            <option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option></select></div>
+            <option value="bloqueada">Bloqueada</option></select></div>
         </div>
-        <table style="margin-top:10px"><thead><tr><th>Medida</th><th>Color/Gr.</th><th>Estado</th><th></th></tr></thead>
+        <table style="margin-top:10px"><thead><tr><th>Medida</th><th>Material</th><th>Costo</th><th>Estado</th><th></th></tr></thead>
           <tbody id="lista"></tbody></table>
+        <p class="muted" id="sob-total" style="margin-top:8px"></p>
       </div>
     </div>
   </div>
 
-  <!-- COLORES (catálogo) -->
-  <div id="sec-col" class="hide">
+  <!-- TABLEROS COMPLETOS -->
+  <div id="sec-tab" class="hide">
     <div class="grid2">
       <div class="card">
-        <h2>Nuevo color</h2>
-        <label for="c-nombre">Nombre del color</label>
-        <input id="c-nombre" placeholder="Ej: Blanco, Wengué, Nogal">
-        <label for="c-costo">Costo del tablero (opcional)</label>
-        <input id="c-costo" type="number" inputmode="decimal" placeholder="Se madura después">
-        <button style="width:100%;margin-top:14px" id="c-guardar">Agregar color</button>
-        <p class="muted" style="margin-top:10px">Los colores que crees aquí son los que aparecen al registrar sobras.</p>
+        <h2>Registrar tablero completo</h2>
+        <label for="t-material">Material</label><select id="t-material"></select>
+        <div class="row">
+          <div><label for="t-largo">Largo (mm)</label><input id="t-largo" type="number"></div>
+          <div><label for="t-ancho">Ancho (mm)</label><input id="t-ancho" type="number"></div>
+        </div>
+        <p class="muted" style="margin:2px 0 0">Se autocompleta con la medida estándar del material; puedes cambiarla.</p>
+        <div class="row" style="margin-top:8px">
+          <div><label for="t-cantidad">Cantidad</label><input id="t-cantidad" type="number" value="1" min="1"></div>
+          <div><label for="t-estado">Estado</label>
+            <select id="t-estado"><option value="disponible">Disponible</option><option value="bloqueada">Bloqueada</option></select></div>
+        </div>
+        <label for="t-ubicacion">Ubicación</label><input id="t-ubicacion">
+        <label for="t-notas">Notas</label><input id="t-notas">
+        <button style="width:100%;margin-top:14px" id="t-guardar">Guardar tablero</button>
       </div>
       <div class="card">
-        <h2>Colores configurados</h2>
-        <table><thead><tr><th>Color</th><th>Costo</th><th></th></tr></thead>
-          <tbody id="c-lista"></tbody></table>
+        <h2>Tableros completos</h2>
+        <table><thead><tr><th>Medida</th><th>Material</th><th>Cant.</th><th>Costo</th><th></th></tr></thead>
+          <tbody id="t-lista"></tbody></table>
+        <p class="muted" id="tab-total" style="margin-top:8px"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- MATERIAL (catálogo) -->
+  <div id="sec-mat" class="hide">
+    <div class="grid2">
+      <div class="card">
+        <h2>Nuevo material</h2>
+        <label for="m-marca">Marca</label><input id="m-marca" placeholder="Ej: Masisa, Novopan">
+        <div class="row">
+          <div><label for="m-color">Color</label><input id="m-color" placeholder="Ej: Blanco"></div>
+          <div><label for="m-grosor">Grosor (mm)</label>
+            <select id="m-grosor"><option>15</option><option>18</option><option>25</option></select></div>
+        </div>
+        <label for="m-precio">Precio por m² ($)</label><input id="m-precio" type="number" inputmode="decimal" placeholder="Ej: 12.50">
+        <h3 style="margin-top:12px">Medidas estándar del tablero</h3>
+        <div class="row">
+          <div><label for="m-largo">Largo (mm) (BETA)</label><input id="m-largo" type="number" placeholder="2440"></div>
+          <div><label for="m-ancho">Ancho (mm)</label><input id="m-ancho" type="number" placeholder="2150"></div>
+        </div>
+        <button style="width:100%;margin-top:14px" id="m-guardar">Agregar material</button>
+        <p class="muted" style="margin-top:10px">El precio por m² calcula automáticamente el costo de sobras y tableros.</p>
+      </div>
+      <div class="card">
+        <h2>Materiales configurados</h2>
+        <table><thead><tr><th>Material</th><th>$/m²</th><th>Tamaño</th><th></th></tr></thead>
+          <tbody id="m-lista"></tbody></table>
       </div>
     </div>
   </div>
