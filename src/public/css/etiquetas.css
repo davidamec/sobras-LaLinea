@@ -17,10 +17,15 @@ body { font-family: system-ui, Arial, sans-serif; background: #e9eaee; color: #0
 
 /* Etiqueta de 40 × 30 mm, todo centrado */
 .label {
+  position: relative;
   width: 40mm; height: 30mm; background: #fff;
   border: 0.3mm solid #000; border-radius: 1mm;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: 1.5mm; overflow: hidden;
+}
+.label .idx {
+  position: absolute; top: 0.8mm; right: 1.4mm;
+  font-size: 2.8mm; font-weight: 700; color: #555;
 }
 .label .cod { font-size: 6mm; font-weight: 800; line-height: 1.05; letter-spacing: 0.3mm; }
 .label .med { font-size: 4mm; font-weight: 700; margin-top: 1mm; }

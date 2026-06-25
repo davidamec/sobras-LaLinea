@@ -31,13 +31,15 @@ router.get('/', async (req, res) => {
   };
 
   const prefijo = tipo === 'tableros' ? 'T' : 'S';
-  const labels = rows.map((r) => {
+  const total = rows.length;
+  const labels = rows.map((r, i) => {
     const codigo = codigoPieza(prefijo, r.id, r.m_color);
     const med = Math.round(r.largo) + ' × ' + Math.round(r.ancho) + ' mm';
     const grosor = r.m_grosor != null ? r.m_grosor + 'mm' : '';
     const marcaColor = [r.marca, r.m_color].filter((x) => x && String(x).trim()).join(' · ');
     const sub = [marcaColor, grosor].filter(Boolean).join(' · ');
     return `<div class="label">
+      <div class="idx">${i + 1}/${total}</div>
       <div class="cod">${esc(codigo)}</div>
       <div class="med">${esc(med)}</div>
       <div class="mat">${esc(sub)}</div>
