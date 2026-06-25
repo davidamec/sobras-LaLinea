@@ -32,6 +32,13 @@ g('guardar').addEventListener('click', async () => {
 g('f-material').addEventListener('change', cargarInv);
 g('f-estado').addEventListener('change', cargarInv);
 
+g('et-ultimas').addEventListener('click', async () => {
+  const list = await API.listar();
+  const ids = list.slice(0, 20).map((s) => s.id);
+  if (!ids.length) { toast('No hay sobras'); return; }
+  window.open('/etiquetas?tipo=sobras&ids=' + ids.join(','), '_blank');
+});
+
 async function refrescarMateriales() {
   await llenarSelectMaterial(g('material'), g('material').value);
   const mats = window.MATERIALES || [];

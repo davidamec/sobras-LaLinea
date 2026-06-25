@@ -1,0 +1,51 @@
+// Página imprimible de etiquetas (40×30 mm) para pegar en el filo de las piezas.
+// Se abre en el navegador y se imprime / guarda como PDF (Ctrl+P).
+// CSP-safe: estilos en /css/etiquetas.css y el auto-print en /js/etiquetas-print.js.
+const express = require('express');
+const db = require('../db');
+
+const router = express.Router();
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"]/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+router.get('/', async (req, res) => {
+  const tipo = req.query.tipo === 'tableros' ? 'tableros' : 'sobras';
+  const ids = String(req.query.ids || '').split(',').map((x) => parseInt(x, 10)).filter(Boolean);
+  if (!ids.length) return res.status(400).send('No hay piezas seleccionadas para etiquetar.');
+
+  const { rows } = await db.query(
+    `SELECT t.id, t.largo, t.ancho, m.marca, m.color AS m_color, m.grosor AS m_grosor
+       FROM ${tipo} t LEFT JOIN materiales m ON m.id = t.material_id
+      WHERE t.id = ANY($1::int[])
+      ORDER BY t.id`, [ids]);
+
+  const prefijo = tipo === 'tableros' ? 'T' : 'S';
+  const labels = rows.map((r) => {
+    const codigo = prefijo + String(r.id).padStart(4, '0');
+    const med = Math.round(r.largo) + ' × ' + Math.round(r.ancho) + ' mm';
+    const grosor = r.m_grosor != null ? r.m_grosor + 'mm' : '';
+    const marcaColor = [r.marca, r.m_color].filter((x) => x && String(x).trim()).join(' · ');
+    const sub = [marcaColor, grosor].filter(Boolean).join(' · ');
+    return `<div class="label">
+      <div class="cod">${esc(codigo)}</div>
+      <div class="med">${esc(med)}</div>
+      <div class="mat">${esc(sub)}</div>
+    </div>`;
+  }).join('');
+
+  res.send(`<!DOCTYPE html><html lang="es"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Etiquetas (${rows.length})</title>
+<link rel="stylesheet" href="/css/etiquetas.css">
+</head><body>
+<div class="barra"><button id="imprimir">Imprimir</button>
+<span>${rows.length} etiqueta(s) · 40×30 mm</span></div>
+<div class="hoja">${labels}</div>
+<script src="/js/etiquetas-print.js"></script>
+</body></html>`);
+});
+
+module.exports = router;

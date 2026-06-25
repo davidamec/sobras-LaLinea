@@ -1,0 +1,35 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, Arial, sans-serif; background: #e9eaee; color: #000; }
+
+.barra {
+  position: sticky; top: 0; background: #fff; border-bottom: 1px solid #ccc;
+  padding: 10px 16px; display: flex; align-items: center; gap: 14px;
+}
+.barra button {
+  background: #2563eb; color: #fff; border: 0; border-radius: 8px;
+  padding: 9px 18px; font-size: 15px; font-weight: 600; cursor: pointer;
+}
+.barra span { color: #555; font-size: 13px; }
+
+.hoja {
+  display: flex; flex-wrap: wrap; gap: 2mm; padding: 6mm; background: #e9eaee;
+}
+
+/* Etiqueta de 40 × 30 mm, todo centrado */
+.label {
+  width: 40mm; height: 30mm; background: #fff;
+  border: 0.3mm solid #000; border-radius: 1mm;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; padding: 1.5mm; overflow: hidden;
+}
+.label .cod { font-size: 6mm; font-weight: 800; line-height: 1.05; letter-spacing: 0.3mm; }
+.label .med { font-size: 4mm; font-weight: 700; margin-top: 1mm; }
+.label .mat { font-size: 2.6mm; margin-top: 1.2mm; color: #333; line-height: 1.1; }
+
+@media print {
+  @page { margin: 6mm; }
+  body, .hoja { background: #fff; }
+  .barra { display: none; }
+  .hoja { padding: 0; gap: 2mm; }
+  .label { break-inside: avoid; }
+}

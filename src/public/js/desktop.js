@@ -85,12 +85,16 @@ async function cargarInv() {
   if (g('f-estado').value) p.estado = g('f-estado').value;
   const list = await API.listar(p);
   const tb = g('lista'); tb.textContent = '';
-  if (!list.length) { tb.innerHTML = '<tr><td colspan="5" class="muted">Sin sobras.</td></tr>'; g('sob-total').textContent = ''; return; }
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="7" class="muted">Sin sobras.</td></tr>'; g('sob-total').textContent = ''; g('sel-all').checked = false; return; }
   let total = 0;
   list.forEach((s) => {
     if (s.costo_total != null) total += Number(s.costo_total);
     const tr = document.createElement('tr');
     const ref = s.por_refilar ? ' (útil ' + Math.round(s.largo_util) + '×' + Math.round(s.ancho_util) + ')' : '';
+    const tdc = document.createElement('td');
+    const chk = document.createElement('input'); chk.type = 'checkbox'; chk.style.width = 'auto'; chk.className = 'sel'; chk.value = s.id;
+    tdc.appendChild(chk);
+    const tdcod = document.createElement('td'); tdcod.textContent = s.codigo;
     const td1 = document.createElement('td'); td1.textContent = Math.round(s.largo) + '×' + Math.round(s.ancho) + ' ×' + s.cantidad + ref;
     const td2 = document.createElement('td'); td2.textContent = s.material_nombre;
     const td3 = document.createElement('td'); td3.textContent = fmtMoneda(s.costo_total);
@@ -100,10 +104,28 @@ async function cargarInv() {
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
     del.addEventListener('click', async () => { await API.borrar(s.id); cargarInv(); });
     td5.appendChild(del);
-    tr.append(td1, td2, td3, td4, td5); tb.appendChild(tr);
+    tr.append(tdc, tdcod, td1, td2, td3, td4, td5); tb.appendChild(tr);
   });
   g('sob-total').textContent = 'Valor total del inventario de sobras: ' + fmtMoneda(Math.round(total * 100) / 100);
 }
+
+// ---- Selección / etiquetas ----
+function idsSel(tbodyId) { return [...document.querySelectorAll('#' + tbodyId + ' input.sel:checked')].map((c) => c.value); }
+function idsTodos(tbodyId) { return [...document.querySelectorAll('#' + tbodyId + ' input.sel')].map((c) => c.value); }
+function abrirEtiquetas(tipo, ids) {
+  if (!ids.length) { toast('No hay piezas para etiquetar'); return; }
+  window.open('/etiquetas?tipo=' + tipo + '&ids=' + ids.join(','), '_blank');
+}
+g('sel-all').addEventListener('change', () => {
+  document.querySelectorAll('#lista input.sel').forEach((c) => { c.checked = g('sel-all').checked; });
+});
+g('et-sel').addEventListener('click', () => abrirEtiquetas('sobras', idsSel('lista')));
+g('et-ultimas').addEventListener('click', () => abrirEtiquetas('sobras', idsTodos('lista').slice(0, 20)));
+g('t-sel-all').addEventListener('change', () => {
+  document.querySelectorAll('#t-lista input.sel').forEach((c) => { c.checked = g('t-sel-all').checked; });
+});
+g('t-et-sel').addEventListener('click', () => abrirEtiquetas('tableros', idsSel('t-lista')));
+g('t-et-ultimas').addEventListener('click', () => abrirEtiquetas('tableros', idsTodos('t-lista').slice(0, 20)));
 
 // ===== TABLEROS =====
 // Por defecto las medidas son personalizadas (vacías). La casilla "medida
@@ -150,11 +172,15 @@ g('t-guardar').addEventListener('click', async () => {
 async function cargarTableros() {
   const list = await API.tableros();
   const tb = g('t-lista'); tb.textContent = '';
-  if (!list.length) { tb.innerHTML = '<tr><td colspan="5" class="muted">Sin tableros.</td></tr>'; g('tab-total').textContent = ''; return; }
+  if (!list.length) { tb.innerHTML = '<tr><td colspan="7" class="muted">Sin tableros.</td></tr>'; g('tab-total').textContent = ''; g('t-sel-all').checked = false; return; }
   let total = 0;
   list.forEach((t) => {
     if (t.costo_total != null) total += Number(t.costo_total);
     const tr = document.createElement('tr');
+    const tdc = document.createElement('td');
+    const chk = document.createElement('input'); chk.type = 'checkbox'; chk.style.width = 'auto'; chk.className = 'sel'; chk.value = t.id;
+    tdc.appendChild(chk);
+    const tdcod = document.createElement('td'); tdcod.textContent = t.codigo;
     const td1 = document.createElement('td'); td1.textContent = Math.round(t.largo) + '×' + Math.round(t.ancho);
     const td2 = document.createElement('td'); td2.textContent = t.material_nombre;
     const td3 = document.createElement('td'); td3.textContent = '×' + t.cantidad + (t.estado === 'bloqueada' ? ' 🔒' : '');
@@ -163,7 +189,7 @@ async function cargarTableros() {
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
     del.addEventListener('click', async () => { await API.borrarTablero(t.id); cargarTableros(); });
     td5.appendChild(del);
-    tr.append(td1, td2, td3, td4, td5); tb.appendChild(tr);
+    tr.append(tdc, tdcod, td1, td2, td3, td4, td5); tb.appendChild(tr);
   });
   g('tab-total').textContent = 'Valor total de tableros: ' + fmtMoneda(Math.round(total * 100) / 100);
 }

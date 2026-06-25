@@ -80,7 +80,11 @@
             <option value="">Todos</option><option value="disponible">Disponible</option>
             <option value="bloqueada">Bloqueada</option></select></div>
         </div>
-        <table style="margin-top:10px"><thead><tr><th>Medida</th><th>Material</th><th>Costo</th><th>Estado</th><th></th></tr></thead>
+        <div class="row" style="margin:10px 0 4px;gap:8px">
+          <button class="ghost mini" id="et-ultimas">🏷️ Últimas 20</button>
+          <button class="ghost mini" id="et-sel">🏷️ Imprimir selección</button>
+        </div>
+        <table><thead><tr><th><input type="checkbox" id="sel-all" style="width:auto"></th><th>Cód.</th><th>Medida</th><th>Material</th><th>Costo</th><th>Estado</th><th></th></tr></thead>
           <tbody id="lista"></tbody></table>
         <p class="muted" id="sob-total" style="margin-top:8px"></p>
       </div>
@@ -108,8 +112,12 @@
         <button style="width:100%;margin-top:14px" id="t-guardar">Guardar tablero</button>
       </div>
       <div class="card">
-        <h2>Tableros completos</h2>
-        <table><thead><tr><th>Medida</th><th>Material</th><th>Cant.</th><th>Costo</th><th></th></tr></thead>
+        <h2>Tableros</h2>
+        <div class="row" style="margin:0 0 8px;gap:8px">
+          <button class="ghost mini" id="t-et-ultimas">🏷️ Últimas 20</button>
+          <button class="ghost mini" id="t-et-sel">🏷️ Imprimir selección</button>
+        </div>
+        <table><thead><tr><th><input type="checkbox" id="t-sel-all" style="width:auto"></th><th>Cód.</th><th>Medida</th><th>Material</th><th>Cant.</th><th>Costo</th><th></th></tr></thead>
           <tbody id="t-lista"></tbody></table>
         <p class="muted" id="tab-total" style="margin-top:8px"></p>
       </div>

@@ -13,6 +13,7 @@ const sobrasRoutes = require('./routes/sobras');
 const optimizarRoutes = require('./routes/optimizar');
 const materialesRoutes = require('./routes/materiales');
 const tablerosRoutes = require('./routes/tableros');
+const etiquetasRoutes = require('./routes/etiquetas');
 
 const app = express();
 const PORT = parseInt(process.env.PORT || '3600', 10);
@@ -73,6 +74,9 @@ app.use('/api/sobras', sobrasRoutes);
 app.use('/api/tableros', tablerosRoutes);
 app.use('/api/optimizar', optimizarRoutes);
 app.use('/api/materiales', materialesRoutes);
+
+// Página imprimible de etiquetas (requiere sesión).
+app.use('/etiquetas', requireAuth, etiquetasRoutes);
 
 // Detección de dispositivo -> sirve la vista correspondiente.
 const MOBILE_RE = /Mobi|Android|iPhone|iPod|IEMobile|BlackBerry|Opera Mini/i;

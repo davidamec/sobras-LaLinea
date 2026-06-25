@@ -29,6 +29,7 @@ function enriquecer(s, mat) {
   const costoUnit = costoArea(s.largo, s.ancho, mat);
   return {
     ...s,
+    codigo: 'S' + String(s.id).padStart(4, '0'),
     largo_util: Math.max(0, Number(s.largo) - li),
     ancho_util: Math.max(0, Number(s.ancho) - lu),
     material_nombre: nombreMaterial(mat),
