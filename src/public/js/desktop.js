@@ -22,6 +22,12 @@ async function refrescarMateriales() {
   const mats = window.MATERIALES || [];
   const fm = g('f-material'); fm.innerHTML = '<option value="">Todos</option>';
   mats.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre; fm.appendChild(o); });
+  actualizarVetaHint();
+}
+// Aviso "el largo es la veta" en el registro de sobra, según el material elegido.
+function actualizarVetaHint() {
+  const mat = materialPorId(g('material').value);
+  g('veta-hint').classList.toggle('hide', !(mat && mat.tiene_veta));
 }
 
 // ===== MATERIAL (catálogo) =====
@@ -31,7 +37,7 @@ async function cargarMateriales() {
   if (!mats.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">Aún no hay materiales. Crea el primero.</td></tr>'; return; }
   mats.forEach((m) => {
     const tr = document.createElement('tr');
-    const t1 = document.createElement('td'); t1.textContent = m.nombre;
+    const t1 = document.createElement('td'); t1.textContent = m.nombre + (m.tiene_veta ? ' 🪵' : '');
     const t2 = document.createElement('td'); t2.textContent = m.precio_m2 != null ? ('$' + Number(m.precio_m2).toFixed(2)) : '—';
     const t3 = document.createElement('td'); t3.textContent = (m.largo && m.ancho) ? (Math.round(m.largo) + '×' + Math.round(m.ancho)) : '—';
     const t4 = document.createElement('td');
@@ -54,11 +60,13 @@ g('m-guardar').addEventListener('click', async () => {
     precio_m2: g('m-precio').value === '' ? null : parseFloat(g('m-precio').value),
     largo: g('m-largo').value === '' ? null : parseFloat(g('m-largo').value),
     ancho: g('m-ancho').value === '' ? null : parseFloat(g('m-ancho').value),
+    tiene_veta: g('m-veta').checked,
   };
   const r = await API.crearMaterial(body);
   if (r && r.error) { toast(r.error); return; }
   toast('Material agregado ✓');
   ['m-marca', 'm-color', 'm-precio', 'm-largo', 'm-ancho'].forEach((i) => (g(i).value = ''));
+  g('m-veta').checked = false;
   cargarMateriales();
 });
 
@@ -66,6 +74,7 @@ g('m-guardar').addEventListener('click', async () => {
 g('por_refilar').addEventListener('change', () => {
   g('refilado-box').classList.toggle('hide', !g('por_refilar').checked);
 });
+g('material').addEventListener('change', actualizarVetaHint);
 g('guardar').addEventListener('click', async () => {
   const s = leerFormSobra(g);
   const err = validarSobra(s);
@@ -120,12 +129,18 @@ g('sel-all').addEventListener('change', () => {
   document.querySelectorAll('#lista input.sel').forEach((c) => { c.checked = g('sel-all').checked; });
 });
 g('et-sel').addEventListener('click', () => abrirEtiquetas('sobras', idsSel('lista')));
-g('et-ultimas').addEventListener('click', () => abrirEtiquetas('sobras', idsTodos('lista').slice(0, 20)));
+g('et-ultimas').addEventListener('click', () => {
+  const n = Math.max(1, parseInt(g('et-num').value || '20', 10));
+  abrirEtiquetas('sobras', idsTodos('lista').slice(0, n));
+});
 g('t-sel-all').addEventListener('change', () => {
   document.querySelectorAll('#t-lista input.sel').forEach((c) => { c.checked = g('t-sel-all').checked; });
 });
 g('t-et-sel').addEventListener('click', () => abrirEtiquetas('tableros', idsSel('t-lista')));
-g('t-et-ultimas').addEventListener('click', () => abrirEtiquetas('tableros', idsTodos('t-lista').slice(0, 20)));
+g('t-et-ultimas').addEventListener('click', () => {
+  const n = Math.max(1, parseInt(g('t-et-num').value || '20', 10));
+  abrirEtiquetas('tableros', idsTodos('t-lista').slice(0, n));
+});
 
 // ===== TABLEROS =====
 // Por defecto las medidas son personalizadas (vacías). La casilla "medida
@@ -202,11 +217,23 @@ async function cargarMaterialesOpt() {
 g('o-material').addEventListener('change', contarStock);
 async function contarStock() {
   const id = g('o-material').value;
+  aplicarVeta();
   if (!id) { g('o-stock').textContent = ''; return; }
   const disp = await API.listar({ material_id: id, estado: 'disponible' });
   const mat = materialPorId(id);
-  g('o-stock').textContent = disp.length + ' sobra(s) disponible(s) de ' + (mat ? mat.nombre : '') +
-    ' (reservadas/bloqueadas no se usan).';
+  let txt = disp.length + ' sobra(s) disponible(s) de ' + (mat ? mat.nombre : '') + '.';
+  if (mat && mat.tiene_veta) txt += ' 🪵 Tiene veta: las piezas no rotan.';
+  g('o-stock').textContent = txt;
+}
+// Si el material tiene veta, desactiva y desmarca la casilla "Rota" de cada pieza.
+function aplicarVeta() {
+  const mat = materialPorId(g('o-material').value);
+  const veta = !!(mat && mat.tiene_veta);
+  document.querySelectorAll('#piezas tr').forEach((tr) => {
+    const chk = tr.querySelectorAll('input')[4];
+    if (!chk) return;
+    if (veta) { chk.checked = false; chk.disabled = true; } else { chk.disabled = false; }
+  });
 }
 function addPieza(n = '', l = '', a = '', cant = '1') {
   const tr = document.createElement('tr');
@@ -221,6 +248,7 @@ function addPieza(n = '', l = '', a = '', cant = '1') {
   x.className = 'mini danger'; x.textContent = '×'; x.addEventListener('click', () => tr.remove());
   tdx.appendChild(x); tr.appendChild(tdx);
   g('piezas').appendChild(tr);
+  aplicarVeta();
 }
 g('add-pieza').addEventListener('click', () => addPieza());
 function leerPiezas() {

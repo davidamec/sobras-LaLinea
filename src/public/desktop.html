@@ -55,6 +55,7 @@
           <div><label for="largo">Largo (mm)</label><input id="largo" type="number"></div>
           <div><label for="ancho">Ancho (mm)</label><input id="ancho" type="number"></div>
         </div>
+        <p class="muted hide" id="veta-hint" style="margin:4px 0 0">🪵 Este material tiene veta — el Largo es el sentido de la textura.</p>
         <div class="row">
           <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
           <div><label for="estado">Estado</label>
@@ -80,8 +81,9 @@
             <option value="">Todos</option><option value="disponible">Disponible</option>
             <option value="bloqueada">Bloqueada</option></select></div>
         </div>
-        <div class="row" style="margin:10px 0 4px;gap:8px">
-          <button class="ghost mini" id="et-ultimas">🏷️ Últimas 20</button>
+        <div style="display:flex;gap:8px;align-items:center;margin:10px 0 4px;flex-wrap:wrap">
+          <input id="et-num" type="number" value="20" min="1" style="width:70px">
+          <button class="ghost mini" id="et-ultimas">🏷️ Imprimir últimas</button>
           <button class="ghost mini" id="et-sel">🏷️ Imprimir selección</button>
         </div>
         <table><thead><tr><th><input type="checkbox" id="sel-all" style="width:auto"></th><th>Cód.</th><th>Medida</th><th>Material</th><th>Costo</th><th>Estado</th><th></th></tr></thead>
@@ -113,8 +115,9 @@
       </div>
       <div class="card">
         <h2>Tableros</h2>
-        <div class="row" style="margin:0 0 8px;gap:8px">
-          <button class="ghost mini" id="t-et-ultimas">🏷️ Últimas 20</button>
+        <div style="display:flex;gap:8px;align-items:center;margin:0 0 8px;flex-wrap:wrap">
+          <input id="t-et-num" type="number" value="20" min="1" style="width:70px">
+          <button class="ghost mini" id="t-et-ultimas">🏷️ Imprimir últimas</button>
           <button class="ghost mini" id="t-et-sel">🏷️ Imprimir selección</button>
         </div>
         <table><thead><tr><th><input type="checkbox" id="t-sel-all" style="width:auto"></th><th>Cód.</th><th>Medida</th><th>Material</th><th>Cant.</th><th>Costo</th><th></th></tr></thead>
@@ -141,6 +144,7 @@
           <div><label for="m-largo">Largo (mm) (BETA)</label><input id="m-largo" type="number" placeholder="2440"></div>
           <div><label for="m-ancho">Ancho (mm)</label><input id="m-ancho" type="number" placeholder="2150"></div>
         </div>
+        <label style="margin-top:12px"><input type="checkbox" id="m-veta" style="width:auto;margin-right:6px">¿Tiene veta? (textura direccional — las piezas no rotan al cortar)</label>
         <button style="width:100%;margin-top:14px" id="m-guardar">Agregar material</button>
         <p class="muted" style="margin-top:10px">El precio por m² calcula automáticamente el costo de sobras y tableros.</p>
       </div>

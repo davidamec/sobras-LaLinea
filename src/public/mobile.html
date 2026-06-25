@@ -24,6 +24,7 @@
         <div><label for="largo">Largo (mm)</label><input id="largo" type="number" inputmode="decimal"></div>
         <div><label for="ancho">Ancho (mm)</label><input id="ancho" type="number" inputmode="decimal"></div>
       </div>
+      <p class="muted hide" id="veta-hint" style="margin:4px 0 0">🪵 Este material tiene veta — el Largo es el sentido de la textura.</p>
       <div class="row">
         <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
         <div><label for="estado">Estado</label>
@@ -53,7 +54,10 @@
           <option value="">Todos</option><option value="disponible">Disponible</option>
           <option value="bloqueada">Bloqueada</option></select></div>
       </div>
-      <button class="ghost mini" id="et-ultimas" style="margin-top:10px;width:100%">🏷️ Etiquetas de las últimas 20</button>
+      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
+        <input id="et-num" type="number" value="20" min="1" style="width:80px">
+        <button class="ghost mini" id="et-ultimas" style="flex:1">🏷️ Imprimir últimas</button>
+      </div>
       <div id="lista" style="margin-top:10px"></div>
     </div>
   </div>

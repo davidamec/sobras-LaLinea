@@ -27,6 +27,7 @@ CREATE TABLE IF NOT EXISTS materiales (
   precio_m2  numeric,          -- precio por metro cuadrado
   largo      numeric,          -- medida estándar del tablero (mm)
   ancho      numeric,
+  tiene_veta boolean NOT NULL DEFAULT false,  -- textura direccional (no rotar al cortar)
   created_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (marca, grosor, color)
 );

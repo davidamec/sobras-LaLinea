@@ -33,8 +33,9 @@ g('f-material').addEventListener('change', cargarInv);
 g('f-estado').addEventListener('change', cargarInv);
 
 g('et-ultimas').addEventListener('click', async () => {
+  const n = Math.max(1, parseInt(g('et-num').value || '20', 10));
   const list = await API.listar();
-  const ids = list.slice(0, 20).map((s) => s.id);
+  const ids = list.slice(0, n).map((s) => s.id);
   if (!ids.length) { toast('No hay sobras'); return; }
   window.open('/etiquetas?tipo=sobras&ids=' + ids.join(','), '_blank');
 });
@@ -44,7 +45,13 @@ async function refrescarMateriales() {
   const mats = window.MATERIALES || [];
   const fm = g('f-material'); fm.innerHTML = '<option value="">Todos</option>';
   mats.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre; fm.appendChild(o); });
+  actualizarVetaHint();
 }
+function actualizarVetaHint() {
+  const mat = materialPorId(g('material').value);
+  g('veta-hint').classList.toggle('hide', !(mat && mat.tiene_veta));
+}
+g('material').addEventListener('change', actualizarVetaHint);
 
 async function cargarInv() {
   const p = {};
