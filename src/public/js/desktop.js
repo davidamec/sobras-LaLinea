@@ -777,21 +777,41 @@ function renderContador() {
 function renderTablasSesion() {
   const tb = g('sesion-tablas'); tb.textContent = '';
   const sobras = sesionActiva.sobras || [];
-  if (!sobras.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">Aún no ingresas tablas.</td></tr>'; return; }
+  if (!sobras.length) { tb.innerHTML = '<tr><td colspan="6" class="muted">Aún no ingresas tablas.</td></tr>'; return; }
+  // Campo editable inline: al cambiar, guarda solo ese campo (PATCH) y refresca.
+  const mkNum = (s, campo, val) => {
+    const td = document.createElement('td');
+    const i = document.createElement('input'); i.type = 'number'; i.className = 'ses-edit'; i.value = Math.round(val);
+    i.addEventListener('change', async () => {
+      const v = campo === 'cantidad' ? parseInt(i.value, 10) : parseFloat(i.value);
+      if (!(v > 0)) { recargarSesion(); return; }
+      const r = await API.patchSobra(s.id, { [campo]: v });
+      if (r && r.error) toast(r.error);
+      recargarSesion();
+    });
+    td.appendChild(i); return td;
+  };
   [...sobras].reverse().forEach((s) => {
     const tr = document.createElement('tr');
-    const t1 = document.createElement('td'); t1.textContent = s.codigo;
-    const t2 = document.createElement('td'); t2.textContent = Math.round(s.largo) + '×' + Math.round(s.ancho);
-    const t3 = document.createElement('td'); t3.textContent = s.material_nombre;
-    const t4 = document.createElement('td'); t4.textContent = '×' + s.cantidad;
-    tr.append(t1, t2, t3, t4); tb.appendChild(tr);
+    const tcod = document.createElement('td'); tcod.textContent = s.codigo;
+    const tmat = document.createElement('td'); tmat.textContent = s.material_nombre; tmat.style.fontSize = '12px';
+    const tx = document.createElement('td');
+    const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
+    del.addEventListener('click', async () => { await API.borrar(s.id); recargarSesion(); });
+    tx.appendChild(del);
+    tr.append(tcod, mkNum(s, 'largo', s.largo), mkNum(s, 'ancho', s.ancho), tmat, mkNum(s, 'cantidad', s.cantidad), tx);
+    tb.appendChild(tr);
   });
+}
+async function recargarSesion() {
+  if (!sesionActiva) return;
+  sesionActiva = await API.sesion(sesionActiva.id);
+  renderSesionActiva();
 }
 async function refrescarSesionActiva(detectarHoja) {
   if (!sesionActiva) return;
   const prev = sesionActiva.hojas_completas;
-  sesionActiva = await API.sesion(sesionActiva.id);
-  renderSesionActiva();
+  await recargarSesion();
   if (detectarHoja && sesionActiva.hojas_completas > prev) {
     toast('🏷️ ¡Hoja ' + sesionActiva.hojas_completas + ' completa!');
   } else {

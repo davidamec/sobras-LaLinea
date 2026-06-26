@@ -95,6 +95,27 @@ router.put('/:id', async (req, res) => {
   res.json(enriquecer(rows[0], mat));
 });
 
+// Actualización parcial (solo los campos enviados). Útil para editar inline en la sesión.
+const patchSchema = z.object({
+  largo: z.coerce.number().positive().optional(),
+  ancho: z.coerce.number().positive().optional(),
+  cantidad: z.coerce.number().int().positive().optional(),
+  estado: z.enum(['disponible', 'bloqueada']).optional(),
+});
+router.patch('/:id', async (req, res) => {
+  const p = patchSchema.safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });
+  const campos = [], val = [];
+  for (const k of ['largo', 'ancho', 'cantidad', 'estado']) {
+    if (p.data[k] != null) { val.push(p.data[k]); campos.push(`${k}=$${val.length}`); }
+  }
+  if (!campos.length) return res.status(400).json({ error: 'Nada que actualizar' });
+  val.push(req.params.id);
+  const { rows } = await db.query(`UPDATE sobras SET ${campos.join(', ')} WHERE id=$${val.length} RETURNING *`, val);
+  if (!rows[0]) return res.status(404).json({ error: 'Sobra no encontrada' });
+  res.json(enriquecer(rows[0], await materialDe(rows[0].material_id)));
+});
+
 router.delete('/:id', async (req, res) => {
   const { rowCount } = await db.query('DELETE FROM sobras WHERE id=$1', [req.params.id]);
   if (!rowCount) return res.status(404).json({ error: 'Sobra no encontrada' });

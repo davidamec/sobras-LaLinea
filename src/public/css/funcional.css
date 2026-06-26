@@ -74,6 +74,15 @@ svg .corte-num { fill: #fde68a; font-weight: 700; }
 .opt-log .ok { color: #34d399; }
 .opt-log .err { color: #f87171; }
 
+/* ---- Tabla editable de la sesión de ingreso ---- */
+#sesion-tablas td { padding: 5px 4px; }
+#sesion-tablas input.ses-edit { width: 60px; text-align: center; box-sizing: border-box; }
+/* Sin flechas en Largo (col 2) y Ancho (col 3); se mantienen en Cantidad (col 5) */
+#sesion-tablas td:nth-child(2) input, #sesion-tablas td:nth-child(3) input { -moz-appearance: textfield; appearance: textfield; }
+#sesion-tablas td:nth-child(2) input::-webkit-outer-spin-button, #sesion-tablas td:nth-child(2) input::-webkit-inner-spin-button,
+#sesion-tablas td:nth-child(3) input::-webkit-outer-spin-button, #sesion-tablas td:nth-child(3) input::-webkit-inner-spin-button {
+  -webkit-appearance: none; margin: 0; }
+
 /* ---- Toggle de modo de ingreso (libre / sesión) ---- */
 .modo-ingreso { display: flex; gap: 8px; margin-bottom: 12px; }
 .modo-ingreso button { padding: 6px 14px; border-radius: 8px; border: 1px solid #2a2f3a;

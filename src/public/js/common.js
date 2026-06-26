@@ -49,6 +49,11 @@ window.API = {
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(s) });
     return r.json();
   },
+  async patchSobra(id, campos) {
+    const r = await fetch('/api/sobras/' + id, { method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(campos) });
+    return r.json();
+  },
   async borrar(id) { return fetch('/api/sobras/' + id, { method: 'DELETE' }); },
 
   // ---- Tableros completos ----
