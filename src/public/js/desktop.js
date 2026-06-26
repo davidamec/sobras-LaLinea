@@ -4,7 +4,7 @@ const g = (id) => document.getElementById(id);
 const editId = { mat: null, sob: null, tab: null, mar: null };
 
 // ---- Navegación ----
-const SECCIONES = ['opt', 'sob', 'tab', 'mat', 'mar', 'mue', 'aj'];
+const SECCIONES = ['opt', 'sob', 'tab', 'mat', 'mar', 'mue', 'cos', 'aj'];
 function ver(s) {
   SECCIONES.forEach((x) => {
     g('sec-' + x).classList.toggle('hide', x !== s);
@@ -16,6 +16,7 @@ function ver(s) {
   if (s === 'mat') { llenarSelectMarca(g('m-marca'), g('m-marca').value); cargarMateriales(); }
   if (s === 'mar') cargarMarcas();
   if (s === 'mue') cargarMuebles();
+  if (s === 'cos') cargarCostos();
   if (s === 'aj') cargarAjustes();
 }
 SECCIONES.forEach((x) => g('tab-' + x).addEventListener('click', () => ver(x)));
@@ -754,6 +755,82 @@ g('mue-guardar').addEventListener('click', async () => {
   toast(muebleEditId ? 'Mueble actualizado ✓' : 'Mueble guardado ✓');
   resetMuebleForm(); cargarMuebles(); cargarMueblesOpt();
 });
+
+// ===== COSTOS (resumen financiero) =====
+const PALETA_COS = ['#60a5fa', '#34d399', '#f59e0b', '#f87171', '#a78bfa', '#22d3ee', '#fb7185', '#facc15', '#4ade80'];
+const COLOR_OTROS = '#94a3b8';
+
+async function cargarCostos() {
+  const [sobras, tableros] = await Promise.all([API.listar(), API.tableros()]);
+  const map = {};
+  const acc = (id, nombre, campo, costo, piezas) => {
+    if (!map[id]) map[id] = { id, nombre, sob: 0, sobN: 0, tab: 0, tabN: 0 };
+    map[id][campo] += costo; map[id][campo + 'N'] += piezas;
+  };
+  sobras.forEach((s) => acc(s.material_id, s.material_nombre, 'sob', Number(s.costo_total) || 0, s.cantidad || 0));
+  tableros.forEach((t) => acc(t.material_id, t.material_nombre, 'tab', Number(t.costo_total) || 0, t.cantidad || 0));
+  const filas = Object.values(map).map((m) => ({ ...m, total: m.sob + m.tab })).sort((a, b) => b.total - a.total);
+
+  const tb = g('cos-lista'); tb.textContent = '';
+  if (!filas.length) {
+    tb.innerHTML = '<tr><td colspan="4" class="muted">Sin sobras ni tableros aún.</td></tr>';
+    g('cos-total').textContent = ''; g('cos-pie').textContent = ''; g('cos-leyenda').textContent = ''; return;
+  }
+  let gs = 0, gt = 0;
+  filas.forEach((m, i) => {
+    gs += m.sob; gt += m.tab;
+    const tr = document.createElement('tr');
+    const t1 = document.createElement('td');
+    const dot = document.createElement('span');
+    dot.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;background:' + (i < PALETA_COS.length ? PALETA_COS[i] : COLOR_OTROS);
+    t1.appendChild(dot); t1.appendChild(document.createTextNode(m.nombre));
+    const t2 = document.createElement('td'); t2.textContent = fmtMoneda(m.sob) + (m.sobN ? ' (' + m.sobN + ')' : '');
+    const t3 = document.createElement('td'); t3.textContent = fmtMoneda(m.tab) + (m.tabN ? ' (' + m.tabN + ')' : '');
+    const t4 = document.createElement('td'); t4.textContent = fmtMoneda(m.total);
+    tr.append(t1, t2, t3, t4); tb.appendChild(tr);
+  });
+  g('cos-total').textContent = 'Valor total: ' + fmtMoneda(Math.round((gs + gt) * 100) / 100) +
+    ' · sobras ' + fmtMoneda(Math.round(gs * 100) / 100) + ' · tableros ' + fmtMoneda(Math.round(gt * 100) / 100);
+
+  // Datos del pastel: top 9 + "Otros". Solo con valor > 0.
+  const conValor = filas.filter((m) => m.total > 0);
+  const datos = conValor.slice(0, 9).map((m, i) => ({ label: m.nombre, valor: m.total, color: PALETA_COS[i] }));
+  const resto = conValor.slice(9).reduce((a, m) => a + m.total, 0);
+  if (resto > 0) datos.push({ label: 'Otros', valor: resto, color: COLOR_OTROS });
+  dibujarPastel(g('cos-pie'), g('cos-leyenda'), datos);
+}
+
+function dibujarPastel(cont, leyenda, datos) {
+  cont.textContent = ''; leyenda.textContent = '';
+  const total = datos.reduce((a, d) => a + d.valor, 0);
+  if (!total) { cont.innerHTML = '<p class="muted">Sin valores con precio (define precio por m² en Material).</p>'; return; }
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg'); svg.setAttribute('viewBox', '0 0 160 160'); svg.setAttribute('width', '180'); svg.setAttribute('height', '180');
+  const cx = 80, cy = 80, r = 72;
+  if (datos.length === 1) {
+    const c = document.createElementNS(NS, 'circle'); c.setAttribute('cx', cx); c.setAttribute('cy', cy); c.setAttribute('r', r); c.setAttribute('fill', datos[0].color);
+    svg.appendChild(c);
+  } else {
+    let ang = -Math.PI / 2;
+    datos.forEach((d) => {
+      const frac = d.valor / total; const a2 = ang + frac * 2 * Math.PI;
+      const x1 = cx + r * Math.cos(ang), y1 = cy + r * Math.sin(ang);
+      const x2 = cx + r * Math.cos(a2), y2 = cy + r * Math.sin(a2);
+      const large = (a2 - ang) > Math.PI ? 1 : 0;
+      const path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', `M${cx} ${cy} L${x1.toFixed(2)} ${y1.toFixed(2)} A${r} ${r} 0 ${large} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`);
+      path.setAttribute('fill', d.color); path.setAttribute('stroke', '#0f1115'); path.setAttribute('stroke-width', '1');
+      svg.appendChild(path); ang = a2;
+    });
+  }
+  cont.appendChild(svg);
+  datos.forEach((d) => {
+    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:8px;margin:3px 0';
+    const sw = document.createElement('span'); sw.style.cssText = 'display:inline-block;width:12px;height:12px;border-radius:3px;background:' + d.color;
+    const tx = document.createElement('span'); tx.textContent = d.label + ' — ' + fmtMoneda(d.valor) + ' (' + Math.round(d.valor / total * 100) + '%)';
+    row.append(sw, tx); leyenda.appendChild(row);
+  });
+}
 
 // ===== SESIONES DE INGRESO =====
 let modoIngreso = 'libre';

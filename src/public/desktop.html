@@ -23,6 +23,7 @@
     <button id="tab-mat">Material</button>
     <button id="tab-mar">Marcas</button>
     <button id="tab-mue">Muebles</button>
+    <button id="tab-cos">Costos</button>
     <button id="tab-aj">Ajustes</button>
   </div>
 
@@ -272,6 +273,23 @@
         <h2>Muebles guardados</h2>
         <table><thead><tr><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
           <tbody id="mue-lista"></tbody></table>
+      </div>
+    </div>
+  </div>
+
+  <!-- COSTOS -->
+  <div id="sec-cos" class="hide">
+    <div class="grid2">
+      <div class="card">
+        <h2>Costos por material</h2>
+        <table><thead><tr><th>Material</th><th>Sobras</th><th>Tableros</th><th>Total</th></tr></thead>
+          <tbody id="cos-lista"></tbody></table>
+        <p class="muted" id="cos-total" style="margin-top:10px"></p>
+      </div>
+      <div class="card">
+        <h2>Distribución del valor</h2>
+        <div id="cos-pie" style="display:flex;justify-content:center"></div>
+        <div id="cos-leyenda" style="margin-top:10px;font-size:13px"></div>
       </div>
     </div>
   </div>
