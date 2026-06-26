@@ -83,6 +83,12 @@ svg .corte-num { fill: #fde68a; font-weight: 700; }
 #sesion-tablas td:nth-child(3) input::-webkit-outer-spin-button, #sesion-tablas td:nth-child(3) input::-webkit-inner-spin-button {
   -webkit-appearance: none; margin: 0; }
 
+/* ---- Sub-pestañas dentro de Inventario (Sobras / Tableros / Costos) ---- */
+.tabs-sub { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid #2a2f3a; }
+.tabs-sub button { padding: 8px 16px; border: 0; background: transparent; color: #9aa3b2; cursor: pointer;
+  font-size: 14px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.tabs-sub button.active { color: #e6e8ec; border-bottom-color: #60a5fa; font-weight: 600; }
+
 /* ---- Toggle de modo de ingreso (libre / sesión) ---- */
 .modo-ingreso { display: flex; gap: 8px; margin-bottom: 12px; }
 .modo-ingreso button { padding: 6px 14px; border-radius: 8px; border: 1px solid #2a2f3a;

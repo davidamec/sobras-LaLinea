@@ -18,12 +18,10 @@
 <div class="wrap">
   <div class="tabs">
     <button id="tab-opt" class="active">Optimizar cortes</button>
-    <button id="tab-sob">Inventario de Sobras</button>
-    <button id="tab-tab">Inventario Tableros</button>
+    <button id="tab-inv">Inventario</button>
     <button id="tab-mat">Material</button>
     <button id="tab-mar">Marcas</button>
     <button id="tab-mue">Muebles</button>
-    <button id="tab-cos">Costos</button>
     <button id="tab-aj">Ajustes</button>
   </div>
 
@@ -59,8 +57,16 @@
     </div>
   </div>
 
+  <!-- INVENTARIO (Sobras / Tableros / Costos) -->
+  <div id="sec-inv" class="hide">
+    <div class="tabs-sub">
+      <button id="sub-sob" class="active">Sobras</button>
+      <button id="sub-tab">Tableros</button>
+      <button id="sub-cos">Costos</button>
+    </div>
+
   <!-- INVENTARIO DE SOBRAS -->
-  <div id="sec-sob" class="hide">
+  <div id="sec-sob">
     <div class="modo-ingreso">
       <button id="modo-libre" class="active">Ingreso libre</button>
       <button id="modo-sesion">Sesión de ingreso</button>
@@ -195,6 +201,24 @@
     </div>
   </div>
 
+  <!-- COSTOS -->
+  <div id="sec-cos" class="hide">
+    <div class="grid2">
+      <div class="card">
+        <h2>Costos por material</h2>
+        <table><thead><tr><th>Material</th><th>Sobras</th><th>Tableros</th><th>Total</th></tr></thead>
+          <tbody id="cos-lista"></tbody></table>
+        <p class="muted" id="cos-total" style="margin-top:10px"></p>
+      </div>
+      <div class="card">
+        <h2>Distribución del valor</h2>
+        <div id="cos-pie" style="display:flex;justify-content:center"></div>
+        <div id="cos-leyenda" style="margin-top:10px;font-size:13px"></div>
+      </div>
+    </div>
+  </div>
+  </div><!-- /sec-inv -->
+
   <!-- MATERIAL (catálogo) -->
   <div id="sec-mat" class="hide">
     <div class="grid2">
@@ -273,23 +297,6 @@
         <h2>Muebles guardados</h2>
         <table><thead><tr><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
           <tbody id="mue-lista"></tbody></table>
-      </div>
-    </div>
-  </div>
-
-  <!-- COSTOS -->
-  <div id="sec-cos" class="hide">
-    <div class="grid2">
-      <div class="card">
-        <h2>Costos por material</h2>
-        <table><thead><tr><th>Material</th><th>Sobras</th><th>Tableros</th><th>Total</th></tr></thead>
-          <tbody id="cos-lista"></tbody></table>
-        <p class="muted" id="cos-total" style="margin-top:10px"></p>
-      </div>
-      <div class="card">
-        <h2>Distribución del valor</h2>
-        <div id="cos-pie" style="display:flex;justify-content:center"></div>
-        <div id="cos-leyenda" style="margin-top:10px;font-size:13px"></div>
       </div>
     </div>
   </div>

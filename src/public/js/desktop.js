@@ -4,21 +4,33 @@ const g = (id) => document.getElementById(id);
 const editId = { mat: null, sob: null, tab: null, mar: null };
 
 // ---- Navegación ----
-const SECCIONES = ['opt', 'sob', 'tab', 'mat', 'mar', 'mue', 'cos', 'aj'];
+const SECCIONES = ['opt', 'inv', 'mat', 'mar', 'mue', 'aj'];
+let subInv = 'sob'; // sub-pestaña activa dentro de Inventario
 function ver(s) {
   SECCIONES.forEach((x) => {
     g('sec-' + x).classList.toggle('hide', x !== s);
     g('tab-' + x).classList.toggle('active', x === s);
   });
   if (s === 'opt') { cargarMaterialesOpt(); cargarMueblesOpt(); }
-  if (s === 'sob') { refrescarMateriales(); cargarInv(); aplicarModoIngreso(); }
-  if (s === 'tab') { refrescarMateriales(); cargarTableros(); }
+  if (s === 'inv') verInv(subInv);
   if (s === 'mat') { llenarSelectMarca(g('m-marca'), g('m-marca').value); cargarMateriales(); }
   if (s === 'mar') cargarMarcas();
   if (s === 'mue') cargarMuebles();
-  if (s === 'cos') cargarCostos();
   if (s === 'aj') cargarAjustes();
 }
+
+// Sub-navegación dentro de Inventario: Sobras / Tableros / Costos.
+function verInv(sub) {
+  subInv = sub;
+  ['sob', 'tab', 'cos'].forEach((x) => {
+    g('sec-' + x).classList.toggle('hide', x !== sub);
+    g('sub-' + x).classList.toggle('active', x === sub);
+  });
+  if (sub === 'sob') { refrescarMateriales(); cargarInv(); aplicarModoIngreso(); }
+  if (sub === 'tab') { refrescarMateriales(); cargarTableros(); }
+  if (sub === 'cos') cargarCostos();
+}
+['sob', 'tab', 'cos'].forEach((x) => g('sub-' + x).addEventListener('click', () => verInv(x)));
 SECCIONES.forEach((x) => g('tab-' + x).addEventListener('click', () => ver(x)));
 g('salir').addEventListener('click', () => API.logout());
 
