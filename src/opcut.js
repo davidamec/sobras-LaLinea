@@ -10,6 +10,7 @@
 
 const { spawn } = require('child_process');
 const { secuenciaPlan } = require('./secuencia');
+const config = require('./config');
 
 // Motor: opcut. Preferimos el backend NATIVO (C), mucho más rápido; si no está
 // compilado en la imagen, se cae automáticamente al de Python.
@@ -72,18 +73,9 @@ function cabe(s, p) {
   return fit(p.largo, p.ancho) || (p.puede_rotar !== false && fit(p.ancho, p.largo));
 }
 
-// Cantidad de candidatas ADAPTATIVA: escala con la demanda (piezas a cortar),
-// acotada para no sacrificar velocidad. 1 pieza -> 20; mucha demanda -> hasta 120.
-function cuposCandidatas(piezas) {
-  const demanda = piezas.reduce((a, p) => a + Math.max(1, parseInt(p.cantidad, 10) || 1), 0);
-  return Math.min(120, Math.max(20, demanda * 3));
-}
-
-// Preselección por MEJOR AJUSTE (menor desperdicio): para cada pieza, las sobras
-// con menor área sobrante tras colocarla. La cantidad es adaptativa.
-// El set completo queda de respaldo si esta preselección no logra solución.
-function preseleccionar(sobras, piezas) {
-  const N = cuposCandidatas(piezas);
+// Preselección por MEJOR AJUSTE (menor desperdicio): para cada pieza, las N sobras
+// con menor área sobrante tras colocarla. Solo se usa si el recorte está activo.
+function preseleccionar(sobras, piezas, N) {
   const sel = new Map();
   for (const p of piezas) {
     const areaPieza = Number(p.largo) * Number(p.ancho);
@@ -124,8 +116,13 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     return r;
   }
 
-  // Intento con el subconjunto preseleccionado; si falla (y no fue timeout), reintento con todas.
-  const filtradas = preseleccionar(sobras, piezas);
+  // Recorte configurable: si está activo, opcut ve solo las N mejores candidatas;
+  // si no, ve TODAS las sobras que sirven (mínimo desperdicio, lo recomendado en
+  // inventarios chicos). El set completo queda de respaldo igual.
+  const { activo, max } = config.getRecorte();
+  const queSirven = sobras.filter((s) => piezas.some((p) => cabe(s, p)));
+  const filtradas = activo ? preseleccionar(sobras, piezas, max) : queSirven;
+
   let usadasCompletas = false;
   let { code, out } = await correr(filtradas);
   if ((code !== 0 || !out) && code !== -2 && filtradas.length < sobras.length) {
@@ -133,6 +130,8 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     ({ code, out } = await correr(sobras));
   }
   const fueTimeout = (code === -2);
+  const modoSel = usadasCompletas ? 'respaldo (todas)'
+    : (activo ? 'recorte · mejor ajuste' : 'sin recorte (todas)');
 
   if (code !== 0 || !out) {
     return {
@@ -186,7 +185,7 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     reglajes: sec.resumen,       // { guia:[{cota,veces}], tope:[...] }
     candidatas: usadasCompletas ? sobras.length : filtradas.length,
     sobras_totales: sobras.length,
-    modo_seleccion: usadasCompletas ? 'completo' : 'mejor-ajuste',
+    modo_seleccion: modoSel,
   };
 }
 

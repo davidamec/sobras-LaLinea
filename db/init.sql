@@ -25,6 +25,10 @@ CREATE TABLE IF NOT EXISTS config (
 );
 INSERT INTO config (clave, valor) VALUES ('kerf_mm', '4')
 ON CONFLICT (clave) DO NOTHING;
+INSERT INTO config (clave, valor) VALUES ('recorte_activo', 'false')
+ON CONFLICT (clave) DO NOTHING;
+INSERT INTO config (clave, valor) VALUES ('recorte_max', '60')
+ON CONFLICT (clave) DO NOTHING;
 
 -- Marcas: catálogo de marcas y precios por lugar/proveedor.
 CREATE TABLE IF NOT EXISTS marcas (

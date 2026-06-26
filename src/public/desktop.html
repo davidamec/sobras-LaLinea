@@ -225,8 +225,14 @@
         <p class="muted" style="margin-top:8px">El grosor de la hoja (kerf). Se usa en la optimización, la lista de corte y el cálculo de la medida útil tras el refilado. Se guarda automáticamente al cambiarlo.</p>
       </div>
       <div class="card">
-        <h2>Más adelante</h2>
-        <p class="muted">Aquí se irán agregando los demás parámetros globales de la app.</p>
+        <h2>Optimización</h2>
+        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cfg-recorte" style="width:auto;margin:0">Recortar sobras candidatas</label>
+        <p class="muted" style="margin:6px 0 10px">Apagado, el optimizador considera <b>todas</b> las sobras (menor desperdicio, recomendado). Actívalo solo si con inventarios muy grandes notas lentitud.</p>
+        <div id="cfg-recorte-box" class="hide">
+          <label for="cfg-recorte-max">Máximo de sobras candidatas (por pieza)</label>
+          <input id="cfg-recorte-max" type="number" min="1" step="1" value="60">
+          <p class="muted" style="margin-top:6px">Cuántas sobras (las de mejor ajuste) ve el optimizador por cada pieza cuando el recorte está activo. Menos = más rápido pero puede desperdiciar un poco más.</p>
+        </div>
       </div>
     </div>
   </div>

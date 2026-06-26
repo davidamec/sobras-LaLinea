@@ -425,7 +425,7 @@ g('btn-opt').addEventListener('click', async () => {
     if (plan.motor) linea('Motor: ' + plan.motor);
     if (plan.candidatas != null) {
       linea('Sobras consideradas: ' + plan.candidatas + ' de ' + plan.sobras_totales +
-        ' (' + (plan.modo_seleccion === 'completo' ? 'set completo' : 'mejor ajuste') + ')');
+        ' (' + plan.modo_seleccion + ')');
     }
     linea('✓ listo en ' + seg() + 's · ' + plan.sobras_usadas.length +
       ' sobra(s) usada(s) · aprovechamiento ' + plan.aprovechamiento_pct + '%', 'ok');
@@ -535,7 +535,25 @@ function actualizarKerfNota() {
 async function cargarAjustes() {
   await (window.KERF_LISTO || Promise.resolve());
   g('cfg-kerf').value = window.KERF_REFILADO;
+  try {
+    const c = await API.config();
+    g('cfg-recorte').checked = !!c.recorte_activo;
+    g('cfg-recorte-max').value = c.recorte_max != null ? c.recorte_max : 60;
+    g('cfg-recorte-box').classList.toggle('hide', !c.recorte_activo);
+  } catch (e) { /* sin conexión */ }
 }
+g('cfg-recorte').addEventListener('change', async () => {
+  const activo = g('cfg-recorte').checked;
+  g('cfg-recorte-box').classList.toggle('hide', !activo);
+  try { await API.guardarConfig({ recorte_activo: activo }); toast('Recorte ' + (activo ? 'activado' : 'desactivado') + ' ✓'); }
+  catch (e) { toast('No se pudo guardar'); }
+});
+g('cfg-recorte-max').addEventListener('change', async () => {
+  const v = parseInt(g('cfg-recorte-max').value, 10);
+  if (!(v >= 1)) { toast('Número inválido'); return; }
+  try { await API.guardarConfig({ recorte_max: v }); toast('Máximo de candidatas: ' + v + ' ✓'); }
+  catch (e) { toast('No se pudo guardar'); }
+});
 g('cfg-kerf').addEventListener('change', async () => {
   const v = parseFloat(g('cfg-kerf').value);
   if (!(v >= 0)) { toast('Ancho de sierra inválido'); return; }
