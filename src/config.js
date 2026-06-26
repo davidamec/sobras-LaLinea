@@ -2,7 +2,8 @@
 // Claves: kerf_mm (ancho de sierra), recorte_activo (bool), recorte_max (nº sobras candidatas).
 const db = require('./db');
 
-const cache = { kerf_mm: 4, recorte_activo: false, recorte_max: 60, timeout_s: 30, etiquetas_por_hoja: 36 };
+const cache = { kerf_mm: 4, recorte_activo: false, recorte_max: 60, timeout_s: 30,
+  etiquetas_por_hoja: 36, etiqueta_ancho_mm: 40, etiqueta_alto_mm: 30 };
 
 // Carga la config desde la base al arrancar (y tras cada cambio).
 async function load() {
@@ -14,6 +15,8 @@ async function load() {
       else if (r.clave === 'recorte_max') { const n = parseInt(r.valor, 10); if (n >= 1) cache.recorte_max = n; }
       else if (r.clave === 'timeout_s') { const n = Number(r.valor); if (n >= 1) cache.timeout_s = n; }
       else if (r.clave === 'etiquetas_por_hoja') { const n = parseInt(r.valor, 10); if (n >= 1) cache.etiquetas_por_hoja = n; }
+      else if (r.clave === 'etiqueta_ancho_mm') { const n = Number(r.valor); if (n >= 1) cache.etiqueta_ancho_mm = n; }
+      else if (r.clave === 'etiqueta_alto_mm') { const n = Number(r.valor); if (n >= 1) cache.etiqueta_alto_mm = n; }
     }
   } catch (e) {
     // La tabla puede no existir aún (antes de migrar): se usan los valores por defecto.
@@ -25,6 +28,7 @@ function getKerf() { return cache.kerf_mm; }
 function getRecorte() { return { activo: cache.recorte_activo, max: cache.recorte_max }; }
 function getTimeoutMs() { return cache.timeout_s * 1000; }
 function getEtiquetasPorHoja() { return cache.etiquetas_por_hoja; }
+function getEtiquetaDims() { return { ancho: cache.etiqueta_ancho_mm, alto: cache.etiqueta_alto_mm }; }
 function all() { return { ...cache }; }
 
 // Actualiza una o varias claves. updates = { kerf_mm?, recorte_activo?, recorte_max? }
@@ -35,6 +39,8 @@ async function set(updates) {
   if (updates.recorte_max != null) filas.push(['recorte_max', String(parseInt(updates.recorte_max, 10))]);
   if (updates.timeout_s != null) filas.push(['timeout_s', String(Number(updates.timeout_s))]);
   if (updates.etiquetas_por_hoja != null) filas.push(['etiquetas_por_hoja', String(parseInt(updates.etiquetas_por_hoja, 10))]);
+  if (updates.etiqueta_ancho_mm != null) filas.push(['etiqueta_ancho_mm', String(Number(updates.etiqueta_ancho_mm))]);
+  if (updates.etiqueta_alto_mm != null) filas.push(['etiqueta_alto_mm', String(Number(updates.etiqueta_alto_mm))]);
   for (const [k, v] of filas) {
     await db.query(
       `INSERT INTO config (clave, valor) VALUES ($1, $2)
@@ -44,4 +50,4 @@ async function set(updates) {
   return all();
 }
 
-module.exports = { load, getKerf, getRecorte, getTimeoutMs, getEtiquetasPorHoja, all, set };
+module.exports = { load, getKerf, getRecorte, getTimeoutMs, getEtiquetasPorHoja, getEtiquetaDims, all, set };

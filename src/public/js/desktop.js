@@ -577,13 +577,52 @@ async function cargarAjustes() {
     g('cfg-recorte-box').classList.toggle('hide', !c.recorte_activo);
     g('cfg-timeout').value = c.timeout_s != null ? c.timeout_s : 30;
     g('cfg-etiq-hoja').value = c.etiquetas_por_hoja != null ? c.etiquetas_por_hoja : 36;
+    g('cfg-etiq-ancho').value = c.etiqueta_ancho_mm != null ? c.etiqueta_ancho_mm : 40;
+    g('cfg-etiq-alto').value = c.etiqueta_alto_mm != null ? c.etiqueta_alto_mm : 30;
   } catch (e) { /* sin conexión */ }
+  renderPreviewHoja();
 }
+
+// Vista previa de la hoja A4: dibuja N etiquetas del tamaño dado para ver si entran.
+function renderPreviewHoja() {
+  const cont = g('preview-hoja'); if (!cont) return;
+  const w = parseFloat(g('cfg-etiq-ancho').value) || 40;
+  const h = parseFloat(g('cfg-etiq-alto').value) || 30;
+  const n = Math.max(0, parseInt(g('cfg-etiq-hoja').value, 10) || 0);
+  const A4W = 210, A4H = 297, MARGEN = 6, GAP = 2, s = 300 / A4W;
+  cont.textContent = '';
+  const hoja = document.createElement('div');
+  Object.assign(hoja.style, { position: 'relative', width: (A4W * s) + 'px', height: (A4H * s) + 'px',
+    background: '#e9eaee', border: '2px solid #f87171', boxSizing: 'border-box', padding: (MARGEN * s) + 'px', overflow: 'visible' });
+  const wrap = document.createElement('div');
+  Object.assign(wrap.style, { display: 'flex', flexWrap: 'wrap', gap: (GAP * s) + 'px', alignContent: 'flex-start' });
+  for (let i = 0; i < n; i++) {
+    const lbl = document.createElement('div');
+    Object.assign(lbl.style, { width: (w * s) + 'px', height: (h * s) + 'px', background: '#fff',
+      border: '0.5px solid #333', boxSizing: 'border-box', fontSize: '8px', color: '#9aa3b2',
+      display: 'flex', alignItems: 'center', justifyContent: 'center' });
+    lbl.textContent = (i + 1);
+    wrap.appendChild(lbl);
+  }
+  hoja.appendChild(wrap); cont.appendChild(hoja);
+}
+['cfg-etiq-ancho', 'cfg-etiq-alto', 'cfg-etiq-hoja'].forEach((id) => {
+  g(id).addEventListener('input', renderPreviewHoja);
+});
 g('cfg-etiq-hoja').addEventListener('change', async () => {
   const v = parseInt(g('cfg-etiq-hoja').value, 10);
-  if (!(v >= 1)) { toast('Número inválido'); return; }
-  try { await API.guardarConfig({ etiquetas_por_hoja: v }); toast('Etiquetas por hoja: ' + v + ' ✓'); }
-  catch (e) { toast('No se pudo guardar'); }
+  if (!(v >= 1)) return;
+  try { await API.guardarConfig({ etiquetas_por_hoja: v }); toast('Etiquetas por hoja: ' + v + ' ✓'); } catch (e) {}
+});
+g('cfg-etiq-ancho').addEventListener('change', async () => {
+  const v = parseFloat(g('cfg-etiq-ancho').value);
+  if (!(v >= 5)) return;
+  try { await API.guardarConfig({ etiqueta_ancho_mm: v }); toast('Ancho de etiqueta: ' + v + ' mm ✓'); } catch (e) {}
+});
+g('cfg-etiq-alto').addEventListener('change', async () => {
+  const v = parseFloat(g('cfg-etiq-alto').value);
+  if (!(v >= 5)) return;
+  try { await API.guardarConfig({ etiqueta_alto_mm: v }); toast('Alto de etiqueta: ' + v + ' mm ✓'); } catch (e) {}
 });
 g('cfg-timeout').addEventListener('change', async () => {
   const v = parseFloat(g('cfg-timeout').value);

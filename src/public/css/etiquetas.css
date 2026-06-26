@@ -18,7 +18,7 @@ body { font-family: system-ui, Arial, sans-serif; background: #e9eaee; color: #0
 /* Etiqueta de 40 × 30 mm, todo centrado */
 .label {
   position: relative;
-  width: 40mm; height: 30mm; background: #fff;
+  width: var(--et-w, 40mm); height: var(--et-h, 30mm); background: #fff;
   border: 0.3mm solid #000; border-radius: 1mm;
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   text-align: center; padding: 1.5mm; overflow: hidden;

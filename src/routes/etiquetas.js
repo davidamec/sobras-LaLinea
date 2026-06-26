@@ -3,6 +3,7 @@
 // CSP-safe: estilos en /css/etiquetas.css y el auto-print en /js/etiquetas-print.js.
 const express = require('express');
 const db = require('../db');
+const config = require('../config');
 const { codigoPieza } = require('../costos');
 
 const router = express.Router();
@@ -66,7 +67,7 @@ router.get('/', async (req, res) => {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Etiquetas (${total})</title>
 <link rel="stylesheet" href="/css/etiquetas.css">
-</head><body>
+</head><body data-w="${config.getEtiquetaDims().ancho}" data-h="${config.getEtiquetaDims().alto}">
 <div class="barra"><button id="imprimir">Imprimir</button>
 <span>${total} etiqueta(s) · 40×30 mm</span></div>
 <div class="hoja">${labels}</div>
