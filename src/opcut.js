@@ -57,6 +57,28 @@ function ejecutarOpcut(entrada) {
   });
 }
 
+// ¿La pieza cabe en la sobra (con o sin rotación)?
+function cabe(s, p) {
+  const fit = (pl, pa) => pl <= Number(s.largo_util) + 1e-6 && pa <= Number(s.ancho_util) + 1e-6;
+  return fit(p.largo, p.ancho) || (p.puede_rotar !== false && fit(p.ancho, p.largo));
+}
+
+// Para acelerar: por cada pieza, las K sobras MÁS PEQUEÑAS que la admiten.
+// Así opcut no evalúa cientos de tableros cuando solo cortas unas pocas piezas,
+// y de paso se prioriza gastar las sobras chicas. El set completo queda de respaldo.
+const K_POR_PIEZA = 15;
+function preseleccionar(sobras, piezas) {
+  const sel = new Map();
+  const area = (s) => Number(s.largo_util) * Number(s.ancho_util);
+  for (const p of piezas) {
+    sobras.filter((s) => cabe(s, p))
+      .sort((a, b) => area(a) - area(b))
+      .slice(0, K_POR_PIEZA)
+      .forEach((s) => sel.set(s.id, s));
+  }
+  return [...sel.values()];
+}
+
 async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
   if (!sobras.length) {
     return { ok: false, error: 'No hay sobras disponibles para ese color y grosor.' };
@@ -65,15 +87,26 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     return { ok: false, error: 'La lista de piezas está vacía.' };
   }
 
-  const entrada = construirEntrada(sobras, piezas, kerf);
-  const { code, out } = await ejecutarOpcut(entrada);
+  // Si una pieza no cabe en NINGUNA sobra, no tiene sentido invocar a opcut.
+  for (const p of piezas) {
+    if (!sobras.some((s) => cabe(s, p))) {
+      return { ok: false, error: `La pieza "${p.nombre}" (${p.largo}×${p.ancho}) no cabe en ninguna sobra disponible.` };
+    }
+  }
+
+  // Intento rápido con el subconjunto preseleccionado; si falla, reintento con todas.
+  const filtradas = preseleccionar(sobras, piezas);
+  let { code, out } = await ejecutarOpcut(construirEntrada(filtradas, piezas, kerf));
+  if ((code !== 0 || !out) && filtradas.length < sobras.length) {
+    ({ code, out } = await ejecutarOpcut(construirEntrada(sobras, piezas, kerf)));
+  }
 
   if (code !== 0 || !out) {
     return {
       ok: false,
       error: 'No es posible cortar todas las piezas con las sobras disponibles. ' +
-        'Alguna pieza no cabe en ninguna sobra (recuerda que cada corte consume el ' +
-        'ancho de sierra). Revisa medidas o libera más sobras.',
+        'Quizá no caben todas juntas (cada corte consume el ancho de sierra). ' +
+        'Revisa medidas o libera más sobras.',
     };
   }
 
