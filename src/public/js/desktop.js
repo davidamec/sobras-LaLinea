@@ -813,5 +813,4 @@ g('sesion-volver').addEventListener('click', () => { sesionActiva = null; mostra
 resetMuebleForm();
 cargarMaterialesOpt();
 cargarMueblesOpt();
-addPieza('lateral', 800, 250, '2'); addPieza('tapa', 600, 250, '1');
-addPieza('base', 600, 250, '1'); addPieza('balda', 570, 250, '3');
+addPieza();
