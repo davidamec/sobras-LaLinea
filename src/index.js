@@ -13,6 +13,7 @@ const sobrasRoutes = require('./routes/sobras');
 const optimizarRoutes = require('./routes/optimizar');
 const materialesRoutes = require('./routes/materiales');
 const marcasRoutes = require('./routes/marcas');
+const mueblesRoutes = require('./routes/muebles');
 const tablerosRoutes = require('./routes/tableros');
 const etiquetasRoutes = require('./routes/etiquetas');
 const configRoutes = require('./routes/config');
@@ -78,6 +79,7 @@ app.use('/api/tableros', tablerosRoutes);
 app.use('/api/optimizar', optimizarRoutes);
 app.use('/api/materiales', materialesRoutes);
 app.use('/api/marcas', marcasRoutes);
+app.use('/api/muebles', mueblesRoutes);
 app.use('/api/config', configRoutes);
 
 // Página imprimible de etiquetas (requiere sesión).

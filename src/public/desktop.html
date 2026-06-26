@@ -21,6 +21,7 @@
     <button id="tab-tab">Inventario Tableros</button>
     <button id="tab-mat">Material</button>
     <button id="tab-mar">Marcas</button>
+    <button id="tab-mue">Muebles</button>
     <button id="tab-aj">Ajustes</button>
   </div>
 
@@ -31,7 +32,16 @@
         <h2>Diseño a cortar</h2>
         <label for="o-material">Material</label><select id="o-material"></select>
         <p class="muted" id="o-stock" style="margin:8px 0 4px"></p>
-        <h3 style="margin-top:14px">Piezas requeridas</h3>
+
+        <h3 style="margin-top:14px">Muebles</h3>
+        <div class="row">
+          <div style="flex:1"><select id="o-mueble"></select></div>
+          <div style="flex:0 0 70px"><input id="o-mueble-cant" type="number" value="1" min="1" title="Cantidad de este mueble"></div>
+          <div style="display:flex;align-items:flex-end"><button class="ghost mini" id="o-mueble-add">+ Cargar</button></div>
+        </div>
+        <div id="muebles-cargados" style="margin-top:8px"></div>
+
+        <h3 style="margin-top:14px">Piezas sueltas</h3>
         <table><thead><tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Rota</th><th></th></tr></thead>
           <tbody id="piezas"></tbody></table>
         <button class="ghost mini" style="margin-top:8px" id="add-pieza">+ Añadir pieza</button>
@@ -215,6 +225,27 @@
     </div>
   </div>
 
+  <!-- MUEBLES -->
+  <div id="sec-mue" class="hide">
+    <div class="grid2">
+      <div class="card">
+        <h2 id="mue-titulo">Nuevo mueble</h2>
+        <label for="mue-nombre">Nombre</label><input id="mue-nombre" placeholder="Ej: Velador, Mesa de centro">
+        <h3 style="margin-top:12px">Piezas (despiece)</h3>
+        <table><thead><tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Rota</th><th></th></tr></thead>
+          <tbody id="mue-piezas"></tbody></table>
+        <button class="ghost mini" style="margin-top:8px" id="mue-add-pieza">+ Añadir pieza</button>
+        <button style="width:100%;margin-top:14px" id="mue-guardar">Guardar mueble</button>
+        <button class="ghost mini hide" style="width:100%;margin-top:8px" id="mue-cancelar">Cancelar edición</button>
+      </div>
+      <div class="card">
+        <h2>Muebles guardados</h2>
+        <table><thead><tr><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
+          <tbody id="mue-lista"></tbody></table>
+      </div>
+    </div>
+  </div>
+
   <!-- AJUSTES -->
   <div id="sec-aj" class="hide">
     <div class="grid2">
@@ -233,6 +264,9 @@
           <input id="cfg-recorte-max" type="number" min="1" step="1" value="60">
           <p class="muted" style="margin-top:6px">Cuántas sobras (las de mejor ajuste) ve el optimizador por cada pieza cuando el recorte está activo. Menos = más rápido pero puede desperdiciar un poco más.</p>
         </div>
+        <label for="cfg-timeout" style="margin-top:12px">Tiempo máximo de cálculo (s)</label>
+        <input id="cfg-timeout" type="number" min="5" max="300" step="1" value="30">
+        <p class="muted" style="margin-top:6px">Si un cálculo se pasa de este tiempo, se detiene y avisa. Debe ser menor que el timeout de tu nginx (por defecto 60s).</p>
       </div>
     </div>
   </div>

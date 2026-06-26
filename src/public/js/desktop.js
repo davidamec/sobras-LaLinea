@@ -4,17 +4,18 @@ const g = (id) => document.getElementById(id);
 const editId = { mat: null, sob: null, tab: null, mar: null };
 
 // ---- Navegación ----
-const SECCIONES = ['opt', 'sob', 'tab', 'mat', 'mar', 'aj'];
+const SECCIONES = ['opt', 'sob', 'tab', 'mat', 'mar', 'mue', 'aj'];
 function ver(s) {
   SECCIONES.forEach((x) => {
     g('sec-' + x).classList.toggle('hide', x !== s);
     g('tab-' + x).classList.toggle('active', x === s);
   });
-  if (s === 'opt') cargarMaterialesOpt();
+  if (s === 'opt') { cargarMaterialesOpt(); cargarMueblesOpt(); }
   if (s === 'sob') { refrescarMateriales(); cargarInv(); }
   if (s === 'tab') { refrescarMateriales(); cargarTableros(); }
   if (s === 'mat') { llenarSelectMarca(g('m-marca'), g('m-marca').value); cargarMateriales(); }
   if (s === 'mar') cargarMarcas();
+  if (s === 'mue') cargarMuebles();
   if (s === 'aj') cargarAjustes();
 }
 SECCIONES.forEach((x) => g('tab-' + x).addEventListener('click', () => ver(x)));
@@ -380,18 +381,41 @@ function addPieza(n = '', l = '', a = '', cant = '1') {
   aplicarVeta();
 }
 g('add-pieza').addEventListener('click', () => addPieza());
-function leerPiezas() {
-  return [...document.querySelectorAll('#piezas tr')].map((tr) => {
+function leerPiezasDe(tbodyId) {
+  return [...document.querySelectorAll('#' + tbodyId + ' tr')].map((tr) => {
     const i = tr.querySelectorAll('input');
     return { nombre: i[0].value.trim() || 'pieza', largo: parseFloat(i[1].value),
       ancho: parseFloat(i[2].value), cantidad: parseInt(i[3].value || '1', 10), puede_rotar: i[4].checked };
   }).filter((p) => p.largo > 0 && p.ancho > 0);
 }
+function leerPiezas() { return leerPiezasDe('piezas'); }
+
+// Fila editable genérica de pieza (para el editor de muebles).
+function filaPiezaEditable(tbody, n = '', l = '', a = '', cant = '1', rota = true) {
+  const tr = document.createElement('tr');
+  const mk = (type, val, w) => { const td = document.createElement('td'); const i = document.createElement('input');
+    i.type = type; i.value = val; if (w) i.style.width = w; td.appendChild(i); tr.appendChild(td); return i; };
+  mk('text', n, '64px').placeholder = 'pieza';
+  mk('number', l, '58px'); mk('number', a, '58px'); mk('number', cant, '46px');
+  const tdc = document.createElement('td'); tdc.style.textAlign = 'center';
+  const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = rota !== false; chk.style.width = 'auto';
+  tdc.appendChild(chk); tr.appendChild(tdc);
+  const tdx = document.createElement('td'); const x = document.createElement('button');
+  x.className = 'mini danger'; x.textContent = '×'; x.addEventListener('click', () => tr.remove());
+  tdx.appendChild(x); tr.appendChild(tdx);
+  tbody.appendChild(tr);
+  return tr;
+}
 g('btn-opt').addEventListener('click', async () => {
   const material_id = parseInt(g('o-material').value, 10);
   if (!material_id) { toast('Elige un material'); return; }
-  const piezas = leerPiezas();
-  if (!piezas.length) { toast('Añade al menos una pieza con medidas'); return; }
+  const deMuebles = [];
+  mueblesCargados.forEach((c) => c.piezas.forEach((p) => deMuebles.push({
+    nombre: c.nombre + '·' + p.nombre, largo: p.largo, ancho: p.ancho,
+    cantidad: p.cantidad * c.cantidad, puede_rotar: p.puede_rotar,
+  })));
+  const piezas = [...deMuebles, ...leerPiezas()];
+  if (!piezas.length) { toast('Carga un mueble o añade piezas sueltas'); return; }
 
   // Progreso: barra animada + consola con etapas y tiempo transcurrido.
   const cont = g('plan'); cont.innerHTML = '';
@@ -540,8 +564,15 @@ async function cargarAjustes() {
     g('cfg-recorte').checked = !!c.recorte_activo;
     g('cfg-recorte-max').value = c.recorte_max != null ? c.recorte_max : 60;
     g('cfg-recorte-box').classList.toggle('hide', !c.recorte_activo);
+    g('cfg-timeout').value = c.timeout_s != null ? c.timeout_s : 30;
   } catch (e) { /* sin conexión */ }
 }
+g('cfg-timeout').addEventListener('change', async () => {
+  const v = parseFloat(g('cfg-timeout').value);
+  if (!(v >= 5)) { toast('Mínimo 5 s'); return; }
+  try { await API.guardarConfig({ timeout_s: v }); toast('Tiempo máximo: ' + v + ' s ✓'); }
+  catch (e) { toast('No se pudo guardar'); }
+});
 g('cfg-recorte').addEventListener('change', async () => {
   const activo = g('cfg-recorte').checked;
   g('cfg-recorte-box').classList.toggle('hide', !activo);
@@ -566,7 +597,104 @@ g('cfg-kerf').addEventListener('change', async () => {
 // Mostrar el valor global en la nota del optimizador al iniciar.
 (async () => { await (window.KERF_LISTO || Promise.resolve()); actualizarKerfNota(); })();
 
+// ===== MUEBLES =====
+let muebleEditId = null;
+const mueblesCargados = []; // en el optimizador: [{ nombre, cantidad, piezas:[...] }]
+
+// --- Cargador en el panel de Optimizar ---
+async function cargarMueblesOpt() {
+  const muebles = await API.muebles();
+  window.MUEBLES = muebles;
+  const sel = g('o-mueble'); sel.innerHTML = '';
+  if (!muebles.length) {
+    const o = document.createElement('option'); o.value = ''; o.textContent = '— crea muebles en la pestaña Muebles —'; sel.appendChild(o);
+    return;
+  }
+  muebles.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre + ' (' + m.piezas.length + ' pza)'; sel.appendChild(o); });
+}
+function renderMueblesCargados() {
+  const cont = g('muebles-cargados'); cont.textContent = '';
+  mueblesCargados.forEach((c, idx) => {
+    const card = document.createElement('div'); card.className = 'mue-cargado';
+    const head = document.createElement('div'); head.className = 'mc-head';
+    const t = document.createElement('span'); t.innerHTML = '<b>' + c.nombre + '</b> ×' + c.cantidad;
+    const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
+    del.addEventListener('click', () => { mueblesCargados.splice(idx, 1); renderMueblesCargados(); });
+    head.append(t, del); card.appendChild(head);
+    const ul = document.createElement('div'); ul.className = 'mc-piezas';
+    c.piezas.forEach((p) => {
+      const d = document.createElement('div');
+      d.textContent = p.nombre + ': ' + Math.round(p.largo) + '×' + Math.round(p.ancho) + ' mm ×' + (p.cantidad * c.cantidad) + (p.puede_rotar ? '' : ' (no rota)');
+      ul.appendChild(d);
+    });
+    card.appendChild(ul); cont.appendChild(card);
+  });
+}
+g('o-mueble-add').addEventListener('click', () => {
+  const id = g('o-mueble').value;
+  if (!id) { toast('No hay muebles. Crea uno en la pestaña Muebles'); return; }
+  const m = (window.MUEBLES || []).find((x) => String(x.id) === String(id));
+  if (!m) return;
+  const cant = Math.max(1, parseInt(g('o-mueble-cant').value || '1', 10));
+  mueblesCargados.push({
+    nombre: m.nombre, cantidad: cant,
+    piezas: m.piezas.map((p) => ({ nombre: p.nombre, largo: Number(p.largo), ancho: Number(p.ancho), cantidad: p.cantidad, puede_rotar: p.puede_rotar })),
+  });
+  renderMueblesCargados();
+});
+
+// --- Gestión de muebles (pestaña Muebles) ---
+async function cargarMuebles() {
+  const muebles = await API.muebles();
+  const tb = g('mue-lista'); tb.textContent = '';
+  if (!muebles.length) { tb.innerHTML = '<tr><td colspan="3" class="muted">Aún no hay muebles. Crea el primero.</td></tr>'; return; }
+  muebles.forEach((m) => {
+    const tr = document.createElement('tr');
+    const t1 = document.createElement('td'); t1.textContent = m.nombre;
+    const t2 = document.createElement('td'); t2.textContent = m.piezas.length + ' pza';
+    const t3 = document.createElement('td'); t3.style.whiteSpace = 'nowrap';
+    const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
+    ed.addEventListener('click', () => editarMuebleForm(m));
+    const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
+    del.addEventListener('click', async () => { await API.borrarMueble(m.id); cargarMuebles(); cargarMueblesOpt(); });
+    t3.append(ed, del); tr.append(t1, t2, t3); tb.appendChild(tr);
+  });
+}
+function editarMuebleForm(m) {
+  g('mue-nombre').value = m.nombre;
+  const tb = g('mue-piezas'); tb.textContent = '';
+  m.piezas.forEach((p) => filaPiezaEditable(tb, p.nombre, Math.round(p.largo), Math.round(p.ancho), p.cantidad, p.puede_rotar));
+  muebleEditId = m.id;
+  g('mue-titulo').textContent = 'Editar mueble';
+  g('mue-guardar').textContent = 'Guardar cambios';
+  g('mue-cancelar').classList.remove('hide');
+  window.scrollTo(0, 0);
+}
+function resetMuebleForm() {
+  muebleEditId = null;
+  g('mue-nombre').value = '';
+  const tb = g('mue-piezas'); tb.textContent = ''; filaPiezaEditable(tb);
+  g('mue-titulo').textContent = 'Nuevo mueble';
+  g('mue-guardar').textContent = 'Guardar mueble';
+  g('mue-cancelar').classList.add('hide');
+}
+g('mue-add-pieza').addEventListener('click', () => filaPiezaEditable(g('mue-piezas')));
+g('mue-cancelar').addEventListener('click', resetMuebleForm);
+g('mue-guardar').addEventListener('click', async () => {
+  const nombre = g('mue-nombre').value.trim();
+  if (!nombre) { toast('Falta el nombre del mueble'); return; }
+  const piezas = leerPiezasDe('mue-piezas');
+  if (!piezas.length) { toast('Añade al menos una pieza con medidas'); return; }
+  const body = { nombre, piezas };
+  const r = muebleEditId ? await API.editarMueble(muebleEditId, body) : await API.crearMueble(body);
+  if (r && r.error) { toast(r.error); return; }
+  toast(muebleEditId ? 'Mueble actualizado ✓' : 'Mueble guardado ✓');
+  resetMuebleForm(); cargarMuebles(); cargarMueblesOpt();
+});
+
 // init
+resetMuebleForm();
 cargarMaterialesOpt();
+cargarMueblesOpt();
 addPieza('lateral', 800, 250, '2'); addPieza('tapa', 600, 250, '1');
 addPieza('base', 600, 250, '1'); addPieza('balda', 570, 250, '3');

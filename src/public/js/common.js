@@ -74,6 +74,20 @@ window.API = {
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return r.json();
   },
+  // ---- Muebles (proyectos: despiece reutilizable) ----
+  async muebles() { const r = await fetch('/api/muebles'); return r.json(); },
+  async crearMueble(m) {
+    const r = await fetch('/api/muebles', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+    return r.json();
+  },
+  async editarMueble(id, m) {
+    const r = await fetch('/api/muebles/' + id, { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+    return r.json();
+  },
+  async borrarMueble(id) { return fetch('/api/muebles/' + id, { method: 'DELETE' }); },
+
   // ---- Configuración global (ancho de sierra, etc.) ----
   async config() { const r = await fetch('/api/config'); return r.json(); },
   async guardarConfig(c) {

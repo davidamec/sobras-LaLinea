@@ -45,8 +45,6 @@ function construirEntrada(sobras, piezas, kerf) {
   return { cut_width: kerf, min_initial_usage: true, panels, items };
 }
 
-const TIMEOUT_MS = 30000; // límite por llamada; evita colgarse hasta el timeout del proxy
-
 function ejecutarOpcut(entrada, metodo) {
   return new Promise((resolve) => {
     const proc = spawn('opcut', [
@@ -56,7 +54,7 @@ function ejecutarOpcut(entrada, metodo) {
     ]);
     let out = '', err = '', terminado = false;
     const fin = (r) => { if (!terminado) { terminado = true; clearTimeout(temporiz); resolve(r); } };
-    const temporiz = setTimeout(() => { try { proc.kill('SIGKILL'); } catch (e) {} fin({ code: -2, out: '', err: 'timeout' }); }, TIMEOUT_MS);
+    const temporiz = setTimeout(() => { try { proc.kill('SIGKILL'); } catch (e) {} fin({ code: -2, out: '', err: 'timeout' }); }, config.getTimeoutMs());
     proc.stdout.on('data', (d) => (out += d));
     proc.stderr.on('data', (d) => (err += d));
     proc.on('error', () => fin({ code: -1, out, err: 'opcut no disponible' }));
@@ -137,7 +135,7 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     return {
       ok: false,
       error: fueTimeout
-        ? 'El cálculo tardó demasiado (más de ' + (TIMEOUT_MS / 1000) + 's) y se detuvo. ' +
+        ? 'El cálculo tardó demasiado (más de ' + (config.getTimeoutMs() / 1000) + 's) y se detuvo. ' +
           'Prueba con menos piezas por vez o filtra/libera sobras.'
         : 'No es posible cortar todas las piezas con las sobras disponibles. ' +
           'Quizá no caben todas juntas (cada corte consume el ancho de sierra). ' +

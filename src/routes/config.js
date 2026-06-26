@@ -10,6 +10,7 @@ const schema = z.object({
   kerf_mm: z.coerce.number().min(0).max(20).optional(),
   recorte_activo: z.coerce.boolean().optional(),
   recorte_max: z.coerce.number().int().min(1).max(2000).optional(),
+  timeout_s: z.coerce.number().min(5).max(300).optional(),
 });
 
 router.put('/', async (req, res) => {
