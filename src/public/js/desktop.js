@@ -392,9 +392,42 @@ g('btn-opt').addEventListener('click', async () => {
   if (!material_id) { toast('Elige un material'); return; }
   const piezas = leerPiezas();
   if (!piezas.length) { toast('Añade al menos una pieza con medidas'); return; }
-  g('plan').innerHTML = '<p class="muted">Calculando…</p>';
-  const plan = await API.optimizar({ material_id, piezas, kerf: window.KERF_REFILADO });
-  dibujarPlan(plan, g('plan'));
+
+  // Progreso: barra animada + consola con etapas y tiempo transcurrido.
+  const cont = g('plan'); cont.innerHTML = '';
+  const prog = document.createElement('div'); prog.className = 'opt-prog';
+  const bar = document.createElement('div'); bar.className = 'bar'; bar.innerHTML = '<div class="bar-fill"></div>';
+  const log = document.createElement('div'); log.className = 'opt-log';
+  prog.append(bar, log); cont.appendChild(prog);
+  const planDiv = document.createElement('div'); cont.appendChild(planDiv);
+
+  const t0 = performance.now();
+  const seg = () => ((performance.now() - t0) / 1000).toFixed(1);
+  const linea = (msg, cls) => {
+    const d = document.createElement('div'); if (cls) d.className = cls;
+    d.textContent = seg() + 's · ' + msg; log.appendChild(d); log.scrollTop = log.scrollHeight; return d;
+  };
+  const totalPiezas = piezas.reduce((a, p) => a + (p.cantidad || 1), 0);
+  const mat = materialPorId(material_id);
+  linea('Material: ' + (mat ? mat.nombre : material_id));
+  linea(piezas.length + ' tipo(s) de pieza · ' + totalPiezas + ' pieza(s) en total');
+  const estado = linea('optimizando…');
+  const tick = setInterval(() => { estado.textContent = seg() + 's · optimizando…'; }, 150);
+
+  let plan;
+  try {
+    plan = await API.optimizar({ material_id, piezas, kerf: window.KERF_REFILADO });
+  } catch (e) {
+    clearInterval(tick); bar.remove(); linea('error de conexión', 'err'); return;
+  }
+  clearInterval(tick); bar.remove();
+  if (plan.ok) {
+    linea('✓ listo en ' + seg() + 's · ' + plan.sobras_usadas.length +
+      ' sobra(s) usada(s) · aprovechamiento ' + plan.aprovechamiento_pct + '%', 'ok');
+  } else {
+    linea('✗ ' + (plan.error || 'sin solución'), 'err');
+  }
+  dibujarPlan(plan, planDiv);
 });
 
 // ===== MARCAS =====
