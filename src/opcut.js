@@ -63,18 +63,26 @@ function cabe(s, p) {
   return fit(p.largo, p.ancho) || (p.puede_rotar !== false && fit(p.ancho, p.largo));
 }
 
-// Para acelerar: por cada pieza, las K sobras MÁS PEQUEÑAS que la admiten.
-// Así opcut no evalúa cientos de tableros cuando solo cortas unas pocas piezas,
-// y de paso se prioriza gastar las sobras chicas. El set completo queda de respaldo.
-const K_POR_PIEZA = 15;
+// Cantidad de candidatas ADAPTATIVA: escala con la demanda (piezas a cortar),
+// acotada para no sacrificar velocidad. 1 pieza -> 20; mucha demanda -> hasta 120.
+function cuposCandidatas(piezas) {
+  const demanda = piezas.reduce((a, p) => a + Math.max(1, parseInt(p.cantidad, 10) || 1), 0);
+  return Math.min(120, Math.max(20, demanda * 3));
+}
+
+// Preselección por MEJOR AJUSTE (menor desperdicio): para cada pieza, las sobras
+// con menor área sobrante tras colocarla. La cantidad es adaptativa.
+// El set completo queda de respaldo si esta preselección no logra solución.
 function preseleccionar(sobras, piezas) {
+  const N = cuposCandidatas(piezas);
   const sel = new Map();
-  const area = (s) => Number(s.largo_util) * Number(s.ancho_util);
   for (const p of piezas) {
+    const areaPieza = Number(p.largo) * Number(p.ancho);
     sobras.filter((s) => cabe(s, p))
-      .sort((a, b) => area(a) - area(b))
-      .slice(0, K_POR_PIEZA)
-      .forEach((s) => sel.set(s.id, s));
+      .map((s) => ({ s, sobrante: Number(s.largo_util) * Number(s.ancho_util) - areaPieza }))
+      .sort((a, b) => a.sobrante - b.sobrante)
+      .slice(0, N)
+      .forEach((x) => sel.set(x.s.id, x.s));
   }
   return [...sel.values()];
 }
@@ -96,8 +104,10 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
 
   // Intento rápido con el subconjunto preseleccionado; si falla, reintento con todas.
   const filtradas = preseleccionar(sobras, piezas);
+  let usadasCompletas = false;
   let { code, out } = await ejecutarOpcut(construirEntrada(filtradas, piezas, kerf));
   if ((code !== 0 || !out) && filtradas.length < sobras.length) {
+    usadasCompletas = true;
     ({ code, out } = await ejecutarOpcut(construirEntrada(sobras, piezas, kerf)));
   }
 
@@ -147,6 +157,9 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     aprovechamiento_pct: aprov,
     secuencia: sec.porTablero,   // { sobra_id: { feed, cortes:[...] } }
     reglajes: sec.resumen,       // { guia:[{cota,veces}], tope:[...] }
+    candidatas: usadasCompletas ? sobras.length : filtradas.length,
+    sobras_totales: sobras.length,
+    modo_seleccion: usadasCompletas ? 'completo' : 'mejor-ajuste',
   };
 }
 

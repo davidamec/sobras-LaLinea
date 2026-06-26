@@ -422,6 +422,10 @@ g('btn-opt').addEventListener('click', async () => {
   }
   clearInterval(tick); bar.remove();
   if (plan.ok) {
+    if (plan.candidatas != null) {
+      linea('Sobras consideradas: ' + plan.candidatas + ' de ' + plan.sobras_totales +
+        ' (' + (plan.modo_seleccion === 'completo' ? 'set completo' : 'mejor ajuste') + ')');
+    }
     linea('✓ listo en ' + seg() + 's · ' + plan.sobras_usadas.length +
       ' sobra(s) usada(s) · aprovechamiento ' + plan.aprovechamiento_pct + '%', 'ok');
   } else {
