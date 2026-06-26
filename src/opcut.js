@@ -11,7 +11,11 @@
 const { spawn } = require('child_process');
 const { secuenciaPlan } = require('./secuencia');
 
-const METODO = 'forward_greedy';
+// Motor: opcut. Preferimos el backend NATIVO (C), mucho más rápido; si no está
+// compilado en la imagen, se cae automáticamente al de Python.
+const METODO_NATIVO = 'forward_greedy_native';
+const METODO_PY = 'forward_greedy';
+let metodoPreferido = METODO_NATIVO; // se ajusta solo si el nativo no está disponible
 const KERF_DEFECTO = 4;
 
 // sobras: [{id, largo_util, ancho_util, cantidad}]
@@ -40,18 +44,23 @@ function construirEntrada(sobras, piezas, kerf) {
   return { cut_width: kerf, min_initial_usage: true, panels, items };
 }
 
-function ejecutarOpcut(entrada) {
+const TIMEOUT_MS = 30000; // límite por llamada; evita colgarse hasta el timeout del proxy
+
+function ejecutarOpcut(entrada, metodo) {
   return new Promise((resolve) => {
     const proc = spawn('opcut', [
-      'calculate', '--method', METODO,
+      'calculate', '--method', metodo,
       '--input-format', 'json', '--output-format', 'json',
       '--output', '-', '-',
     ]);
-    let out = '', err = '';
+    let out = '', err = '', terminado = false;
+    const fin = (r) => { if (!terminado) { terminado = true; clearTimeout(temporiz); resolve(r); } };
+    const temporiz = setTimeout(() => { try { proc.kill('SIGKILL'); } catch (e) {} fin({ code: -2, out: '', err: 'timeout' }); }, TIMEOUT_MS);
     proc.stdout.on('data', (d) => (out += d));
     proc.stderr.on('data', (d) => (err += d));
-    proc.on('error', () => resolve({ code: -1, out, err: 'opcut no disponible' }));
-    proc.on('close', (code) => resolve({ code, out, err }));
+    proc.on('error', () => fin({ code: -1, out, err: 'opcut no disponible' }));
+    proc.on('close', (code) => fin({ code, out, err }));
+    proc.stdin.on('error', () => {}); // evita EPIPE si el proceso muere antes de tiempo
     proc.stdin.write(JSON.stringify(entrada));
     proc.stdin.end();
   });
@@ -102,21 +111,38 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     }
   }
 
-  // Intento rápido con el subconjunto preseleccionado; si falla, reintento con todas.
+  // Corre opcut con el método preferido (nativo); si el nativo no está disponible
+  // (falla al ejecutar) pero Python sí resuelve, se cambia el preferido para siempre.
+  async function correr(setSobras) {
+    const entrada = construirEntrada(setSobras, piezas, kerf);
+    const r = await ejecutarOpcut(entrada, metodoPreferido);
+    // Solo probamos Python si el nativo FALTA (falla rápido), no si se pasó de tiempo.
+    if ((r.code !== 0 || !r.out) && r.code !== -2 && metodoPreferido === METODO_NATIVO) {
+      const py = await ejecutarOpcut(entrada, METODO_PY);
+      if (py.code === 0 && py.out) { metodoPreferido = METODO_PY; return py; }
+    }
+    return r;
+  }
+
+  // Intento con el subconjunto preseleccionado; si falla (y no fue timeout), reintento con todas.
   const filtradas = preseleccionar(sobras, piezas);
   let usadasCompletas = false;
-  let { code, out } = await ejecutarOpcut(construirEntrada(filtradas, piezas, kerf));
-  if ((code !== 0 || !out) && filtradas.length < sobras.length) {
+  let { code, out } = await correr(filtradas);
+  if ((code !== 0 || !out) && code !== -2 && filtradas.length < sobras.length) {
     usadasCompletas = true;
-    ({ code, out } = await ejecutarOpcut(construirEntrada(sobras, piezas, kerf)));
+    ({ code, out } = await correr(sobras));
   }
+  const fueTimeout = (code === -2);
 
   if (code !== 0 || !out) {
     return {
       ok: false,
-      error: 'No es posible cortar todas las piezas con las sobras disponibles. ' +
-        'Quizá no caben todas juntas (cada corte consume el ancho de sierra). ' +
-        'Revisa medidas o libera más sobras.',
+      error: fueTimeout
+        ? 'El cálculo tardó demasiado (más de ' + (TIMEOUT_MS / 1000) + 's) y se detuvo. ' +
+          'Prueba con menos piezas por vez o filtra/libera sobras.'
+        : 'No es posible cortar todas las piezas con las sobras disponibles. ' +
+          'Quizá no caben todas juntas (cada corte consume el ancho de sierra). ' +
+          'Revisa medidas o libera más sobras.',
     };
   }
 
@@ -152,7 +178,8 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
   const sec = secuenciaPlan({ sobras_usadas, colocaciones }, { kerf });
 
   return {
-    ok: true, metodo: METODO,
+    ok: true, metodo: metodoPreferido,
+    motor: metodoPreferido === METODO_NATIVO ? 'nativo (C)' : 'Python',
     sobras_usadas, colocaciones, restos,
     aprovechamiento_pct: aprov,
     secuencia: sec.porTablero,   // { sobra_id: { feed, cortes:[...] } }

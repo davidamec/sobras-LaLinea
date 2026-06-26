@@ -422,6 +422,7 @@ g('btn-opt').addEventListener('click', async () => {
   }
   clearInterval(tick); bar.remove();
   if (plan.ok) {
+    if (plan.motor) linea('Motor: ' + plan.motor);
     if (plan.candidatas != null) {
       linea('Sobras consideradas: ' + plan.candidatas + ' de ' + plan.sobras_totales +
         ' (' + (plan.modo_seleccion === 'completo' ? 'set completo' : 'mejor ajuste') + ')');
