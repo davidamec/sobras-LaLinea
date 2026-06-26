@@ -579,6 +579,7 @@ async function cargarAjustes() {
     g('cfg-etiq-hoja').value = c.etiquetas_por_hoja != null ? c.etiquetas_por_hoja : 36;
     g('cfg-etiq-ancho').value = c.etiqueta_ancho_mm != null ? c.etiqueta_ancho_mm : 40;
     g('cfg-etiq-alto').value = c.etiqueta_alto_mm != null ? c.etiqueta_alto_mm : 30;
+    g('cfg-orient').value = c.hoja_orientacion || 'vertical';
   } catch (e) { /* sin conexión */ }
   renderPreviewHoja();
 }
@@ -589,7 +590,8 @@ function renderPreviewHoja() {
   const w = parseFloat(g('cfg-etiq-ancho').value) || 40;
   const h = parseFloat(g('cfg-etiq-alto').value) || 30;
   const n = Math.max(0, parseInt(g('cfg-etiq-hoja').value, 10) || 0);
-  const A4W = 210, A4H = 297, MARGEN = 6, GAP = 2, s = 300 / A4W;
+  const horiz = g('cfg-orient').value === 'horizontal';
+  const A4W = horiz ? 297 : 210, A4H = horiz ? 210 : 297, MARGEN = 6, GAP = 2, s = 300 / A4W;
   cont.textContent = '';
   const hoja = document.createElement('div');
   Object.assign(hoja.style, { position: 'relative', width: (A4W * s) + 'px', height: (A4H * s) + 'px',
@@ -608,6 +610,10 @@ function renderPreviewHoja() {
 }
 ['cfg-etiq-ancho', 'cfg-etiq-alto', 'cfg-etiq-hoja'].forEach((id) => {
   g(id).addEventListener('input', renderPreviewHoja);
+});
+g('cfg-orient').addEventListener('change', async () => {
+  renderPreviewHoja();
+  try { await API.guardarConfig({ hoja_orientacion: g('cfg-orient').value }); toast('Orientación: ' + g('cfg-orient').value + ' ✓'); } catch (e) {}
 });
 g('cfg-etiq-hoja').addEventListener('change', async () => {
   const v = parseInt(g('cfg-etiq-hoja').value, 10);

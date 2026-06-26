@@ -37,6 +37,8 @@ INSERT INTO config (clave, valor) VALUES ('etiqueta_ancho_mm', '40')
 ON CONFLICT (clave) DO NOTHING;
 INSERT INTO config (clave, valor) VALUES ('etiqueta_alto_mm', '30')
 ON CONFLICT (clave) DO NOTHING;
+INSERT INTO config (clave, valor) VALUES ('hoja_orientacion', 'vertical')
+ON CONFLICT (clave) DO NOTHING;
 
 -- Sesiones de ingreso (ingreso en lote de sobras con conteo de etiquetas).
 CREATE TABLE IF NOT EXISTS sesiones_ingreso (

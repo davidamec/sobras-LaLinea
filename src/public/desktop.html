@@ -304,8 +304,12 @@
           <div><label for="cfg-etiq-ancho">Ancho (mm)</label><input id="cfg-etiq-ancho" type="number" min="5" max="300" step="1" value="40"></div>
           <div><label for="cfg-etiq-alto">Alto (mm)</label><input id="cfg-etiq-alto" type="number" min="5" max="300" step="1" value="30"></div>
         </div>
-        <label for="cfg-etiq-hoja">Etiquetas a probar</label>
-        <input id="cfg-etiq-hoja" type="number" min="1" max="500" step="1" value="36">
+        <div class="row">
+          <div><label for="cfg-orient">Orientación</label>
+            <select id="cfg-orient"><option value="vertical">Vertical</option><option value="horizontal">Horizontal</option></select></div>
+          <div><label for="cfg-etiq-hoja">Etiquetas a probar</label>
+            <input id="cfg-etiq-hoja" type="number" min="1" max="500" step="1" value="36"></div>
+        </div>
         <p class="muted" style="margin:8px 0">Hoja A4 (210×297 mm) con esa cantidad de etiquetas a ese tamaño. Si alguna se sale del borde rojo, no entra en una sola hoja. Ajusta tú las medidas hasta que entren.</p>
         <div id="preview-hoja"></div>
       </div>
