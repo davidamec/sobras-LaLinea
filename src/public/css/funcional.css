@@ -1,0 +1,68 @@
+/* funcional.css — estilos de los COMPONENTES funcionales de la app.
+   Este archivo lo mantiene Claude. El diseño general vive en style.css (del usuario).
+   Se carga DESPUÉS de style.css. Usa colores literales para no depender de variables. */
+
+/* Crítico para las pestañas/secciones: ocultar siempre debe funcionar. */
+.hide { display: none !important; }
+
+/* ---- Tablas de piezas (optimizar y muebles): compactas, sin desbordar la tarjeta ---- */
+#piezas, #mue-piezas { table-layout: fixed; width: 100%; }
+#piezas td, #mue-piezas td { padding: 5px 3px; overflow: hidden; }
+#piezas th, #mue-piezas th { padding: 6px 3px; }
+#piezas input, #mue-piezas input { width: 100% !important; box-sizing: border-box; min-width: 0; }
+#piezas input[type=checkbox], #mue-piezas input[type=checkbox] { width: auto !important; }
+
+/* ---- Diagrama de refilado ---- */
+.refilar-grid { display: grid; grid-template-columns: 1fr 1.2fr 1fr; grid-template-rows: auto auto auto;
+  gap: 8px; align-items: center; justify-items: center; margin: 6px 0 4px; }
+.rf-sup { grid-column: 2; grid-row: 1; }
+.rf-izq { grid-column: 1; grid-row: 2; }
+.rf-der { grid-column: 3; grid-row: 2; }
+.rf-inf { grid-column: 2; grid-row: 3; }
+.rf-cell { width: 100%; max-width: 120px; text-align: center; }
+.rf-cell label { display: block; font-size: 12px; color: #9aa3b2; margin-bottom: 2px; }
+.rf-chk { display: flex; align-items: center; justify-content: center; gap: 5px; cursor: pointer; }
+.rf-chk input { width: auto; margin: 0; }
+.rf-cell input[type=number] { width: 100%; text-align: center; }
+.rf-cell input:disabled { opacity: .35; }
+.rf-board { grid-column: 2; grid-row: 2; position: relative; width: 110px; height: 78px;
+  background: #0c0f14; border: 2px solid #60a5fa; border-radius: 6px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; }
+.rf-axis-x, .rf-axis-y { font-size: 11px; color: #93c5fd; }
+.rf-tag { position: absolute; font-size: 9px; color: #9aa3b2; }
+.rf-tag-sup { top: 2px; left: 50%; transform: translateX(-50%); }
+.rf-tag-inf { bottom: 2px; left: 50%; transform: translateX(-50%); }
+.rf-tag-izq { left: 3px; top: 50%; transform: translateY(-50%); }
+.rf-tag-der { right: 3px; top: 50%; transform: translateY(-50%); }
+.rf-util { margin: 8px 0 0; font-weight: 600; font-size: 13px; color: #34d399; }
+
+/* ---- Plan de corte: líneas numeradas sobre el SVG ---- */
+svg .corte-hilo { stroke: #f59e0b; stroke-width: 2; }
+svg .corte-transv { stroke: #22d3ee; stroke-width: 2; stroke-dasharray: 6 3; }
+svg .corte-bola { fill: #0c0f14; stroke: #e6e8ec; stroke-width: 1; }
+svg .corte-num { fill: #fde68a; font-weight: 700; }
+.cortes-panel { margin-top: 10px; font-size: 13px; }
+.cortes-panel h4 { margin: 10px 0 4px; font-size: 13px; }
+.cortes-panel ol { margin: 0; padding-left: 20px; }
+.cortes-panel li { margin: 2px 0; }
+.corte-aviso { color: #f87171; font-size: 12px; }
+.reglajes { background: #11151c; border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.reglajes b { color: #f59e0b; }
+.chip-hilo { color: #f59e0b; }
+.chip-transv { color: #22d3ee; }
+
+/* ---- Progreso de optimización: barra + consola ---- */
+.opt-prog .bar { height: 8px; background: #11151c; border: 1px solid #2a2f3a; border-radius: 6px; overflow: hidden; }
+.opt-prog .bar-fill { height: 100%; width: 35%; background: #60a5fa; border-radius: 6px;
+  animation: opt-indet 1.1s ease-in-out infinite; }
+@keyframes opt-indet { 0% { margin-left: -35%; } 100% { margin-left: 100%; } }
+.opt-log { margin-top: 10px; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px;
+  color: #9aa3b2; background: #0c0f14; border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px;
+  max-height: 150px; overflow: auto; white-space: pre-wrap; }
+.opt-log .ok { color: #34d399; }
+.opt-log .err { color: #f87171; }
+
+/* ---- Muebles cargados en el optimizador ---- */
+.mue-cargado { border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; background: #11151c; }
+.mue-cargado .mc-head { display: flex; justify-content: space-between; align-items: center; }
+.mue-cargado .mc-piezas { font-size: 12px; color: #9aa3b2; margin-top: 4px; line-height: 1.4; }
