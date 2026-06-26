@@ -14,7 +14,12 @@ function esc(s) {
 
 router.get('/', async (req, res) => {
   const tipo = req.query.tipo === 'tableros' ? 'tableros' : 'sobras';
-  const ids = String(req.query.ids || '').split(',').map((x) => parseInt(x, 10)).filter(Boolean);
+  let ids = String(req.query.ids || '').split(',').map((x) => parseInt(x, 10)).filter(Boolean);
+  // Imprimir todas las etiquetas de una sesión de ingreso (en orden de ingreso).
+  if (req.query.sesion) {
+    const { rows } = await db.query('SELECT id FROM sobras WHERE sesion_id=$1 ORDER BY id', [parseInt(req.query.sesion, 10)]);
+    ids = rows.map((r) => r.id);
+  }
   if (!ids.length) return res.status(400).send('No hay piezas seleccionadas para etiquetar.');
 
   const { rows } = await db.query(

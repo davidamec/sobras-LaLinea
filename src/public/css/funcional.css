@@ -74,6 +74,12 @@ svg .corte-num { fill: #fde68a; font-weight: 700; }
 .opt-log .ok { color: #34d399; }
 .opt-log .err { color: #f87171; }
 
+/* ---- Toggle de modo de ingreso (libre / sesión) ---- */
+.modo-ingreso { display: flex; gap: 8px; margin-bottom: 12px; }
+.modo-ingreso button { padding: 6px 14px; border-radius: 8px; border: 1px solid #2a2f3a;
+  background: transparent; color: #9aa3b2; cursor: pointer; font-size: 13px; }
+.modo-ingreso button.active { background: #1e3a8a; color: #fff; border-color: #1e3a8a; }
+
 /* ---- Muebles cargados en el optimizador ---- */
 .mue-cargado { border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; background: #11151c; }
 .mue-cargado .mc-head { display: flex; justify-content: space-between; align-items: center; }

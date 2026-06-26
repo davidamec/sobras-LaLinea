@@ -11,6 +11,7 @@ const schema = z.object({
   recorte_activo: z.coerce.boolean().optional(),
   recorte_max: z.coerce.number().int().min(1).max(2000).optional(),
   timeout_s: z.coerce.number().min(5).max(300).optional(),
+  etiquetas_por_hoja: z.coerce.number().int().min(1).max(200).optional(),
 });
 
 router.put('/', async (req, res) => {

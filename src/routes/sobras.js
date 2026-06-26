@@ -20,6 +20,7 @@ const sobraSchema = z.object({
   nota_estado: z.string().max(300).nullish(),
   ubicacion: z.string().max(120).nullish(),
   notas: z.string().max(500).nullish(),
+  sesion_id: z.coerce.number().int().positive().nullish(),
 });
 
 // Añade medida útil (refilado) y costo (por m² del material).
@@ -48,6 +49,7 @@ router.get('/', async (req, res) => {
   const cond = [], val = [];
   if (req.query.material_id) { val.push(parseInt(req.query.material_id, 10)); cond.push(`material_id = $${val.length}`); }
   if (req.query.estado) { val.push(req.query.estado); cond.push(`estado = $${val.length}`); }
+  if (req.query.sesion_id) { val.push(parseInt(req.query.sesion_id, 10)); cond.push(`sesion_id = $${val.length}`); }
   const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
   const { rows } = await db.query(`SELECT * FROM sobras ${where} ORDER BY id DESC`, val);
   const mats = await mapaMateriales();
@@ -68,11 +70,11 @@ router.post('/', async (req, res) => {
   if (!mat) return res.status(400).json({ error: 'Material inexistente' });
   const { rows } = await db.query(
     `INSERT INTO sobras (material_id,color,grosor,largo,ancho,cantidad,estado,motivo,por_refilar,
-       refilar_izq,refilar_der,refilar_sup,refilar_inf,nota_estado,ubicacion,notas)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+       refilar_izq,refilar_der,refilar_sup,refilar_inf,nota_estado,ubicacion,notas,sesion_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17) RETURNING *`,
     [mat.id, mat.color, mat.grosor, d.largo, d.ancho, d.cantidad, d.estado, d.motivo || null,
      d.por_refilar, d.refilar_izq, d.refilar_der, d.refilar_sup, d.refilar_inf,
-     d.nota_estado || null, d.ubicacion || null, d.notas || null]);
+     d.nota_estado || null, d.ubicacion || null, d.notas || null, d.sesion_id || null]);
   res.json(enriquecer(rows[0], mat));
 });
 

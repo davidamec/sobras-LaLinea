@@ -11,7 +11,7 @@ function ver(s) {
     g('tab-' + x).classList.toggle('active', x === s);
   });
   if (s === 'opt') { cargarMaterialesOpt(); cargarMueblesOpt(); }
-  if (s === 'sob') { refrescarMateriales(); cargarInv(); }
+  if (s === 'sob') { refrescarMateriales(); cargarInv(); aplicarModoIngreso(); }
   if (s === 'tab') { refrescarMateriales(); cargarTableros(); }
   if (s === 'mat') { llenarSelectMarca(g('m-marca'), g('m-marca').value); cargarMateriales(); }
   if (s === 'mar') cargarMarcas();
@@ -140,6 +140,17 @@ g('guardar').addEventListener('click', async () => {
   const s = leerFormSobra(g);
   const err = validarSobra(s);
   if (err) { toast(err); return; }
+  // Modo Sesión: la tabla se agrega a la sesión activa (no es edición).
+  if (modoIngreso === 'sesion' && !editId.sob) {
+    if (!sesionActiva) { toast('Inicia o abre una sesión primero'); return; }
+    s.sesion_id = sesionActiva.id;
+    const r = await API.crear(s);
+    if (r && r.error) { toast('Error: ' + r.error); return; }
+    resetSobraForm();
+    await refrescarSesionActiva(true);
+    g('largo').focus();
+    return;
+  }
   const r = editId.sob ? await API.editar(editId.sob, s) : await API.crear(s);
   if (r && r.error) { toast('Error: ' + r.error); return; }
   toast(editId.sob ? 'Sobra actualizada ✓' : 'Sobra guardada ✓');
@@ -565,8 +576,15 @@ async function cargarAjustes() {
     g('cfg-recorte-max').value = c.recorte_max != null ? c.recorte_max : 60;
     g('cfg-recorte-box').classList.toggle('hide', !c.recorte_activo);
     g('cfg-timeout').value = c.timeout_s != null ? c.timeout_s : 30;
+    g('cfg-etiq-hoja').value = c.etiquetas_por_hoja != null ? c.etiquetas_por_hoja : 36;
   } catch (e) { /* sin conexión */ }
 }
+g('cfg-etiq-hoja').addEventListener('change', async () => {
+  const v = parseInt(g('cfg-etiq-hoja').value, 10);
+  if (!(v >= 1)) { toast('Número inválido'); return; }
+  try { await API.guardarConfig({ etiquetas_por_hoja: v }); toast('Etiquetas por hoja: ' + v + ' ✓'); }
+  catch (e) { toast('No se pudo guardar'); }
+});
 g('cfg-timeout').addEventListener('change', async () => {
   const v = parseFloat(g('cfg-timeout').value);
   if (!(v >= 5)) { toast('Mínimo 5 s'); return; }
@@ -691,6 +709,105 @@ g('mue-guardar').addEventListener('click', async () => {
   toast(muebleEditId ? 'Mueble actualizado ✓' : 'Mueble guardado ✓');
   resetMuebleForm(); cargarMuebles(); cargarMueblesOpt();
 });
+
+// ===== SESIONES DE INGRESO =====
+let modoIngreso = 'libre';
+let sesionActiva = null;
+
+function aplicarModoIngreso() {
+  g('modo-libre').classList.toggle('active', modoIngreso === 'libre');
+  g('modo-sesion').classList.toggle('active', modoIngreso === 'sesion');
+  g('card-inv').classList.toggle('hide', modoIngreso !== 'libre');
+  g('card-sesion').classList.toggle('hide', modoIngreso !== 'sesion');
+  if (!editId.sob) g('guardar').textContent = modoIngreso === 'sesion' ? 'Agregar a sesión' : 'Guardar sobra';
+  if (modoIngreso === 'sesion') { if (sesionActiva) renderSesionActiva(); else mostrarSesionesLista(); }
+}
+g('modo-libre').addEventListener('click', () => { modoIngreso = 'libre'; aplicarModoIngreso(); });
+g('modo-sesion').addEventListener('click', () => { modoIngreso = 'sesion'; aplicarModoIngreso(); });
+
+function mostrarSesionesLista() {
+  g('sesion-sin').classList.remove('hide');
+  g('sesion-activa-box').classList.add('hide');
+  cargarSesiones();
+}
+async function cargarSesiones() {
+  const lista = await API.sesiones();
+  const tb = g('sesion-lista'); tb.textContent = '';
+  if (!lista.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">Sin sesiones aún.</td></tr>'; return; }
+  lista.forEach((s) => {
+    const tr = document.createElement('tr');
+    const t1 = document.createElement('td'); t1.textContent = (s.nombre || 'Sesión ' + s.id) + ' · ' + fmtFecha(s.created_at);
+    const t2 = document.createElement('td'); t2.textContent = s.etiquetas;
+    const t3 = document.createElement('td');
+    const b = document.createElement('span'); b.className = 'badge ' + (s.estado === 'abierta' ? 'disponible' : 'bloqueada'); b.textContent = s.estado; t3.appendChild(b);
+    const t4 = document.createElement('td'); t4.style.whiteSpace = 'nowrap';
+    const ab = document.createElement('button'); ab.className = 'mini ghost'; ab.textContent = s.estado === 'abierta' ? 'Abrir' : 'Reabrir';
+    ab.addEventListener('click', () => abrirSesion(s.id, s.estado));
+    const im = document.createElement('button'); im.className = 'mini ghost'; im.textContent = '🏷️'; im.title = 'Imprimir etiquetas';
+    im.addEventListener('click', () => window.open('/etiquetas?tipo=sobras&sesion=' + s.id, '_blank'));
+    const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
+    del.addEventListener('click', async () => { await API.borrarSesion(s.id); cargarSesiones(); });
+    t4.append(ab, im, del); tr.append(t1, t2, t3, t4); tb.appendChild(tr);
+  });
+}
+async function nuevaSesion() {
+  const s = await API.crearSesion(null);
+  if (s && s.error) { toast(s.error); return; }
+  sesionActiva = s; renderSesionActiva();
+}
+g('sesion-nueva').addEventListener('click', nuevaSesion);
+async function abrirSesion(id, estado) {
+  if (estado === 'cerrada') await API.reabrirSesion(id);
+  sesionActiva = await API.sesion(id);
+  renderSesionActiva();
+}
+function renderSesionActiva() {
+  g('sesion-sin').classList.add('hide');
+  g('sesion-activa-box').classList.remove('hide');
+  g('sesion-titulo').textContent = (sesionActiva.nombre || 'Sesión ' + sesionActiva.id) + ' · ' + fmtFecha(sesionActiva.created_at);
+  renderContador(); renderTablasSesion();
+}
+function renderContador() {
+  const s = sesionActiva;
+  let txt = '<b>' + s.etiquetas + ' etiqueta(s)</b> · ' + s.hojas_completas + ' hoja(s) completa(s)';
+  if (s.en_hoja === 0 && s.etiquetas > 0) txt += ' · hoja al tope ✓';
+  else txt += ' · faltan ' + s.faltan + ' para la hoja ' + (s.hojas_completas + 1);
+  g('sesion-contador').innerHTML = txt;
+}
+function renderTablasSesion() {
+  const tb = g('sesion-tablas'); tb.textContent = '';
+  const sobras = sesionActiva.sobras || [];
+  if (!sobras.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">Aún no ingresas tablas.</td></tr>'; return; }
+  [...sobras].reverse().forEach((s) => {
+    const tr = document.createElement('tr');
+    const t1 = document.createElement('td'); t1.textContent = s.codigo;
+    const t2 = document.createElement('td'); t2.textContent = Math.round(s.largo) + '×' + Math.round(s.ancho);
+    const t3 = document.createElement('td'); t3.textContent = s.material_nombre;
+    const t4 = document.createElement('td'); t4.textContent = '×' + s.cantidad;
+    tr.append(t1, t2, t3, t4); tb.appendChild(tr);
+  });
+}
+async function refrescarSesionActiva(detectarHoja) {
+  if (!sesionActiva) return;
+  const prev = sesionActiva.hojas_completas;
+  sesionActiva = await API.sesion(sesionActiva.id);
+  renderSesionActiva();
+  if (detectarHoja && sesionActiva.hojas_completas > prev) {
+    toast('🏷️ ¡Hoja ' + sesionActiva.hojas_completas + ' completa!');
+  } else {
+    toast('Tabla ingresada ✓ · faltan ' + sesionActiva.faltan + ' para la hoja ' + (sesionActiva.hojas_completas + 1));
+  }
+}
+g('sesion-imprimir').addEventListener('click', () => {
+  if (!sesionActiva || !sesionActiva.etiquetas) { toast('La sesión no tiene etiquetas aún'); return; }
+  window.open('/etiquetas?tipo=sobras&sesion=' + sesionActiva.id, '_blank');
+});
+g('sesion-cerrar').addEventListener('click', async () => {
+  if (!sesionActiva) return;
+  await API.cerrarSesion(sesionActiva.id);
+  toast('Sesión cerrada'); sesionActiva = null; mostrarSesionesLista();
+});
+g('sesion-volver').addEventListener('click', () => { sesionActiva = null; mostrarSesionesLista(); });
 
 // init
 resetMuebleForm();

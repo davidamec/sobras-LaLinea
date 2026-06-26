@@ -88,6 +88,18 @@ window.API = {
   },
   async borrarMueble(id) { return fetch('/api/muebles/' + id, { method: 'DELETE' }); },
 
+  // ---- Sesiones de ingreso ----
+  async sesiones() { const r = await fetch('/api/sesiones'); return r.json(); },
+  async sesion(id) { const r = await fetch('/api/sesiones/' + id); return r.json(); },
+  async crearSesion(nombre) {
+    const r = await fetch('/api/sesiones', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ nombre }) });
+    return r.json();
+  },
+  async cerrarSesion(id) { const r = await fetch('/api/sesiones/' + id + '/cerrar', { method: 'POST' }); return r.json(); },
+  async reabrirSesion(id) { const r = await fetch('/api/sesiones/' + id + '/reabrir', { method: 'POST' }); return r.json(); },
+  async borrarSesion(id) { return fetch('/api/sesiones/' + id, { method: 'DELETE' }); },
+
   // ---- Configuración global (ancho de sierra, etc.) ----
   async config() { const r = await fetch('/api/config'); return r.json(); },
   async guardarConfig(c) {

@@ -31,6 +31,18 @@ INSERT INTO config (clave, valor) VALUES ('recorte_max', '60')
 ON CONFLICT (clave) DO NOTHING;
 INSERT INTO config (clave, valor) VALUES ('timeout_s', '30')
 ON CONFLICT (clave) DO NOTHING;
+INSERT INTO config (clave, valor) VALUES ('etiquetas_por_hoja', '36')
+ON CONFLICT (clave) DO NOTHING;
+
+-- Sesiones de ingreso (ingreso en lote de sobras con conteo de etiquetas).
+CREATE TABLE IF NOT EXISTS sesiones_ingreso (
+  id         serial PRIMARY KEY,
+  nombre     text,
+  estado     text NOT NULL DEFAULT 'abierta',
+  created_at timestamptz NOT NULL DEFAULT now(),
+  closed_at  timestamptz,
+  CONSTRAINT chk_sesion_estado CHECK (estado IN ('abierta','cerrada'))
+);
 
 -- Muebles: proyectos reutilizables (nombre + lista de piezas/despiece).
 CREATE TABLE IF NOT EXISTS muebles (
@@ -102,6 +114,7 @@ CREATE TABLE IF NOT EXISTS sobras (
   nota_estado  text,
   ubicacion    text,
   notas        text,
+  sesion_id    integer REFERENCES sesiones_ingreso(id),
   created_at   timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT chk_estado CHECK (estado IN ('disponible','bloqueada'))
 );

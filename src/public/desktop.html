@@ -60,6 +60,10 @@
 
   <!-- INVENTARIO DE SOBRAS -->
   <div id="sec-sob" class="hide">
+    <div class="modo-ingreso">
+      <button id="modo-libre" class="active">Ingreso libre</button>
+      <button id="modo-sesion">Sesión de ingreso</button>
+    </div>
     <div class="grid2">
       <div class="card">
         <h2 id="s-titulo">Registrar sobra</h2>
@@ -111,7 +115,7 @@
         <button style="width:100%;margin-top:14px" id="guardar">Guardar sobra</button>
         <button class="ghost mini hide" style="width:100%;margin-top:8px" id="s-cancelar">Cancelar edición</button>
       </div>
-      <div class="card">
+      <div class="card" id="card-inv">
         <h2>Sobras</h2>
         <div class="row">
           <div><label for="f-material">Material</label><select id="f-material"><option value="">Todos</option></select></div>
@@ -128,6 +132,29 @@
           <tbody id="lista"></tbody></table>
         <div id="sob-pag" style="margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:6px"></div>
         <p class="muted" id="sob-total" style="margin-top:8px"></p>
+      </div>
+
+      <!-- Panel de sesión de ingreso (se muestra en modo Sesión) -->
+      <div class="card hide" id="card-sesion">
+        <div id="sesion-sin">
+          <h2>Sesión de ingreso</h2>
+          <p class="muted">Inicia una sesión para ingresar tablas en lote. El sistema cuenta las etiquetas y te avisa cuándo se llena cada hoja. La sesión queda guardada para retomarla o reimprimirla.</p>
+          <button style="width:100%" id="sesion-nueva">+ Nueva sesión</button>
+          <h3 style="margin-top:16px">Sesiones registradas</h3>
+          <table><thead><tr><th>Sesión</th><th>Etiq.</th><th>Estado</th><th></th></tr></thead>
+            <tbody id="sesion-lista"></tbody></table>
+        </div>
+        <div id="sesion-activa-box" class="hide">
+          <h2 id="sesion-titulo">Sesión</h2>
+          <div class="reglajes" id="sesion-contador"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0">
+            <button class="ghost mini" id="sesion-imprimir">🏷️ Imprimir etiquetas</button>
+            <button class="ghost mini" id="sesion-cerrar">Cerrar sesión</button>
+            <button class="ghost mini" id="sesion-volver">← Sesiones</button>
+          </div>
+          <table><thead><tr><th>Cód.</th><th>Medida</th><th>Material</th><th>Cant.</th></tr></thead>
+            <tbody id="sesion-tablas"></tbody></table>
+        </div>
       </div>
     </div>
   </div>
@@ -257,6 +284,9 @@
         <label for="cfg-kerf">Ancho de sierra (mm)</label>
         <input id="cfg-kerf" type="number" min="0" step="0.1" value="4">
         <p class="muted" style="margin-top:8px">El grosor de la hoja (kerf). Se usa en la optimización, la lista de corte y el cálculo de la medida útil tras el refilado. Se guarda automáticamente al cambiarlo.</p>
+        <label for="cfg-etiq-hoja" style="margin-top:12px">Etiquetas por hoja</label>
+        <input id="cfg-etiq-hoja" type="number" min="1" max="200" step="1" value="36">
+        <p class="muted" style="margin-top:6px">Cuántas etiquetas entran en una hoja vertical. Lo usa la Sesión de Ingreso para avisarte cuándo se llena cada hoja.</p>
       </div>
       <div class="card">
         <h2>Optimización</h2>
