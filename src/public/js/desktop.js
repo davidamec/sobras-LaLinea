@@ -611,15 +611,28 @@ function renderPreviewHoja() {
     background: '#e9eaee', border: '2px solid #f87171', boxSizing: 'border-box', padding: (MARGEN * s) + 'px', overflow: 'visible' });
   const wrap = document.createElement('div');
   Object.assign(wrap.style, { display: 'flex', flexWrap: 'wrap', gap: (GAP * s) + 'px', alignContent: 'flex-start' });
+  // Geometría para detectar las que se salen (en rojo).
+  const usableW = A4W - 2 * MARGEN, usableH = A4H - 2 * MARGEN;
+  const cols = Math.max(1, Math.floor((usableW + GAP) / (w + GAP)));
+  const anchoNoCabe = w > usableW;
+  let fueraN = 0;
   for (let i = 0; i < n; i++) {
+    const row = Math.floor(i / cols);
+    const fuera = anchoNoCabe || (row * (h + GAP) + h > usableH + 0.01);
+    if (fuera) fueraN++;
     const lbl = document.createElement('div');
-    Object.assign(lbl.style, { width: (w * s) + 'px', height: (h * s) + 'px', background: '#fff',
-      border: '0.5px solid #333', boxSizing: 'border-box', fontSize: '8px', color: '#9aa3b2',
+    Object.assign(lbl.style, { width: (w * s) + 'px', height: (h * s) + 'px',
+      background: fuera ? '#fca5a5' : '#fff', border: '0.5px solid ' + (fuera ? '#dc2626' : '#333'),
+      boxSizing: 'border-box', fontSize: '8px', color: fuera ? '#7f1d1d' : '#9aa3b2',
       display: 'flex', alignItems: 'center', justifyContent: 'center' });
     lbl.textContent = (i + 1);
     wrap.appendChild(lbl);
   }
   hoja.appendChild(wrap); cont.appendChild(hoja);
+  const nota = document.createElement('p'); nota.className = 'muted'; nota.style.marginTop = '8px';
+  nota.textContent = fueraN > 0 ? ('⚠ ' + fueraN + ' etiqueta(s) en rojo no entran en una hoja.') : '✓ Entran todas en una hoja.';
+  nota.style.color = fueraN > 0 ? '#f87171' : '#34d399';
+  cont.appendChild(nota);
 }
 ['cfg-etiq-ancho', 'cfg-etiq-alto', 'cfg-etiq-hoja'].forEach((id) => {
   g(id).addEventListener('input', renderPreviewHoja);

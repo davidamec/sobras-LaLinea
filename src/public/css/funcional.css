@@ -5,6 +5,10 @@
 /* Crítico para las pestañas/secciones: ocultar siempre debe funcionar. */
 .hide { display: none !important; }
 
+/* Pestañas principales: que envuelvan en vez de mostrar la barra de scroll
+   horizontal ("slider" que no hace nada). Sobrescribe el overflow-x:auto del tema. */
+.tabs { overflow-x: visible !important; flex-wrap: wrap !important; }
+
 /* ---- Tablas de piezas (optimizar y muebles): compactas, sin desbordar la tarjeta ---- */
 #piezas, #mue-piezas { table-layout: fixed; width: 100%; }
 #piezas td, #mue-piezas td { padding: 5px 3px; overflow: hidden; }
