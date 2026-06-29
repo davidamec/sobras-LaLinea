@@ -101,6 +101,7 @@ const patchSchema = z.object({
   ancho: z.coerce.number().positive().optional(),
   cantidad: z.coerce.number().int().positive().optional(),
   estado: z.enum(['disponible', 'bloqueada']).optional(),
+  material_id: z.coerce.number().int().positive().optional(),
 });
 router.patch('/:id', async (req, res) => {
   const p = patchSchema.safeParse(req.body);
@@ -108,6 +109,14 @@ router.patch('/:id', async (req, res) => {
   const campos = [], val = [];
   for (const k of ['largo', 'ancho', 'cantidad', 'estado']) {
     if (p.data[k] != null) { val.push(p.data[k]); campos.push(`${k}=$${val.length}`); }
+  }
+  // Cambio de material: actualiza material_id y el color/grosor denormalizados.
+  if (p.data.material_id != null) {
+    const mat = await materialDe(p.data.material_id);
+    if (!mat) return res.status(400).json({ error: 'Material inexistente' });
+    val.push(mat.id); campos.push(`material_id=$${val.length}`);
+    val.push(mat.color); campos.push(`color=$${val.length}`);
+    val.push(mat.grosor); campos.push(`grosor=$${val.length}`);
   }
   if (!campos.length) return res.status(400).json({ error: 'Nada que actualizar' });
   val.push(req.params.id);

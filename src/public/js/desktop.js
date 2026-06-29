@@ -1070,7 +1070,21 @@ function renderTablasSesion() {
   [...sobras].reverse().forEach((s) => {
     const tr = document.createElement('tr');
     const tcod = document.createElement('td'); tcod.textContent = s.codigo;
-    const tmat = document.createElement('td'); tmat.textContent = s.material_nombre; tmat.style.fontSize = '12px';
+    // Material editable: selector del catálogo (al cambiar, corrige el material del registro).
+    const tmat = document.createElement('td');
+    const selMat = document.createElement('select'); selMat.style.fontSize = '12px'; selMat.style.maxWidth = '180px';
+    (window.MATERIALES || []).forEach((m) => {
+      const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre;
+      if (s.material_id && String(m.id) === String(s.material_id)) o.selected = true;
+      selMat.appendChild(o);
+    });
+    if (!window.MATERIALES || !window.MATERIALES.length) selMat.innerHTML = '<option>' + s.material_nombre + '</option>';
+    selMat.addEventListener('change', async () => {
+      const r = await API.patchSobra(s.id, { material_id: parseInt(selMat.value, 10) });
+      if (r && r.error) { toast(r.error); return; }
+      recargarSesion();
+    });
+    tmat.appendChild(selMat);
     const tx = document.createElement('td');
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
     del.addEventListener('click', async () => { await API.borrar(s.id); recargarSesion(); });

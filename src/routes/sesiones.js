@@ -47,6 +47,7 @@ router.get('/:id', async (req, res) => {
     id: s.id,
     codigo: codigoPieza('S', s.id, s.color),
     largo: s.largo, ancho: s.ancho, cantidad: s.cantidad, estado: s.estado,
+    material_id: s.material_id,
     material_nombre: nombreMaterial({ marca: s.m_marca, color: s.color, grosor: s.grosor }),
     created_at: s.created_at,
   }));
