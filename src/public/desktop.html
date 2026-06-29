@@ -280,19 +280,27 @@
 
   <!-- MUEBLES -->
   <div id="sec-mue" class="hide">
-    <div class="grid2">
-      <div class="card">
-        <h2 id="mue-titulo">Nuevo mueble</h2>
-        <label for="mue-nombre">Nombre</label><input id="mue-nombre" placeholder="Ej: Velador, Mesa de centro">
-        <h3 style="margin-top:12px">Piezas (despiece)</h3>
-        <table><thead><tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Rota</th><th></th></tr></thead>
-          <tbody id="mue-piezas"></tbody></table>
-        <div class="form-acciones">
-          <button class="ghost mini" id="mue-add-pieza">+ Añadir pieza</button>
-          <button id="mue-guardar">Guardar mueble</button>
-        </div>
-        <button class="ghost mini hide" style="width:100%;margin-top:8px" id="mue-cancelar">Cancelar edición</button>
+    <div class="card">
+      <h2 id="mue-titulo">Nuevo mueble</h2>
+      <label for="mue-nombre">Nombre</label><input id="mue-nombre" placeholder="Ej: Velador, Mesa de centro">
+      <h3 style="margin-top:12px">Piezas (despiece)</h3>
+      <div style="overflow-x:auto">
+      <table id="tbl-mue-piezas"><thead>
+        <tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Rota</th>
+          <th class="cg-ancho">Canto ancho 1</th><th class="cg-ancho">mm</th>
+          <th class="cg-ancho">Canto ancho 2</th><th class="cg-ancho">mm</th>
+          <th class="cg-largo">Canto largo 1</th><th class="cg-largo">mm</th>
+          <th class="cg-largo">Canto largo 2</th><th class="cg-largo">mm</th>
+          <th></th></tr></thead>
+        <tbody id="mue-piezas"></tbody></table>
       </div>
+      <div class="form-acciones">
+        <button class="ghost mini" id="mue-add-pieza">+ Añadir pieza</button>
+        <button id="mue-guardar">Guardar mueble</button>
+      </div>
+      <button class="ghost mini hide" style="width:100%;margin-top:8px" id="mue-cancelar">Cancelar edición</button>
+    </div>
+    <div class="grid2">
       <div class="card">
         <h2>Muebles guardados</h2>
         <table><thead><tr><th>Mueble</th><th>Piezas</th><th></th></tr></thead>

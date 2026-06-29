@@ -414,21 +414,47 @@ function leerPiezasDe(tbodyId) {
 }
 function leerPiezas() { return leerPiezasDe('piezas'); }
 
-// Fila editable genérica de pieza (para el editor de muebles).
-function filaPiezaEditable(tbody, n = '', l = '', a = '', cant = '1', rota = true) {
+// Fila editable de pieza de mueble, con cantos por lado (2 ancho + 2 largo).
+function filaPiezaEditable(tbody, n = '', l = '', a = '', cant = '1', rota = true, cantos = []) {
   const tr = document.createElement('tr');
-  const mk = (type, val, w) => { const td = document.createElement('td'); const i = document.createElement('input');
-    i.type = type; i.value = val; if (w) i.style.width = w; td.appendChild(i); tr.appendChild(td); return i; };
-  mk('text', n, '64px').placeholder = 'pieza';
-  mk('number', l, '58px'); mk('number', a, '58px'); mk('number', cant, '46px');
+  const mk = (type, val, w, cls) => { const td = document.createElement('td'); const i = document.createElement('input');
+    i.type = type; i.value = val; if (w) i.style.width = w; if (cls) i.className = cls; td.appendChild(i); tr.appendChild(td); return i; };
+  mk('text', n, '80px', 'mp-nombre').placeholder = 'pieza';
+  mk('number', l, '56px', 'mp-largo'); mk('number', a, '56px', 'mp-ancho'); mk('number', cant, '42px', 'mp-cant');
   const tdc = document.createElement('td'); tdc.style.textAlign = 'center';
-  const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = rota !== false; chk.style.width = 'auto';
+  const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = rota !== false; chk.style.width = 'auto'; chk.className = 'mp-rota';
   tdc.appendChild(chk); tr.appendChild(tdc);
+  // Distribuir cantos en 4 ranuras: ancho1, ancho2, largo1, largo2.
+  const an = (cantos || []).filter((x) => x.grupo === 'ancho');
+  const la = (cantos || []).filter((x) => x.grupo === 'largo');
+  const ranuras = [['ancho', an[0]], ['ancho', an[1]], ['largo', la[0]], ['largo', la[1]]];
+  ranuras.forEach(([grupo, c]) => {
+    const f = mk('text', c ? c.filo : '', '64px', 'mp-filo'); f.placeholder = 'filo'; f.dataset.grupo = grupo;
+    const m = mk('number', c ? c.mm : '', '38px', 'mp-mm');
+    f.addEventListener('input', () => { if (f.value.trim() && !m.value) m.value = '1'; }); // default 1mm
+  });
   const tdx = document.createElement('td'); const x = document.createElement('button');
   x.className = 'mini danger'; x.textContent = '×'; x.addEventListener('click', () => tr.remove());
   tdx.appendChild(x); tr.appendChild(tdx);
   tbody.appendChild(tr);
   return tr;
+}
+// Lee las piezas del editor de muebles, incluyendo los cantos por lado.
+function leerPiezasMueble() {
+  return [...document.querySelectorAll('#mue-piezas tr')].map((tr) => {
+    const v = (sel) => { const e = tr.querySelector(sel); return e ? e.value.trim() : ''; };
+    const filos = tr.querySelectorAll('input.mp-filo');
+    const mms = tr.querySelectorAll('input.mp-mm');
+    const cantos = [];
+    filos.forEach((f, i) => { const filo = f.value.trim(); if (filo) cantos.push({ grupo: f.dataset.grupo, filo, mm: parseFloat(mms[i].value) || 1 }); });
+    return {
+      nombre: v('input.mp-nombre') || 'pieza',
+      largo: parseFloat(v('input.mp-largo')), ancho: parseFloat(v('input.mp-ancho')),
+      cantidad: parseInt(v('input.mp-cant') || '1', 10),
+      puede_rotar: (tr.querySelector('input.mp-rota') || {}).checked !== false,
+      cantos,
+    };
+  }).filter((p) => p.largo > 0 && p.ancho > 0);
 }
 g('btn-opt').addEventListener('click', async () => {
   const material_id = parseInt(g('o-material').value, 10);
@@ -791,7 +817,7 @@ async function cargarMuebles() {
 function editarMuebleForm(m) {
   g('mue-nombre').value = m.nombre;
   const tb = g('mue-piezas'); tb.textContent = '';
-  m.piezas.forEach((p) => filaPiezaEditable(tb, p.nombre, Math.round(p.largo), Math.round(p.ancho), p.cantidad, p.puede_rotar));
+  m.piezas.forEach((p) => filaPiezaEditable(tb, p.nombre, Math.round(p.largo), Math.round(p.ancho), p.cantidad, p.puede_rotar, p.cantos || []));
   muebleEditId = m.id;
   g('mue-titulo').textContent = 'Editar mueble';
   g('mue-guardar').textContent = 'Guardar cambios';
@@ -811,7 +837,7 @@ g('mue-cancelar').addEventListener('click', resetMuebleForm);
 g('mue-guardar').addEventListener('click', async () => {
   const nombre = g('mue-nombre').value.trim();
   if (!nombre) { toast('Falta el nombre del mueble'); return; }
-  const piezas = leerPiezasDe('mue-piezas');
+  const piezas = leerPiezasMueble();
   if (!piezas.length) { toast('Añade al menos una pieza con medidas'); return; }
   const body = { nombre, piezas };
   const r = muebleEditId ? await API.editarMueble(muebleEditId, body) : await API.crearMueble(body);

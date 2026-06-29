@@ -10,11 +10,16 @@
 .tabs { overflow-x: visible !important; flex-wrap: wrap !important; }
 
 /* ---- Tablas de piezas (optimizar y muebles): compactas, sin desbordar la tarjeta ---- */
-#piezas, #mue-piezas { table-layout: fixed; width: 100%; }
+#piezas { table-layout: fixed; width: 100%; }
 #piezas td, #mue-piezas td { padding: 5px 3px; overflow: hidden; }
 #piezas th, #mue-piezas th { padding: 6px 3px; }
-#piezas input, #mue-piezas input { width: 100% !important; box-sizing: border-box; min-width: 0; }
-#piezas input[type=checkbox], #mue-piezas input[type=checkbox] { width: auto !important; }
+#piezas input { width: 100% !important; box-sizing: border-box; min-width: 0; }
+#piezas input[type=checkbox] { width: auto !important; }
+/* Editor de muebles: medidas naturales (cabe el ancho con overflow-x) */
+#mue-piezas input { box-sizing: border-box; }
+#tbl-mue-piezas th { font-size: 11px; white-space: nowrap; }
+#tbl-mue-piezas th.cg-ancho { color: #d4a017; }
+#tbl-mue-piezas th.cg-largo { color: #2faf5e; }
 /* Quitar flechas (spinners) en Largo (col 2) y Ancho (col 3); se mantienen en Cantidad (col 4) */
 #piezas td:nth-child(2) input, #piezas td:nth-child(3) input,
 #mue-piezas td:nth-child(2) input, #mue-piezas td:nth-child(3) input { -moz-appearance: textfield; appearance: textfield; }
