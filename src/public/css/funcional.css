@@ -29,6 +29,7 @@ input.sin-spin::-webkit-outer-spin-button, input.sin-spin::-webkit-inner-spin-bu
   border: 1px solid #2a2f3a; background: #11151c; color: #9aa3b2; cursor: pointer; border-radius: 3px;
   font-weight: 700; box-shadow: none; }
 .stepper .step:hover { background: #1e2430; color: #e6e8ec; }
+.mat-sw { display: inline-block; width: 14px; height: 14px; border-radius: 3px; border: 1px solid #2a2f3a; flex: 0 0 auto; }
 /* Quitar flechas (spinners) en Largo (col 2) y Ancho (col 3); se mantienen en Cantidad (col 4) */
 #piezas td:nth-child(2) input, #piezas td:nth-child(3) input,
 #mue-piezas td:nth-child(2) input, #mue-piezas td:nth-child(3) input { -moz-appearance: textfield; appearance: textfield; }
