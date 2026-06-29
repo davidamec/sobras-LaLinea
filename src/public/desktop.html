@@ -298,6 +298,13 @@
         <table><thead><tr><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
           <tbody id="mue-lista"></tbody></table>
       </div>
+      <div class="card">
+        <h2>Importar de Polyboard</h2>
+        <p class="muted" style="margin:0 0 8px">Pega aquí las filas de la lista de corte de Polyboard (tal como las exporta, sin encabezados). Crea un mueble con sus piezas, material y cantos. Las medidas se toman en cm (se convierten a mm) y el corte resta el espesor del canto.</p>
+        <textarea id="mue-import-txt" rows="6" style="width:100%;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px" placeholder="1	  Mueble1	Techo	75	35	1	MDP Panela	1.5	1	PVC Plomo	0.1 ..."></textarea>
+        <button class="ghost mini" style="margin-top:8px" id="mue-import-btn">Importar mueble</button>
+        <div id="mue-import-prev" style="margin-top:10px;font-size:13px"></div>
+      </div>
     </div>
   </div>
 

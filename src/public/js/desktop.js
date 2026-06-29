@@ -434,10 +434,11 @@ g('btn-opt').addEventListener('click', async () => {
   const material_id = parseInt(g('o-material').value, 10);
   if (!material_id) { toast('Elige un material'); return; }
   const deMuebles = [];
-  mueblesCargados.forEach((c) => c.piezas.forEach((p) => deMuebles.push({
-    nombre: c.nombre + '·' + p.nombre, largo: p.largo, ancho: p.ancho,
-    cantidad: p.cantidad * c.cantidad, puede_rotar: p.puede_rotar,
-  })));
+  mueblesCargados.forEach((c) => c.piezas.forEach((p) => {
+    const cut = cortePieza(p);
+    deMuebles.push({ nombre: c.nombre + '·' + p.nombre, largo: cut.largo, ancho: cut.ancho,
+      cantidad: p.cantidad * c.cantidad, puede_rotar: p.puede_rotar !== false });
+  }));
   const piezas = [...deMuebles, ...leerPiezas()];
   if (!piezas.length) { toast('Carga un mueble o añade piezas sueltas'); return; }
 
@@ -720,7 +721,10 @@ function renderMueblesCargados() {
     const ul = document.createElement('div'); ul.className = 'mc-piezas';
     c.piezas.forEach((p) => {
       const d = document.createElement('div');
-      d.textContent = p.nombre + ': ' + Math.round(p.largo) + '×' + Math.round(p.ancho) + ' mm ×' + (p.cantidad * c.cantidad) + (p.puede_rotar ? '' : ' (no rota)');
+      const cut = cortePieza(p);
+      const tieneCanto = (p.cantos || []).length > 0;
+      d.textContent = p.nombre + ': corte ' + Math.round(cut.largo) + '×' + Math.round(cut.ancho) + ' mm ×' + (p.cantidad * c.cantidad) +
+        (tieneCanto ? (' · final ' + Math.round(p.largo) + '×' + Math.round(p.ancho)) : '') + (p.puede_rotar ? '' : ' (no rota)');
       ul.appendChild(d);
     });
     card.appendChild(ul); cont.appendChild(card);
@@ -734,9 +738,57 @@ g('o-mueble-add').addEventListener('click', () => {
   const cant = Math.max(1, parseInt(g('o-mueble-cant').value || '1', 10));
   mueblesCargados.push({
     nombre: m.nombre, cantidad: cant,
-    piezas: m.piezas.map((p) => ({ nombre: p.nombre, largo: Number(p.largo), ancho: Number(p.ancho), cantidad: p.cantidad, puede_rotar: p.puede_rotar })),
+    piezas: m.piezas.map((p) => ({ nombre: p.nombre, largo: Number(p.largo), ancho: Number(p.ancho), cantidad: p.cantidad, puede_rotar: p.puede_rotar, cantos: p.cantos || [] })),
   });
   renderMueblesCargados();
+});
+
+// Medida de CORTE de una pieza = medida final menos los cantos (amarillo resta ancho, verde resta largo).
+function cortePieza(p) {
+  const cantos = p.cantos || [];
+  const ra = cantos.filter((x) => x.grupo === 'ancho').reduce((a, x) => a + (Number(x.mm) || 0), 0);
+  const rl = cantos.filter((x) => x.grupo === 'largo').reduce((a, x) => a + (Number(x.mm) || 0), 0);
+  return { largo: Math.round((Number(p.largo) - rl) * 10) / 10, ancho: Math.round((Number(p.ancho) - ra) * 10) / 10 };
+}
+
+// Importación de lista de corte de Polyboard (pegada). Columnas por posición.
+function parsearPolyboard(texto) {
+  const lineas = String(texto || '').split(/\r?\n/).filter((l) => l.trim());
+  let nombre = '';
+  const piezas = [];
+  for (const ln of lineas) {
+    const cols = (ln.indexOf('\t') >= 0 ? ln.split('\t') : ln.split(',')).map((x) => x.trim());
+    if (!(parseFloat(cols[0]) > 0)) continue; // encabezado o fila vacía
+    const c = (i) => (cols[i] != null ? cols[i] : '');
+    const num = (i) => { const v = parseFloat((c(i) || '').replace(',', '.')); return isFinite(v) ? v : 0; };
+    nombre = c(2) || nombre;
+    const largo = num(4) * 10, ancho = num(5) * 10; // cm -> mm (medida final)
+    if (!(largo > 0) || !(ancho > 0)) continue;
+    const cantos = [];
+    [[10, 11], [12, 13]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ grupo: 'ancho', filo: f, mm: num(mi) * 10 }); });
+    [[14, 15], [16, 17]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ grupo: 'largo', filo: f, mm: num(mi) * 10 }); });
+    piezas.push({ nombre: c(3) || 'pieza', largo: Math.round(largo * 10) / 10, ancho: Math.round(ancho * 10) / 10,
+      cantidad: Math.max(1, parseInt(num(6), 10) || 1), material: c(7) || null, cantos, puede_rotar: true });
+  }
+  return { nombre: nombre || 'Importado', piezas };
+}
+g('mue-import-txt').addEventListener('input', () => {
+  const m = parsearPolyboard(g('mue-import-txt').value);
+  const prev = g('mue-import-prev');
+  if (!m.piezas.length) { prev.innerHTML = '<span class="muted">Pega las filas para previsualizar…</span>'; return; }
+  const p0 = m.piezas[0], cut = cortePieza(p0);
+  prev.innerHTML = '<span class="muted">Detectadas <b>' + m.piezas.length + '</b> pieza(s) · mueble "' + m.nombre + '". Ej: ' +
+    p0.nombre + ' final ' + Math.round(p0.largo) + '×' + Math.round(p0.ancho) + ' → corte ' + Math.round(cut.largo) + '×' + Math.round(cut.ancho) +
+    ' mm' + (p0.cantos.length ? (' · ' + p0.cantos.length + ' canto(s)') : '') + '</span>';
+});
+g('mue-import-btn').addEventListener('click', async () => {
+  const m = parsearPolyboard(g('mue-import-txt').value);
+  if (!m.piezas.length) { toast('No se reconocieron piezas. Revisa que pegaste las filas correctas.'); return; }
+  const r = await API.crearMueble({ nombre: m.nombre, piezas: m.piezas });
+  if (r && r.error) { toast('Error: ' + r.error); return; }
+  toast('Mueble "' + m.nombre + '" importado: ' + m.piezas.length + ' pieza(s) ✓');
+  g('mue-import-txt').value = ''; g('mue-import-prev').textContent = '';
+  cargarMuebles(); cargarMueblesOpt();
 });
 
 // --- Gestión de muebles (pestaña Muebles) ---

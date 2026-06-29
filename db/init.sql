@@ -67,7 +67,9 @@ CREATE TABLE IF NOT EXISTS mueble_piezas (
   ancho       numeric NOT NULL,
   cantidad    integer NOT NULL DEFAULT 1,
   puede_rotar boolean NOT NULL DEFAULT true,
-  orden       integer NOT NULL DEFAULT 0
+  orden       integer NOT NULL DEFAULT 0,
+  material    text,
+  cantos      jsonb
 );
 CREATE INDEX IF NOT EXISTS idx_mueble_piezas_mueble ON mueble_piezas (mueble_id);
 
