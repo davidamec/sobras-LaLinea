@@ -13,7 +13,9 @@ function progreso(etiquetas) {
   const en_hoja = etiquetas % cap;
   // faltan para completar la hoja en curso. Sesión vacía -> falta una hoja entera.
   const faltan = en_hoja === 0 ? (etiquetas === 0 ? cap : 0) : cap - en_hoja;
-  return { etiquetas, etiquetas_por_hoja: cap, hojas_completas, en_hoja, faltan };
+  const dims = config.getEtiquetaDims();
+  return { etiquetas, etiquetas_por_hoja: cap, hojas_completas, en_hoja, faltan,
+    hoja_tamano: dims.tamano, hoja_orientacion: dims.orientacion };
 }
 
 // GET / -> lista de sesiones con sus conteos.

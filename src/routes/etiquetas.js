@@ -67,7 +67,7 @@ router.get('/', async (req, res) => {
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Etiquetas (${total})</title>
 <link rel="stylesheet" href="/css/etiquetas.css">
-</head><body data-w="${config.getEtiquetaDims().ancho}" data-h="${config.getEtiquetaDims().alto}" data-orient="${config.getEtiquetaDims().orientacion}">
+</head><body data-w="${config.getEtiquetaDims().ancho}" data-h="${config.getEtiquetaDims().alto}" data-orient="${config.getEtiquetaDims().orientacion}" data-size="${config.getEtiquetaDims().tamano}">
 <div class="barra"><button id="imprimir">Imprimir</button>
 <span>${total} etiqueta(s) · 40×30 mm</span></div>
 <div class="hoja">${labels}</div>

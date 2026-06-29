@@ -15,6 +15,7 @@ const schema = z.object({
   etiqueta_ancho_mm: z.coerce.number().min(5).max(300).optional(),
   etiqueta_alto_mm: z.coerce.number().min(5).max(300).optional(),
   hoja_orientacion: z.enum(['vertical', 'horizontal']).optional(),
+  hoja_tamano: z.enum(['A4', 'A5']).optional(),
 });
 
 router.put('/', async (req, res) => {

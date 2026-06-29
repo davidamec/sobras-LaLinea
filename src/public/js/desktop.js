@@ -593,6 +593,7 @@ async function cargarAjustes() {
     g('cfg-etiq-ancho').value = c.etiqueta_ancho_mm != null ? c.etiqueta_ancho_mm : 40;
     g('cfg-etiq-alto').value = c.etiqueta_alto_mm != null ? c.etiqueta_alto_mm : 30;
     g('cfg-orient').value = c.hoja_orientacion || 'vertical';
+    g('cfg-tamano').value = c.hoja_tamano || 'A4';
   } catch (e) { /* sin conexión */ }
   renderPreviewHoja();
 }
@@ -604,7 +605,9 @@ function renderPreviewHoja() {
   const h = parseFloat(g('cfg-etiq-alto').value) || 30;
   const n = Math.max(0, parseInt(g('cfg-etiq-hoja').value, 10) || 0);
   const horiz = g('cfg-orient').value === 'horizontal';
-  const A4W = horiz ? 297 : 210, A4H = horiz ? 210 : 297, MARGEN = 6, GAP = 2, s = 300 / A4W;
+  const base = g('cfg-tamano').value === 'A5' ? [148, 210] : [210, 297];
+  const A4W = horiz ? base[1] : base[0], A4H = horiz ? base[0] : base[1];
+  const MARGEN = 6, GAP = 2, s = 300 / 297; // escala fija para que A5 se vea más pequeña que A4
   cont.textContent = '';
   const hoja = document.createElement('div');
   Object.assign(hoja.style, { position: 'relative', width: (A4W * s) + 'px', height: (A4H * s) + 'px',
@@ -640,6 +643,10 @@ function renderPreviewHoja() {
 g('cfg-orient').addEventListener('change', async () => {
   renderPreviewHoja();
   try { await API.guardarConfig({ hoja_orientacion: g('cfg-orient').value }); toast('Orientación: ' + g('cfg-orient').value + ' ✓'); } catch (e) {}
+});
+g('cfg-tamano').addEventListener('change', async () => {
+  renderPreviewHoja();
+  try { await API.guardarConfig({ hoja_tamano: g('cfg-tamano').value }); toast('Tamaño de hoja: ' + g('cfg-tamano').value + ' ✓'); } catch (e) {}
 });
 g('cfg-etiq-hoja').addEventListener('change', async () => {
   const v = parseInt(g('cfg-etiq-hoja').value, 10);
@@ -916,9 +923,11 @@ function renderSesionActiva() {
 }
 function renderContador() {
   const s = sesionActiva;
+  const hoja = (s.hoja_tamano || 'A4') + ' ' + (s.hoja_orientacion === 'horizontal' ? 'horizontal' : 'vertical') + ' · ' + s.etiquetas_por_hoja + '/hoja';
   let txt = '<b>' + s.etiquetas + ' etiqueta(s)</b> · ' + s.hojas_completas + ' hoja(s) completa(s)';
   if (s.en_hoja === 0 && s.etiquetas > 0) txt += ' · hoja al tope ✓';
   else txt += ' · faltan ' + s.faltan + ' para la hoja ' + (s.hojas_completas + 1);
+  txt += '<br><span class="muted" style="font-size:12px">Hoja: ' + hoja + ' (cámbiala en Ajustes)</span>';
   g('sesion-contador').innerHTML = txt;
 }
 function renderTablasSesion() {
