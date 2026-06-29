@@ -28,11 +28,38 @@ function parsePolyboard(rows) {
       ancho: Math.round(ancho * 10) / 10,
       cantidad: Math.max(1, parseInt(num(6), 10) || 1),
       material: c(7) || null,
+      grosor_mm: Math.round(num(8) * 10), // col 8 = espesor del material (cm -> mm)
       puede_rotar: !(num(9) >= 1), // col 9 = veta: 1 tiene veta (no rota), 0 sin veta (rota)
       cantos,
     });
   }
   return { nombre: nombre || 'Importado', piezas };
+}
+
+// Normaliza un texto para comparar (sin tildes, minúsculas, espacios colapsados).
+function norm(s) {
+  return String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+// Empareja cada pieza con un material del catálogo por "Marca Color" + grosor.
+// Devuelve la lista (texto) de materiales que no se pudieron mapear.
+async function mapearMateriales(piezas) {
+  const { rows } = await db.query('SELECT id, marca, color, grosor FROM materiales');
+  const porClave = {};
+  for (const m of rows) {
+    const k1 = norm(`${m.marca || ''} ${m.color}`) + '|' + m.grosor;
+    const k2 = norm(m.color) + '|' + m.grosor; // respaldo: solo color
+    if (!(k1 in porClave)) porClave[k1] = m.id;
+    if (!(k2 in porClave)) porClave[k2] = m.id;
+  }
+  const faltan = new Set();
+  for (const p of piezas) {
+    const g = p.grosor_mm || 0;
+    const id = porClave[norm(p.material) + '|' + g];
+    if (id) p.material_id = id;
+    else if (p.material) faltan.add(p.material + (g ? ' (' + g + 'mm)' : ''));
+  }
+  return [...faltan];
 }
 
 const cantoSchema = z.object({
@@ -47,6 +74,7 @@ const piezaSchema = z.object({
   cantidad: z.coerce.number().int().positive().default(1),
   puede_rotar: z.coerce.boolean().default(true),
   material: z.string().max(120).nullish(),
+  material_id: z.coerce.number().int().positive().nullish(),
   cantos: z.array(cantoSchema).nullish(),
 });
 
@@ -73,9 +101,9 @@ async function guardarPiezas(muebleId, piezas) {
     const p = piezas[i];
     const cantos = (p.cantos && p.cantos.length) ? JSON.stringify(p.cantos) : null;
     await db.query(
-      `INSERT INTO mueble_piezas (mueble_id, nombre, largo, ancho, cantidad, puede_rotar, orden, material, cantos)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-      [muebleId, p.nombre.trim(), p.largo, p.ancho, p.cantidad, p.puede_rotar, i, p.material || null, cantos]);
+      `INSERT INTO mueble_piezas (mueble_id, nombre, largo, ancho, cantidad, puede_rotar, orden, material, material_id, cantos)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [muebleId, p.nombre.trim(), p.largo, p.ancho, p.cantidad, p.puede_rotar, i, p.material || null, p.material_id || null, cantos]);
   }
 }
 
@@ -105,9 +133,11 @@ router.post('/importar', async (req, res) => {
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
     const parsed = parsePolyboard(rows);
     if (!parsed.piezas.length) return res.status(400).json({ error: 'No se reconocieron piezas en el archivo. Revisa el formato de Polyboard.' });
+    const faltan = await mapearMateriales(parsed.piezas);
     const { rows: mr } = await db.query('INSERT INTO muebles (nombre) VALUES ($1) RETURNING *', [parsed.nombre]);
     await guardarPiezas(mr[0].id, parsed.piezas);
-    res.json((await conPiezas(mr))[0]);
+    const mueble = (await conPiezas(mr))[0];
+    res.json({ ...mueble, faltan_mapear: faltan });
   } catch (e) {
     res.status(400).json({ error: 'No se pudo leer el archivo: ' + e.message });
   }

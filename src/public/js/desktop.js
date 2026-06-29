@@ -801,7 +801,11 @@ g('mue-import-file').addEventListener('change', () => {
     const r = await API.importarMueble(rd.result);
     if (r && r.error) { prev.innerHTML = '<span class="corte-aviso">✗ ' + r.error + '</span>'; toast(r.error); return; }
     const n = r.piezas ? r.piezas.length : 0;
-    prev.innerHTML = '<span style="color:#34d399">✓ Importado "' + r.nombre + '": ' + n + ' pieza(s)</span>';
+    let html = '<span style="color:#34d399">✓ Importado "' + r.nombre + '": ' + n + ' pieza(s)</span>';
+    if (r.faltan_mapear && r.faltan_mapear.length) {
+      html += '<div class="corte-aviso" style="margin-top:6px">⚠ Materiales sin mapear (créalos en Material con ese nombre y grosor): ' + r.faltan_mapear.join(', ') + '</div>';
+    }
+    prev.innerHTML = html;
     toast('Mueble "' + r.nombre + '" importado ✓');
     g('mue-import-file').value = '';
     cargarMuebles(); cargarMueblesOpt();
