@@ -92,6 +92,11 @@ window.API = {
     return r.json();
   },
   async borrarMueble(id) { return fetch('/api/muebles/' + id, { method: 'DELETE' }); },
+  async importarMueble(archivo) {
+    const r = await fetch('/api/muebles/importar', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archivo }) });
+    return r.json();
+  },
 
   // ---- Sesiones de ingreso ----
   async sesiones() { const r = await fetch('/api/sesiones'); return r.json(); },

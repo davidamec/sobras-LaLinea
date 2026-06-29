@@ -751,44 +751,24 @@ function cortePieza(p) {
   return { largo: Math.round((Number(p.largo) - rl) * 10) / 10, ancho: Math.round((Number(p.ancho) - ra) * 10) / 10 };
 }
 
-// Importación de lista de corte de Polyboard (pegada). Columnas por posición.
-function parsearPolyboard(texto) {
-  const lineas = String(texto || '').split(/\r?\n/).filter((l) => l.trim());
-  let nombre = '';
-  const piezas = [];
-  for (const ln of lineas) {
-    const cols = (ln.indexOf('\t') >= 0 ? ln.split('\t') : ln.split(',')).map((x) => x.trim());
-    if (!(parseFloat(cols[0]) > 0)) continue; // encabezado o fila vacía
-    const c = (i) => (cols[i] != null ? cols[i] : '');
-    const num = (i) => { const v = parseFloat((c(i) || '').replace(',', '.')); return isFinite(v) ? v : 0; };
-    nombre = c(2) || nombre;
-    const largo = num(4) * 10, ancho = num(5) * 10; // cm -> mm (medida final)
-    if (!(largo > 0) || !(ancho > 0)) continue;
-    const cantos = [];
-    [[10, 11], [12, 13]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ grupo: 'ancho', filo: f, mm: num(mi) * 10 }); });
-    [[14, 15], [16, 17]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ grupo: 'largo', filo: f, mm: num(mi) * 10 }); });
-    piezas.push({ nombre: c(3) || 'pieza', largo: Math.round(largo * 10) / 10, ancho: Math.round(ancho * 10) / 10,
-      cantidad: Math.max(1, parseInt(num(6), 10) || 1), material: c(7) || null, cantos, puede_rotar: true });
-  }
-  return { nombre: nombre || 'Importado', piezas };
-}
-g('mue-import-txt').addEventListener('input', () => {
-  const m = parsearPolyboard(g('mue-import-txt').value);
+// Importación por archivo (xlsx/csv) de Polyboard. El servidor lo parsea.
+g('mue-import-file').addEventListener('change', () => {
+  const f = g('mue-import-file').files[0];
+  if (!f) return;
   const prev = g('mue-import-prev');
-  if (!m.piezas.length) { prev.innerHTML = '<span class="muted">Pega las filas para previsualizar…</span>'; return; }
-  const p0 = m.piezas[0], cut = cortePieza(p0);
-  prev.innerHTML = '<span class="muted">Detectadas <b>' + m.piezas.length + '</b> pieza(s) · mueble "' + m.nombre + '". Ej: ' +
-    p0.nombre + ' final ' + Math.round(p0.largo) + '×' + Math.round(p0.ancho) + ' → corte ' + Math.round(cut.largo) + '×' + Math.round(cut.ancho) +
-    ' mm' + (p0.cantos.length ? (' · ' + p0.cantos.length + ' canto(s)') : '') + '</span>';
-});
-g('mue-import-btn').addEventListener('click', async () => {
-  const m = parsearPolyboard(g('mue-import-txt').value);
-  if (!m.piezas.length) { toast('No se reconocieron piezas. Revisa que pegaste las filas correctas.'); return; }
-  const r = await API.crearMueble({ nombre: m.nombre, piezas: m.piezas });
-  if (r && r.error) { toast('Error: ' + r.error); return; }
-  toast('Mueble "' + m.nombre + '" importado: ' + m.piezas.length + ' pieza(s) ✓');
-  g('mue-import-txt').value = ''; g('mue-import-prev').textContent = '';
-  cargarMuebles(); cargarMueblesOpt();
+  prev.innerHTML = '<span class="muted">Leyendo ' + f.name + '…</span>';
+  const rd = new FileReader();
+  rd.onload = async () => {
+    const r = await API.importarMueble(rd.result);
+    if (r && r.error) { prev.innerHTML = '<span class="corte-aviso">✗ ' + r.error + '</span>'; toast(r.error); return; }
+    const n = r.piezas ? r.piezas.length : 0;
+    prev.innerHTML = '<span style="color:#34d399">✓ Importado "' + r.nombre + '": ' + n + ' pieza(s)</span>';
+    toast('Mueble "' + r.nombre + '" importado ✓');
+    g('mue-import-file').value = '';
+    cargarMuebles(); cargarMueblesOpt();
+  };
+  rd.onerror = () => { prev.innerHTML = '<span class="corte-aviso">No se pudo leer el archivo</span>'; };
+  rd.readAsDataURL(f);
 });
 
 // --- Gestión de muebles (pestaña Muebles) ---
