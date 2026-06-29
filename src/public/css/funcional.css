@@ -18,8 +18,8 @@
 /* Editor de muebles: medidas naturales (cabe el ancho con overflow-x) */
 #mue-piezas input { box-sizing: border-box; }
 #tbl-mue-piezas th { font-size: 11px; white-space: nowrap; }
-#tbl-mue-piezas th.cg-ancho { color: #d4a017; }
-#tbl-mue-piezas th.cg-largo { color: #2faf5e; }
+#tbl-mue-piezas th.cg-largo { color: #d4a017; }
+#tbl-mue-piezas th.cg-ancho { color: #2faf5e; }
 /* Inputs numéricos sin flechas nativas; botones +/- por fuera, a la derecha */
 input.sin-spin { -moz-appearance: textfield; appearance: textfield; }
 input.sin-spin::-webkit-outer-spin-button, input.sin-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
