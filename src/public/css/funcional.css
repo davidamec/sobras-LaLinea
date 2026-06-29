@@ -20,6 +20,15 @@
 #tbl-mue-piezas th { font-size: 11px; white-space: nowrap; }
 #tbl-mue-piezas th.cg-ancho { color: #d4a017; }
 #tbl-mue-piezas th.cg-largo { color: #2faf5e; }
+/* Inputs numéricos sin flechas nativas; botones +/- por fuera, a la derecha */
+input.sin-spin { -moz-appearance: textfield; appearance: textfield; }
+input.sin-spin::-webkit-outer-spin-button, input.sin-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.numcell { display: inline-flex; align-items: center; gap: 3px; }
+.stepper { display: inline-flex; flex-direction: column; gap: 1px; }
+.stepper .step { padding: 0 5px; height: 13px; min-width: 20px; font-size: 10px; line-height: 1;
+  border: 1px solid #2a2f3a; background: #11151c; color: #9aa3b2; cursor: pointer; border-radius: 3px;
+  font-weight: 700; box-shadow: none; }
+.stepper .step:hover { background: #1e2430; color: #e6e8ec; }
 /* Quitar flechas (spinners) en Largo (col 2) y Ancho (col 3); se mantienen en Cantidad (col 4) */
 #piezas td:nth-child(2) input, #piezas td:nth-child(3) input,
 #mue-piezas td:nth-child(2) input, #mue-piezas td:nth-child(3) input { -moz-appearance: textfield; appearance: textfield; }

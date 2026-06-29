@@ -417,24 +417,37 @@ function leerPiezas() { return leerPiezasDe('piezas'); }
 // Fila editable de pieza de mueble, con cantos por lado (2 ancho + 2 largo).
 function filaPiezaEditable(tbody, n = '', l = '', a = '', cant = '1', rota = true, cantos = []) {
   const tr = document.createElement('tr');
-  const mk = (type, val, w, cls) => { const td = document.createElement('td'); const i = document.createElement('input');
-    i.type = type; i.value = val; if (w) i.style.width = w; if (cls) i.className = cls; td.appendChild(i); tr.appendChild(td); return i; };
-  mk('text', n, '80px', 'mp-nombre').placeholder = 'pieza';
-  mk('number', l, '56px', 'mp-largo'); mk('number', a, '56px', 'mp-ancho'); mk('number', cant, '42px', 'mp-cant');
+  const mkText = (val, w, cls) => { const td = document.createElement('td'); const i = document.createElement('input');
+    i.type = 'text'; i.value = val; if (w) i.style.width = w; if (cls) i.className = cls; td.appendChild(i); tr.appendChild(td); return i; };
+  const mkNum = (val, w, cls, stepper) => {
+    const td = document.createElement('td'); const wrap = document.createElement('span'); wrap.className = 'numcell';
+    const i = document.createElement('input'); i.type = 'number'; i.value = val; if (w) i.style.width = w; i.className = cls + ' sin-spin';
+    wrap.appendChild(i);
+    if (stepper) {
+      const st = document.createElement('span'); st.className = 'stepper';
+      const up = document.createElement('button'); up.type = 'button'; up.className = 'step'; up.textContent = '+';
+      up.addEventListener('click', () => { i.value = (parseInt(i.value, 10) || 0) + 1; });
+      const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'step'; dn.textContent = '−';
+      dn.addEventListener('click', () => { i.value = Math.max(1, (parseInt(i.value, 10) || 1) - 1); });
+      st.append(up, dn); wrap.appendChild(st);
+    }
+    td.appendChild(wrap); tr.appendChild(td); return i;
+  };
+  mkText(n, '150px', 'mp-nombre').placeholder = 'pieza';
+  mkNum(l, '62px', 'mp-largo'); mkNum(a, '62px', 'mp-ancho'); mkNum(cant, '46px', 'mp-cant', true);
   const tdc = document.createElement('td'); tdc.style.textAlign = 'center';
   const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = rota !== false; chk.style.width = 'auto'; chk.className = 'mp-rota';
   tdc.appendChild(chk); tr.appendChild(tdc);
-  // Distribuir cantos en 4 ranuras: ancho1, ancho2, largo1, largo2.
   const an = (cantos || []).filter((x) => x.grupo === 'ancho');
   const la = (cantos || []).filter((x) => x.grupo === 'largo');
   const ranuras = [['ancho', an[0]], ['ancho', an[1]], ['largo', la[0]], ['largo', la[1]]];
   ranuras.forEach(([grupo, c]) => {
-    const f = mk('text', c ? c.filo : '', '64px', 'mp-filo'); f.placeholder = 'filo'; f.dataset.grupo = grupo;
-    const m = mk('number', c ? c.mm : '', '38px', 'mp-mm');
+    const f = mkText(c ? c.filo : '', '100px', 'mp-filo'); f.placeholder = 'filo'; f.dataset.grupo = grupo;
+    const m = mkNum(c ? c.mm : '', '52px', 'mp-mm');
     f.addEventListener('input', () => { if (f.value.trim() && !m.value) m.value = '1'; }); // default 1mm
   });
   const tdx = document.createElement('td'); const x = document.createElement('button');
-  x.className = 'mini danger'; x.textContent = '×'; x.addEventListener('click', () => tr.remove());
+  x.type = 'button'; x.className = 'mini danger'; x.textContent = '×'; x.addEventListener('click', () => tr.remove());
   tdx.appendChild(x); tr.appendChild(tdx);
   tbody.appendChild(tr);
   return tr;
