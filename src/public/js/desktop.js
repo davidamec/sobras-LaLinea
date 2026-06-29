@@ -507,11 +507,14 @@ function leerPiezasMueble() {
 g('btn-opt').addEventListener('click', async () => {
   const material_id = parseInt(g('o-material').value, 10);
   if (!material_id) { toast('Elige un material'); return; }
+  window.CANTOS_OPT = {}; // nombre de pieza -> cantos, para dibujar los filos en el plan
   const deMuebles = [];
   mueblesCargados.forEach((c) => c.piezas.forEach((p) => {
     const cut = cortePieza(p);
-    deMuebles.push({ nombre: c.nombre + '·' + p.nombre, largo: cut.largo, ancho: cut.ancho,
+    const nombre = c.nombre + '·' + p.nombre;
+    deMuebles.push({ nombre, largo: cut.largo, ancho: cut.ancho,
       cantidad: p.cantidad * c.cantidad, puede_rotar: p.puede_rotar !== false });
+    if (p.cantos && p.cantos.length) window.CANTOS_OPT[nombre] = p.cantos;
   }));
   const piezas = [...deMuebles, ...leerPiezas()];
   if (!piezas.length) { toast('Carga un mueble o añade piezas sueltas'); return; }

@@ -268,6 +268,39 @@ window.validarSobra = function (s) {
   return null;
 };
 
+// Abrevia el nombre del filo (última palabra, máx 6 letras): "PVC Plomo" -> "Plomo".
+function abreviarFilo(f) {
+  const s = String(f || '').trim(); const parts = s.split(/\s+/);
+  return (parts.length > 1 ? parts[parts.length - 1] : s).slice(0, 6);
+}
+// Dibuja marcas de canto en los bordes de una pieza colocada en el plan.
+function dibujarCantosPieza(svg, p, x, y, w, h) {
+  const NS = 'http://www.w3.org/2000/svg';
+  const mapa = window.CANTOS_OPT || {};
+  const cantos = mapa[p.pieza] || mapa[String(p.pieza).replace(/-\d+$/, '')];
+  if (!cantos || !cantos.length) return;
+  const anchoFilos = cantos.filter((c) => c.grupo === 'ancho').map((c) => c.filo);
+  const largoFilos = cantos.filter((c) => c.grupo === 'largo').map((c) => c.filo);
+  // grupo 'ancho' (canto largo, ámbar) va en los bordes LARGOS; grupo 'largo' (verde) en los CORTOS.
+  const bordesLargos = p.rotada ? ['L', 'R'] : ['T', 'B'];
+  const bordesCortos = p.rotada ? ['T', 'B'] : ['L', 'R'];
+  const marcas = [];
+  anchoFilos.forEach((f, i) => { if (bordesLargos[i]) marcas.push([bordesLargos[i], f, '#d4a017']); });
+  largoFilos.forEach((f, i) => { if (bordesCortos[i]) marcas.push([bordesCortos[i], f, '#2faf5e']); });
+  marcas.forEach(([edge, filo, color]) => {
+    const ln = document.createElementNS(NS, 'line'); ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', 2.5);
+    let x1, y1, x2, y2, tx, ty, anchor = 'middle';
+    if (edge === 'T') { x1 = x; y1 = y + 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + 9; }
+    else if (edge === 'B') { x1 = x; y1 = y + h - 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + h - 3; }
+    else if (edge === 'L') { x1 = x + 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x + 3; ty = y + h / 2; anchor = 'start'; }
+    else { x1 = x + w - 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x + w - 3; ty = y + h / 2; anchor = 'end'; }
+    ln.setAttribute('x1', x1); ln.setAttribute('y1', y1); ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
+    svg.appendChild(ln);
+    const t = document.createElementNS(NS, 'text'); t.setAttribute('x', tx); t.setAttribute('y', ty);
+    t.setAttribute('font-size', 7); t.setAttribute('fill', color); t.setAttribute('text-anchor', anchor);
+    t.textContent = abreviarFilo(filo); svg.appendChild(t);
+  });
+}
 // Dibuja el plan de corte (SVG). cont = contenedor.
 window.dibujarPlan = function (plan, cont) {
   cont.textContent = '';
@@ -310,6 +343,7 @@ window.dibujarPlan = function (plan, cont) {
       const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', x + 4); t2.setAttribute('y', y + 28);
       t2.setAttribute('font-size', 9); t2.setAttribute('fill', '#9aa3b2');
       t2.textContent = Math.round(p.w) + '×' + Math.round(p.h); svg.appendChild(t2);
+      dibujarCantosPieza(svg, p, x, y, w, h);
     });
 
     // Líneas de corte numeradas (secuencia guillotina).
