@@ -339,9 +339,15 @@ window.dibujarPlan = function (plan, cont) {
     piezas.forEach((p) => {
       const x = p.x * scale, y = p.y * scale, w = p.w * scale, h = p.h * scale;
       rect('pieza', x, y, w, h);
-      text(x + 4, y + 15, p.pieza);
-      const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', x + 4); t2.setAttribute('y', y + 28);
-      t2.setAttribute('font-size', 9); t2.setAttribute('fill', '#9aa3b2');
+      // Nombre + medida centrados en el recuadro (no sobre los bordes con canto).
+      const cx = x + w / 2, cy = y + h / 2;
+      const maxCh = Math.max(4, Math.floor(w / 5.5));
+      const disp = p.pieza.length > maxCh ? (p.pieza.slice(0, maxCh - 1) + '…') : p.pieza;
+      const tn = document.createElementNS(NS, 'text'); tn.setAttribute('x', cx); tn.setAttribute('y', cy - 2);
+      tn.setAttribute('font-size', 10); tn.setAttribute('text-anchor', 'middle'); tn.setAttribute('fill', '#e6e8ec');
+      tn.textContent = disp; svg.appendChild(tn);
+      const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', cx); t2.setAttribute('y', cy + 9);
+      t2.setAttribute('font-size', 9); t2.setAttribute('text-anchor', 'middle'); t2.setAttribute('fill', '#9aa3b2');
       t2.textContent = Math.round(p.w) + '×' + Math.round(p.h); svg.appendChild(t2);
       dibujarCantosPieza(svg, p, x, y, w, h);
     });

@@ -15,7 +15,9 @@
 #piezas th, #mue-piezas th { padding: 6px 3px; }
 #piezas input { width: 100% !important; box-sizing: border-box; min-width: 0; }
 #piezas input[type=checkbox] { width: auto !important; }
-/* Editor de muebles: medidas naturales (cabe el ancho con overflow-x) */
+/* Editor de muebles: tabla a su ancho natural (anula table{width:100%} del tema)
+   para que el contenedor con overflow-x haga scroll y no se desborde de la tarjeta. */
+#tbl-mue-piezas { width: max-content !important; }
 #mue-piezas input { box-sizing: border-box; }
 #tbl-mue-piezas th { font-size: 11px; white-space: nowrap; }
 #tbl-mue-piezas th.cg-largo { color: #d4a017; }
