@@ -283,28 +283,38 @@
     <div class="card">
       <h2 id="mue-titulo">Nuevo mueble</h2>
       <label for="mue-nombre">Nombre</label><input id="mue-nombre" placeholder="Ej: Velador, Mesa de centro" autocomplete="off">
-      <!-- Paleta de materiales del mueble -->
-      <div class="mue-paleta" style="margin-top:12px">
-        <label>🎨 Materiales del mueble</label>
-        <div id="mue-paleta-mats" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px"></div>
-        <div style="display:flex;gap:6px;align-items:center">
-          <select id="mue-paleta-mat-sel" style="flex:1;min-width:180px"><option value="">— Añadir material al mueble —</option></select>
-          <button class="ghost mini" id="mue-paleta-mat-add">+</button>
+      
+      <!-- Botón de paleta + chips resumen + leyenda unificada -->
+      <div style="display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap">
+        <button class="ghost mini" id="mue-paleta-btn">⚙️ Materiales y Cantos</button>
+        <div id="mue-paleta-chips" style="display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px"></div>
+        <div id="mue-leyenda" style="font-size:12px"></div>
+      </div>
+
+      <!-- Modal desplegable para configurar paleta -->
+      <div id="mue-paleta-modal" class="hide mue-modal">
+        <div class="mue-modal-box">
+          <h3 style="margin:0 0 10px">🎨 Materiales del mueble</h3>
+          <p class="muted" style="font-size:12px;margin-bottom:8px">Los materiales que uses se mostrarán como opciones en cada pieza.</p>
+          <div style="display:flex;gap:6px;margin-bottom:6px">
+            <select id="mue-paleta-mat-sel" style="flex:1"><option value="">— Añadir material —</option></select>
+            <button class="ghost mini" id="mue-paleta-mat-add">+</button>
+          </div>
+          <div id="mue-paleta-mats" style="margin-bottom:16px;font-size:13px"></div>
+          <h3 style="margin:0 0 10px">🟩 Cantos del mueble</h3>
+          <p class="muted" style="font-size:12px;margin-bottom:8px">Define los filos y su espesor. El color es para la leyenda visual.</p>
+          <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+            <input id="mue-canto-nombre" placeholder="Nombre del filo" style="flex:1;min-width:100px">
+            <input id="mue-canto-mm" type="number" value="1" min="0.1" step="0.1" style="width:54px" placeholder="mm">
+            <input id="mue-canto-color" type="color" value="#ffffff" style="width:32px;height:32px;padding:1px" title="Color">
+            <button class="ghost mini" id="mue-canto-add">+</button>
+          </div>
+          <div id="mue-paleta-cantos" style="margin-bottom:12px;font-size:13px"></div>
+          <button class="ghost mini" id="mue-paleta-cerrar" style="width:100%">Cerrar</button>
         </div>
       </div>
-      <!-- Paleta de cantos del mueble -->
-      <div class="mue-paleta" style="margin-top:10px">
-        <label>🟩 Cantos (filos) del mueble</label>
-        <div id="mue-paleta-cantos" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px"></div>
-        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
-          <input id="mue-canto-nombre" placeholder="Nombre del filo" style="flex:1;min-width:120px">
-          <input id="mue-canto-color" type="color" value="#ffffff" style="width:36px;height:32px;padding:1px" title="Color para la leyenda">
-          <input id="mue-canto-mm" type="number" value="1" min="0.1" step="0.1" style="width:54px" placeholder="mm" title="Espesor del canto">
-          <button class="ghost mini" id="mue-canto-add">+ Añadir</button>
-        </div>
-      </div>
+
       <h3 style="margin-top:14px">📐 Piezas (despiece)</h3>
-      <div id="mue-leyenda" style="font-size:13px;margin-bottom:8px"></div>
       <div style="overflow-x:auto">
       <table id="tbl-mue-piezas"><thead>
         <tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th>
@@ -322,6 +332,7 @@
       </div>
       <button class="ghost mini hide" style="width:100%;margin-top:8px" id="mue-cancelar">Cancelar edición</button>
     </div>
+    <!-- Polyboard -->
     <div class="grid2">
       <div class="card">
         <h2>Muebles guardados</h2>

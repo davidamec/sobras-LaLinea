@@ -423,39 +423,6 @@ function colorMaterial(id) {
   return idx >= 0 ? PALETA_MAT[idx % PALETA_MAT.length] : '#94a3b8';
 }
 // Referencia de colores → materiales presentes en el editor.
-// Leyenda unificada: materiales + cantos con sus colores.
-function renderLeyendaMue() {
-  const cont = g('mue-leyenda'); if (!cont) return;
-  cont.textContent = '';
-  
-  // Materiales de la paleta
-  muePaletaMats.forEach((pm) => {
-    const sp = document.createElement('span');
-    sp.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin-right:12px;font-size:12px';
-    const sw = document.createElement('span');
-    sw.style.cssText = 'display:inline-block;width:12px;height:12px;border-radius:3px;background:' + pm.color_hex;
-    sp.append(sw, document.createTextNode(pm.nombre + ' ' + pm.grosor + 'mm'));
-    cont.appendChild(sp);
-  });
-  
-  // Cantos de la paleta
-  if (muePaletaCantos.length) {
-    if (muePaletaMats.length) cont.appendChild(document.createTextNode(' | '));
-    muePaletaCantos.forEach((pc) => {
-      const sp = document.createElement('span');
-      sp.style.cssText = 'display:inline-flex;align-items:center;gap:4px;margin-right:12px;font-size:12px';
-      const sw = document.createElement('span');
-      sw.style.cssText = 'display:inline-block;width:12px;height:12px;border-radius:3px;border:2px solid ' + pc.color + ';background:transparent';
-      sp.append(sw, document.createTextNode(pc.nombre + ' ' + pc.mm + 'mm'));
-      cont.appendChild(sp);
-    });
-  }
-  
-  if (!muePaletaMats.length && !muePaletaCantos.length) {
-    cont.innerHTML = '<span class="muted">Define materiales y cantos arriba para asignarlos a las piezas.</span>';
-  }
-}
-
 // Fila editable de pieza de mueble. Usa las paletas muePaletaMats y muePaletaCantos
 // en vez de inputs abiertos. Para cada canto muestra un dropdown con los cantos de la paleta.
 function filaPiezaEditable(tbody, n = '', l = '', a = '', cant = '1', rota = true, cantos = [], materialId = null) {
@@ -839,37 +806,111 @@ const mueblesCargados = []; // en el optimizador: [{ nombre, cantidad, piezas:[.
 let muePaletaMats = [];   // [{material_id, nombre, color_hex, grosor}]
 let muePaletaCantos = []; // [{nombre, mm, color}]
 
-// ==== GESTIÓN DE PALETAS DEL MUEBLE ====
+// ==== GESTIÓN DE PALETAS DEL MUEBLE (modal desplegable) ====
 
-// Dibuja los chips de materiales en la paleta del mueble.
+// Toggle del modal de paleta
+let muePaletaAbierta = false;
+g('mue-paleta-btn').addEventListener('click', () => {
+  muePaletaAbierta = !muePaletaAbierta;
+  const mod = g('mue-paleta-modal');
+  if (muePaletaAbierta) {
+    cargarPaletaMatSel();
+    renderPaletaMats(); renderPaletaCantos();
+    mod.classList.remove('hide');
+    g('mue-paleta-btn').textContent = '⚙️ Cerrar configuración';
+  } else {
+    mod.classList.add('hide');
+    g('mue-paleta-btn').textContent = '⚙️ Materiales y Cantos';
+  }
+});
+g('mue-paleta-cerrar').addEventListener('click', () => {
+  muePaletaAbierta = false;
+  g('mue-paleta-modal').classList.add('hide');
+  g('mue-paleta-btn').textContent = '⚙️ Materiales y Cantos';
+});
+
+// Chips resumen visibles siempre (mini versión de la paleta)
+function renderChipsResumen() {
+  const cont = g('mue-paleta-chips'); cont.textContent = '';
+  muePaletaMats.forEach((pm) => {
+    const chip = document.createElement('span');
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:4px;background:#1a1f2a;border:1px solid #2a2f3a;border-radius:5px;padding:2px 8px;font-size:11px';
+    const sw = document.createElement('span');
+    sw.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;background:' + pm.color_hex;
+    chip.append(sw, document.createTextNode(pm.nombre));
+    cont.appendChild(chip);
+  });
+  if (muePaletaCantos.length) {
+    const sep = document.createElement('span'); sep.textContent = ' | '; sep.style.color = '#555'; cont.appendChild(sep);
+    muePaletaCantos.forEach((pc) => {
+      const chip = document.createElement('span');
+      chip.style.cssText = 'display:inline-flex;align-items:center;gap:4px;background:#1a1f2a;border:1px solid ' + pc.color +';border-radius:5px;padding:2px 8px;font-size:11px';
+      const sw = document.createElement('span');
+      sw.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;background:' + pc.color;
+      chip.append(sw, document.createTextNode(pc.nombre + ' ' + pc.mm + 'mm'));
+      cont.appendChild(chip);
+    });
+  }
+  if (!muePaletaMats.length && !muePaletaCantos.length) cont.innerHTML = '<span class="muted">Sin materiales ni cantos definidos</span>';
+}
+
+// Dibuja los chips de materiales DENTRO del modal
 function renderPaletaMats() {
   const cont = g('mue-paleta-mats'); cont.textContent = '';
-  if (!muePaletaMats.length) { cont.innerHTML = '<span class="muted">Añade los materiales que usa este mueble.</span>'; return; }
+  if (!muePaletaMats.length) { cont.innerHTML = '<span class="muted">Ninguno aún.</span>'; renderChipsResumen(); return; }
   muePaletaMats.forEach((pm, idx) => {
     const chip = document.createElement('span');
-    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#1a1f2a;border:1px solid #2a2f3a;border-radius:6px;padding:4px 10px;font-size:13px';
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#1a1f2a;border:1px solid #2a2f3a;border-radius:6px;padding:4px 10px;margin:2px 4px 2px 0';
     const sw = document.createElement('span');
     sw.style.cssText = 'display:inline-block;width:14px;height:14px;border-radius:3px;background:' + pm.color_hex;
     chip.append(sw, document.createTextNode(pm.nombre + ' ' + pm.grosor + 'mm'));
     const x = document.createElement('button'); x.type = 'button'; x.className = 'mini danger'; x.textContent = '×';
-    x.addEventListener('click', () => { muePaletaMats.splice(idx, 1); renderPaletaMats(); renderLeyendaMue(); });
+    x.addEventListener('click', () => { muePaletaMats.splice(idx, 1); renderPaletaMats(); renderChipsResumen(); refrescarDropdownsPiezas(); });
     chip.appendChild(x); cont.appendChild(chip);
   });
+  renderChipsResumen();
 }
 
-// Dibuja los chips de cantos en la paleta del mueble.
+// Dibuja los chips de cantos DENTRO del modal
 function renderPaletaCantos() {
   const cont = g('mue-paleta-cantos'); cont.textContent = '';
-  if (!muePaletaCantos.length) { cont.innerHTML = '<span class="muted">Añade los cantos/filos que usa este mueble.</span>'; return; }
+  if (!muePaletaCantos.length) { cont.innerHTML = '<span class="muted">Ninguno aún.</span>'; renderChipsResumen(); return; }
   muePaletaCantos.forEach((pc, idx) => {
     const chip = document.createElement('span');
-    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#1a1f2a;border:1px solid #2a2f3a;border-radius:6px;padding:4px 10px;font-size:13px';
+    chip.style.cssText = 'display:inline-flex;align-items:center;gap:6px;background:#1a1f2a;border:1px solid ' + pc.color + ';border-radius:6px;padding:4px 10px;margin:2px 4px 2px 0';
     const sw = document.createElement('span');
     sw.style.cssText = 'display:inline-block;width:14px;height:14px;border-radius:3px;background:' + pc.color;
     chip.append(sw, document.createTextNode(pc.nombre + ' ' + pc.mm + 'mm'));
     const x = document.createElement('button'); x.type = 'button'; x.className = 'mini danger'; x.textContent = '×';
-    x.addEventListener('click', () => { muePaletaCantos.splice(idx, 1); renderPaletaCantos(); renderLeyendaMue(); });
+    x.addEventListener('click', () => { muePaletaCantos.splice(idx, 1); renderPaletaCantos(); renderChipsResumen(); refrescarDropdownsPiezas(); });
     chip.appendChild(x); cont.appendChild(chip);
+  });
+  renderChipsResumen();
+}
+
+// Recarga los dropdowns de todas las piezas ante cambios en la paleta
+function refrescarDropdownsPiezas() {
+  document.querySelectorAll('#mue-piezas select.mp-material').forEach((sel) => {
+    const curVal = sel.value;
+    sel.innerHTML = '<option value="">—</option>';
+    muePaletaMats.forEach((pm) => {
+      const o = document.createElement('option'); o.value = pm.material_id;
+      o.textContent = pm.nombre + ' ' + pm.grosor + 'mm'; o.dataset.color = pm.color_hex;
+      if (String(pm.material_id) === curVal) o.selected = true;
+      sel.appendChild(o);
+    });
+  });
+  document.querySelectorAll('#mue-piezas select.mp-canto').forEach((sel) => {
+    const grupo = sel.dataset.grupo;
+    const curVal = sel.value;
+    sel.innerHTML = '<option value="">—</option>';
+    muePaletaCantos.forEach((pc) => {
+      const val = pc.nombre + '|' + pc.mm;
+      const o = document.createElement('option'); o.value = val;
+      o.textContent = pc.nombre + ' ' + pc.mm + 'mm'; o.dataset.mm = pc.mm; o.dataset.color = pc.color;
+      if (val === curVal) o.selected = true;
+      sel.appendChild(o);
+    });
   });
 }
 
@@ -892,7 +933,7 @@ g('mue-paleta-mat-add').addEventListener('click', () => {
   if (muePaletaMats.some((pm) => String(pm.material_id) === String(id))) { toast('Ese material ya está en la paleta'); return; }
   const idx = muePaletaMats.length;
   muePaletaMats.push({ material_id: Number(id), nombre: (m.marca || '') + ' ' + m.color, color_hex: PALETA_MAT[idx % PALETA_MAT.length], grosor: m.grosor });
-  renderPaletaMats(); renderLeyendaMue();
+  renderPaletaMats(); renderChipsResumen();
   sel.value = '';
 });
 
@@ -903,7 +944,7 @@ g('mue-canto-add').addEventListener('click', () => {
   const color = g('mue-canto-color').value;
   if (muePaletaCantos.some((pc) => pc.nombre === nombre && pc.mm === mm)) { toast('Ese canto ya está en la paleta'); return; }
   muePaletaCantos.push({ nombre, mm, color });
-  renderPaletaCantos(); renderLeyendaMue();
+  renderPaletaCantos(); renderChipsResumen();
   g('mue-canto-nombre').value = ''; g('mue-canto-mm').value = '1'; g('mue-canto-color').value = '#ffffff';
 });
 
@@ -989,9 +1030,9 @@ g('mue-import-file').addEventListener('change', () => {
 // --- Gestión de muebles (pestaña Muebles) ---
 async function iniciarMuebles() {
   try { window.MATERIALES = await API.materiales(); } catch (e) { /* sin conexión */ }
+  cargarPaletaMatSel(); // poblar el selector de materiales del modal
   cargarMuebles();
   if (!muebleEditId) resetMuebleForm();
-  renderLeyendaMue();
 }
 async function cargarMuebles() {
   const muebles = await API.muebles();
@@ -1011,14 +1052,13 @@ async function cargarMuebles() {
 }
 function editarMuebleForm(m) {
   g('mue-nombre').value = m.nombre;
-  // Cargar paletas desde mueble.datos (o vacías)
+  muePaletaAbierta = false; g('mue-paleta-modal').classList.add('hide'); g('mue-paleta-btn').textContent = '⚙️ Materiales y Cantos';
   const d = (m.datos && typeof m.datos === 'object') ? m.datos : {};
   muePaletaMats = d.materiales || [];
   muePaletaCantos = d.cantos || [];
-  renderPaletaMats(); renderPaletaCantos();
+  renderPaletaMats(); renderPaletaCantos(); renderChipsResumen();
   const tb = g('mue-piezas'); tb.textContent = '';
   m.piezas.forEach((p) => filaPiezaEditable(tb, p.nombre, Math.round(p.largo), Math.round(p.ancho), p.cantidad, p.puede_rotar, p.cantos || [], p.material_id || null));
-  renderLeyendaMue();
   muebleEditId = m.id;
   g('mue-titulo').textContent = 'Editar mueble';
   g('mue-guardar').textContent = 'Guardar cambios';
@@ -1028,14 +1068,15 @@ function editarMuebleForm(m) {
 function resetMuebleForm() {
   muebleEditId = null;
   g('mue-nombre').value = '';
+  muePaletaAbierta = false; g('mue-paleta-modal').classList.add('hide'); g('mue-paleta-btn').textContent = '⚙️ Materiales y Cantos';
   muePaletaMats = []; muePaletaCantos = [];
-  renderPaletaMats(); renderPaletaCantos();
-  const tb = g('mue-piezas'); tb.textContent = ''; filaPiezaEditable(tb); renderLeyendaMue();
+  renderPaletaMats(); renderPaletaCantos(); renderChipsResumen();
+  const tb = g('mue-piezas'); tb.textContent = ''; filaPiezaEditable(tb);
   g('mue-titulo').textContent = 'Nuevo mueble';
   g('mue-guardar').textContent = 'Guardar mueble';
   g('mue-cancelar').classList.add('hide');
 }
-g('mue-add-pieza').addEventListener('click', () => { filaPiezaEditable(g('mue-piezas')); renderLeyendaMue(); });
+g('mue-add-pieza').addEventListener('click', () => { filaPiezaEditable(g('mue-piezas')); });
 g('mue-cancelar').addEventListener('click', resetMuebleForm);
 g('mue-guardar').addEventListener('click', async () => {
   const nombre = g('mue-nombre').value.trim();
