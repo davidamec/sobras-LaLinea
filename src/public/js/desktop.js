@@ -1084,6 +1084,27 @@ function editarMuebleForm(m) {
   const d = (m.datos && typeof m.datos === 'object') ? m.datos : {};
   muePaletaMats = d.materiales || [];
   muePaletaCantos = d.cantos || [];
+  // Si no hay paleta guardada, reconstruir desde las piezas (importados)
+  if (!muePaletaMats.length && !muePaletaCantos.length && m.piezas && m.piezas.length) {
+    const matUnicos = new Map(), cantoUnicos = new Map();
+    m.piezas.forEach((p) => {
+      if (p.material_id && (window.MATERIALES || []).length) {
+        const mat = window.MATERIALES.find((x) => x.id === p.material_id);
+        if (mat && !matUnicos.has(p.material_id)) {
+          const idx = matUnicos.size;
+          matUnicos.set(p.material_id, { material_id: p.material_id, nombre: (mat.marca || '') + ' ' + mat.color, color_hex: PALETA_MAT[idx % PALETA_MAT.length], grosor: mat.grosor });
+        }
+      }
+      (p.cantos || []).forEach((c) => {
+        if (c && c.filo && !cantoUnicos.has(c.filo + '|' + c.mm)) {
+          const idx = cantoUnicos.size;
+          cantoUnicos.set(c.filo + '|' + c.mm, { nombre: c.filo, mm: c.mm || 1, color: PALETA_CANTO[idx % PALETA_CANTO.length] });
+        }
+      });
+    });
+    if (matUnicos.size) muePaletaMats = [...matUnicos.values()];
+    if (cantoUnicos.size) muePaletaCantos = [...cantoUnicos.values()];
+  }
   renderPaletaMats(); renderPaletaCantos(); renderChipsResumen();
   const tb = g('mue-piezas'); tb.textContent = '';
   m.piezas.forEach((p) => filaPiezaEditable(tb, p.nombre, Math.round(p.largo), Math.round(p.ancho), p.cantidad, p.puede_rotar, p.cantos || [], p.material_id || null));
