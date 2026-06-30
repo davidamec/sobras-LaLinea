@@ -416,6 +416,7 @@ function leerPiezas() { return leerPiezasDe('piezas'); }
 
 // Color por material (consistente por su posición en el catálogo).
 const PALETA_MAT = ['#60a5fa', '#34d399', '#f59e0b', '#f87171', '#a78bfa', '#22d3ee', '#fb7185', '#facc15', '#4ade80', '#94a3b8'];
+const PALETA_CANTO = ['#fbbf24', '#34d399', '#f87171', '#60a5fa', '#a78bfa', '#fb7185', '#facc15', '#4ade80', '#22d3ee', '#94a3b8'];
 function colorMaterial(id) {
   if (!id) return 'transparent';
   const arr = window.MATERIALES || [];
@@ -817,11 +818,12 @@ g('mue-acordeon').addEventListener('toggle', () => {
 function renderChipsResumen() {
   const sum = g('mue-acordeon-chips'); if (!sum) return;
   sum.textContent = '';
-  if (!muePaletaMats.length && !muePaletaCantos.length) { sum.textContent = '— sin configurar'; return; }
+  if (!muePaletaMats.length && !muePaletaCantos.length) { sum.textContent = '— sin configurar'; renderLeyenda(); return; }
   const parts = [];
   if (muePaletaMats.length) parts.push(muePaletaMats.length + ' material(es)');
   if (muePaletaCantos.length) parts.push(muePaletaCantos.length + ' canto(s)');
   sum.textContent = ' — ' + parts.join(', ');
+  renderLeyenda();
 }
 
 // Dibuja los chips de materiales DENTRO del acordeón
@@ -903,7 +905,7 @@ g('mue-paleta-mat-add').addEventListener('click', () => {
   if (muePaletaMats.some((pm) => String(pm.material_id) === String(id))) { toast('Ese material ya está en la paleta'); return; }
   const idx = muePaletaMats.length;
   muePaletaMats.push({ material_id: Number(id), nombre: (m.marca || '') + ' ' + m.color, color_hex: PALETA_MAT[idx % PALETA_MAT.length], grosor: m.grosor });
-  renderPaletaMats(); renderChipsResumen();
+  renderPaletaMats(); renderChipsResumen(); refrescarDropdownsPiezas();
   sel.value = '';
 });
 
@@ -914,9 +916,38 @@ g('mue-canto-add').addEventListener('click', () => {
   const color = g('mue-canto-color').value;
   if (muePaletaCantos.some((pc) => pc.nombre === nombre && pc.mm === mm)) { toast('Ese canto ya está en la paleta'); return; }
   muePaletaCantos.push({ nombre, mm, color });
-  renderPaletaCantos(); renderChipsResumen();
+  renderPaletaCantos(); renderChipsResumen(); refrescarDropdownsPiezas();
   g('mue-canto-nombre').value = ''; g('mue-canto-mm').value = '1'; g('mue-canto-color').value = '#ffffff';
 });
+
+// Leyenda SIEMPRE visible (fuera del acordeón)
+function renderLeyenda() {
+  const cont = g('mue-leyenda'); if (!cont) return;
+  cont.innerHTML = '<span class="muted">Leyenda:</span> ';
+  if (!muePaletaMats.length && !muePaletaCantos.length) {
+    cont.innerHTML += '<span class="muted">— agrega materiales y cantos en ⚙️</span>';
+    return;
+  }
+  muePaletaMats.forEach((pm) => {
+    const sp = document.createElement('span');
+    sp.style.cssText = 'display:inline-flex;align-items:center;gap:3px;margin-right:8px;font-size:12px';
+    const sw = document.createElement('span');
+    sw.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;background:' + pm.color_hex;
+    sp.append(sw, document.createTextNode(pm.nombre + ' ' + pm.grosor + 'mm'));
+    cont.appendChild(sp);
+  });
+  if (muePaletaCantos.length) {
+    const sep = document.createElement('span'); sep.textContent = '| '; sep.style.color = '#555'; sep.style.marginRight = '4px'; cont.appendChild(sep);
+    muePaletaCantos.forEach((pc) => {
+      const sp = document.createElement('span');
+      sp.style.cssText = 'display:inline-flex;align-items:center;gap:3px;margin-right:8px;font-size:12px';
+      const sw = document.createElement('span');
+      sw.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;background:' + pc.color;
+      sp.append(sw, document.createTextNode(pc.nombre + ' ' + pc.mm + 'mm'));
+      cont.appendChild(sp);
+    });
+  }
+}
 
 // ==== FIN PALETAS ====
 
@@ -991,6 +1022,33 @@ g('mue-import-file').addEventListener('change', () => {
     prev.innerHTML = html;
     toast('Mueble "' + r.nombre + '" importado ✓');
     g('mue-import-file').value = '';
+    // Poblar paleta automáticamente con lo importado
+    if (r.piezas) {
+      const matUnicos = new Map();
+      const cantoUnicos = new Map();
+      r.piezas.forEach((p) => {
+        if (p.material_id && (window.MATERIALES || []).length) {
+          const m = window.MATERIALES.find((x) => x.id === p.material_id);
+          if (m && !matUnicos.has(p.material_id)) {
+            const idx = matUnicos.size;
+            matUnicos.set(p.material_id, { material_id: p.material_id, nombre: (m.marca || '') + ' ' + m.color, color_hex: PALETA_MAT[idx % PALETA_MAT.length], grosor: m.grosor });
+          }
+        }
+        if (p.cantos) p.cantos.forEach((c) => {
+          if (c && c.filo && !cantoUnicos.has(c.filo + '|' + c.mm)) {
+            const idx = cantoUnicos.size;
+            cantoUnicos.set(c.filo + '|' + c.mm, { nombre: c.filo, mm: c.mm || 1, color: PALETA_CANTO[idx % PALETA_CANTO.length] });
+          }
+        });
+      });
+      if (matUnicos.size) muePaletaMats = [...matUnicos.values()];
+      if (cantoUnicos.size) muePaletaCantos = [...cantoUnicos.values()];
+      if (muePaletaMats.length || muePaletaCantos.length) {
+        g('mue-acordeon').open = true;
+        renderPaletaMats(); renderPaletaCantos();
+      }
+      renderChipsResumen();
+    }
     cargarMuebles(); cargarMueblesOpt();
   };
   rd.onerror = () => { prev.innerHTML = '<span class="corte-aviso">No se pudo leer el archivo</span>'; };
