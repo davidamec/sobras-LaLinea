@@ -282,16 +282,37 @@
   <div id="sec-mue" class="hide">
     <div class="card">
       <h2 id="mue-titulo">Nuevo mueble</h2>
-      <label for="mue-nombre">Nombre</label><input id="mue-nombre" placeholder="Ej: Velador, Mesa de centro">
-      <h3 style="margin-top:12px">Piezas (despiece)</h3>
+      <label for="mue-nombre">Nombre</label><input id="mue-nombre" placeholder="Ej: Velador, Mesa de centro" autocomplete="off">
+      <!-- Paleta de materiales del mueble -->
+      <div class="mue-paleta" style="margin-top:12px">
+        <label>🎨 Materiales del mueble</label>
+        <div id="mue-paleta-mats" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px"></div>
+        <div style="display:flex;gap:6px;align-items:center">
+          <select id="mue-paleta-mat-sel" style="flex:1;min-width:180px"><option value="">— Añadir material al mueble —</option></select>
+          <button class="ghost mini" id="mue-paleta-mat-add">+</button>
+        </div>
+      </div>
+      <!-- Paleta de cantos del mueble -->
+      <div class="mue-paleta" style="margin-top:10px">
+        <label>🟩 Cantos (filos) del mueble</label>
+        <div id="mue-paleta-cantos" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:4px"></div>
+        <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap">
+          <input id="mue-canto-nombre" placeholder="Nombre del filo" style="flex:1;min-width:120px">
+          <input id="mue-canto-color" type="color" value="#ffffff" style="width:36px;height:32px;padding:1px" title="Color para la leyenda">
+          <input id="mue-canto-mm" type="number" value="1" min="0.1" step="0.1" style="width:54px" placeholder="mm" title="Espesor del canto">
+          <button class="ghost mini" id="mue-canto-add">+ Añadir</button>
+        </div>
+      </div>
+      <h3 style="margin-top:14px">📐 Piezas (despiece)</h3>
       <div id="mue-leyenda" style="font-size:13px;margin-bottom:8px"></div>
       <div style="overflow-x:auto">
       <table id="tbl-mue-piezas"><thead>
-        <tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Material</th><th>Rota</th>
-          <th class="cg-largo">Canto largo 1</th><th class="cg-largo">mm</th>
-          <th class="cg-largo">Canto largo 2</th><th class="cg-largo">mm</th>
-          <th class="cg-ancho">Canto ancho 1</th><th class="cg-ancho">mm</th>
-          <th class="cg-ancho">Canto ancho 2</th><th class="cg-ancho">mm</th>
+        <tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th>
+          <th class="cg-material">Material</th><th>Rota</th>
+          <th class="cg-largo">C. largo 1</th>
+          <th class="cg-largo">C. largo 2</th>
+          <th class="cg-ancho">C. ancho 1</th>
+          <th class="cg-ancho">C. ancho 2</th>
           <th></th></tr></thead>
         <tbody id="mue-piezas"></tbody></table>
       </div>

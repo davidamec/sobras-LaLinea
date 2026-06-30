@@ -18,10 +18,11 @@
 /* Editor de muebles: tabla a su ancho natural (anula table{width:100%} del tema)
    para que el contenedor con overflow-x haga scroll y no se desborde de la tarjeta. */
 #tbl-mue-piezas { width: max-content !important; }
-#mue-piezas input { box-sizing: border-box; }
+#mue-piezas input { box-sizing: border-box; font-size: 12px; }
 #tbl-mue-piezas th { font-size: 11px; white-space: nowrap; }
 #tbl-mue-piezas th.cg-largo { color: #d4a017; }
 #tbl-mue-piezas th.cg-ancho { color: #2faf5e; }
+#mue-piezas td { padding: 4px 2px; }
 /* Inputs numéricos sin flechas nativas; botones +/- por fuera, a la derecha */
 input.sin-spin { -moz-appearance: textfield; appearance: textfield; }
 input.sin-spin::-webkit-outer-spin-button, input.sin-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }

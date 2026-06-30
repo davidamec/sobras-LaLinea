@@ -1,0 +1,20 @@
+# Dockerfile de desarrollo local — igual al de producción pero incluye
+# postgresql-client para el entrypoint (pg_isready, psql).
+FROM node:20-slim
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      python3 python3-pip python3-dev gcc pkg-config libcairo2 libcairo2-dev \
+      postgresql-client \
+ && rm -rf /var/lib/apt/lists/* \
+ && pip3 install --no-cache-dir --break-system-packages opcut==0.4.16
+
+WORKDIR /app
+
+COPY package*.json ./
+RUN npm install --omit=dev
+
+COPY . .
+
+EXPOSE 3600
+CMD ["node", "src/index.js"]
