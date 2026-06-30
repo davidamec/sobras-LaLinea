@@ -25,12 +25,12 @@
 #tbl-mue-piezas th.cg-material { color: #60a5fa; }
 #mue-piezas td { padding: 4px 2px; }
 
-/* Modal de paleta de materiales/cantos */
-.mue-modal { position: relative; margin-top: 8px; }
-.mue-modal-box {
-  background: #11151c; border: 1px solid #2a2f3a; border-radius: 10px;
-  padding: 16px; margin-top: 4px;
-}
+/* Panel acordeón de materiales/cantos */
+.mue-acordeon { border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px 12px; }
+.mue-acordeon[open] { border-color: #3b4252; }
+.mue-acordeon summary::marker { font-size: 12px; }
+.mue-acordeon-sec { border-top: 1px solid #1e2430; padding-top: 8px; }
+.mue-acordeon-sec:first-child { border-top: none; padding-top: 0; }
 /* Inputs numéricos sin flechas nativas; botones +/- por fuera, a la derecha */
 input.sin-spin { -moz-appearance: textfield; appearance: textfield; }
 input.sin-spin::-webkit-outer-spin-button, input.sin-spin::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }

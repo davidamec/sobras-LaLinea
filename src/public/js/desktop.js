@@ -808,53 +808,23 @@ let muePaletaCantos = []; // [{nombre, mm, color}]
 
 // ==== GESTIÓN DE PALETAS DEL MUEBLE (modal desplegable) ====
 
-// Toggle del modal de paleta
-let muePaletaAbierta = false;
-g('mue-paleta-btn').addEventListener('click', () => {
-  muePaletaAbierta = !muePaletaAbierta;
-  const mod = g('mue-paleta-modal');
-  if (muePaletaAbierta) {
-    cargarPaletaMatSel();
-    renderPaletaMats(); renderPaletaCantos();
-    mod.classList.remove('hide');
-    g('mue-paleta-btn').textContent = '⚙️ Cerrar configuración';
-  } else {
-    mod.classList.add('hide');
-    g('mue-paleta-btn').textContent = '⚙️ Materiales y Cantos';
-  }
-});
-g('mue-paleta-cerrar').addEventListener('click', () => {
-  muePaletaAbierta = false;
-  g('mue-paleta-modal').classList.add('hide');
-  g('mue-paleta-btn').textContent = '⚙️ Materiales y Cantos';
+// Toggle del panel desplegable (acordeón nativo <details>)
+g('mue-acordeon').addEventListener('toggle', () => {
+  if (g('mue-acordeon').open) cargarPaletaMatSel();
 });
 
-// Chips resumen visibles siempre (mini versión de la paleta)
+// Actualiza el texto del summary del acordeón con chips resumen
 function renderChipsResumen() {
-  const cont = g('mue-paleta-chips'); cont.textContent = '';
-  muePaletaMats.forEach((pm) => {
-    const chip = document.createElement('span');
-    chip.style.cssText = 'display:inline-flex;align-items:center;gap:4px;background:#1a1f2a;border:1px solid #2a2f3a;border-radius:5px;padding:2px 8px;font-size:11px';
-    const sw = document.createElement('span');
-    sw.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;background:' + pm.color_hex;
-    chip.append(sw, document.createTextNode(pm.nombre));
-    cont.appendChild(chip);
-  });
-  if (muePaletaCantos.length) {
-    const sep = document.createElement('span'); sep.textContent = ' | '; sep.style.color = '#555'; cont.appendChild(sep);
-    muePaletaCantos.forEach((pc) => {
-      const chip = document.createElement('span');
-      chip.style.cssText = 'display:inline-flex;align-items:center;gap:4px;background:#1a1f2a;border:1px solid ' + pc.color +';border-radius:5px;padding:2px 8px;font-size:11px';
-      const sw = document.createElement('span');
-      sw.style.cssText = 'display:inline-block;width:10px;height:10px;border-radius:2px;background:' + pc.color;
-      chip.append(sw, document.createTextNode(pc.nombre + ' ' + pc.mm + 'mm'));
-      cont.appendChild(chip);
-    });
-  }
-  if (!muePaletaMats.length && !muePaletaCantos.length) cont.innerHTML = '<span class="muted">Sin materiales ni cantos definidos</span>';
+  const sum = g('mue-acordeon-chips'); if (!sum) return;
+  sum.textContent = '';
+  if (!muePaletaMats.length && !muePaletaCantos.length) { sum.textContent = '— sin configurar'; return; }
+  const parts = [];
+  if (muePaletaMats.length) parts.push(muePaletaMats.length + ' material(es)');
+  if (muePaletaCantos.length) parts.push(muePaletaCantos.length + ' canto(s)');
+  sum.textContent = ' — ' + parts.join(', ');
 }
 
-// Dibuja los chips de materiales DENTRO del modal
+// Dibuja los chips de materiales DENTRO del acordeón
 function renderPaletaMats() {
   const cont = g('mue-paleta-mats'); cont.textContent = '';
   if (!muePaletaMats.length) { cont.innerHTML = '<span class="muted">Ninguno aún.</span>'; renderChipsResumen(); return; }
@@ -871,7 +841,7 @@ function renderPaletaMats() {
   renderChipsResumen();
 }
 
-// Dibuja los chips de cantos DENTRO del modal
+// Dibuja los chips de cantos DENTRO del acordeón
 function renderPaletaCantos() {
   const cont = g('mue-paleta-cantos'); cont.textContent = '';
   if (!muePaletaCantos.length) { cont.innerHTML = '<span class="muted">Ninguno aún.</span>'; renderChipsResumen(); return; }
@@ -1052,7 +1022,7 @@ async function cargarMuebles() {
 }
 function editarMuebleForm(m) {
   g('mue-nombre').value = m.nombre;
-  muePaletaAbierta = false; g('mue-paleta-modal').classList.add('hide'); g('mue-paleta-btn').textContent = '⚙️ Materiales y Cantos';
+  g('mue-acordeon').open = false;
   const d = (m.datos && typeof m.datos === 'object') ? m.datos : {};
   muePaletaMats = d.materiales || [];
   muePaletaCantos = d.cantos || [];
@@ -1068,7 +1038,7 @@ function editarMuebleForm(m) {
 function resetMuebleForm() {
   muebleEditId = null;
   g('mue-nombre').value = '';
-  muePaletaAbierta = false; g('mue-paleta-modal').classList.add('hide'); g('mue-paleta-btn').textContent = '⚙️ Materiales y Cantos';
+  g('mue-acordeon').open = false;
   muePaletaMats = []; muePaletaCantos = [];
   renderPaletaMats(); renderPaletaCantos(); renderChipsResumen();
   const tb = g('mue-piezas'); tb.textContent = ''; filaPiezaEditable(tb);
