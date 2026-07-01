@@ -298,17 +298,30 @@ function dibujarCantosPieza(svg, p, x, y, w, h, light) {
   const mapa = window.CANTOS_OPT || {};
   const cantos = mapa[p.pieza] || mapa[String(p.pieza).replace(/-\d+$/, '')];
   if (!cantos || !cantos.length) return;
+  // Detectar rotación: si h>w, la pieza se rotó 90° (su largo va por el eje Y del SVG)
+  const rotada = h > w;
   const marcas = [];
   cantos.forEach((c) => {
-    if (c.lado === 'superior') marcas.push(['T', c.filo]);
-    else if (c.lado === 'inferior') marcas.push(['B', c.filo]);
-    else if (c.lado === 'izquierda') marcas.push(['L', c.filo]);
-    else if (c.lado === 'derecha') marcas.push(['R', c.filo]);
+    // Sup/Inf = bordes del ancho, Izq/Der = bordes del largo
+    // No rotada: SVG horizontal(T,B)=largo, vertical(L,R)=ancho
+    // Rotada:    SVG horizontal(T,B)=ancho, vertical(L,R)=largo
+    if (rotada) {
+      if (c.lado === 'superior') marcas.push(['T', c.filo, c.lado]);
+      else if (c.lado === 'inferior') marcas.push(['B', c.filo, c.lado]);
+      else if (c.lado === 'izquierda') marcas.push(['L', c.filo, c.lado]);
+      else if (c.lado === 'derecha') marcas.push(['R', c.filo, c.lado]);
+    } else {
+      if (c.lado === 'superior') marcas.push(['L', c.filo, c.lado]);
+      else if (c.lado === 'inferior') marcas.push(['R', c.filo, c.lado]);
+      else if (c.lado === 'izquierda') marcas.push(['T', c.filo, c.lado]);
+      else if (c.lado === 'derecha') marcas.push(['B', c.filo, c.lado]);
+    }
   });
-  marcas.forEach(([edge, filo]) => {
-    const colorTb = light ? '#b8860b' : '#d4a017';
-    const colorLr = light ? '#047857' : '#2faf5e';
-    const color = edge === 'T' || edge === 'B' ? colorTb : colorLr;
+  marcas.forEach(([edge, filo, lado]) => {
+    // Color por tipo de canto: sup/inf → amarillo, izq/der → verde
+    const colorSupInf = light ? '#b8860b' : '#d4a017';
+    const colorIzqDer = light ? '#047857' : '#2faf5e';
+    const color = (lado === 'superior' || lado === 'inferior') ? colorSupInf : colorIzqDer;
     const fs = light ? 10 : 7;
     const sw = light ? 3 : 2.5;
     const ln = document.createElementNS(NS, 'line'); ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', sw);
