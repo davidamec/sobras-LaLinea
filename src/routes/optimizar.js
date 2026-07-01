@@ -60,7 +60,9 @@ router.post('/', async (req, res) => {
     // Enriquecer sobras_usadas con datos de refilado y notas
     plan.sobras_info = {};
     plan.sobras_usadas.forEach((su) => {
-      const info = sobrasMap[su.sobra_id];
+      // su.sobra_id es "S1", extraemos el id numérico
+      const idNum = parseInt(String(su.sobra_id).replace(/^S/, ''), 10);
+      const info = sobrasMap[idNum];
       if (info) plan.sobras_info[su.sobra_id] = info;
     });
   }
