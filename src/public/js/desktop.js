@@ -462,11 +462,11 @@ function filaPiezaEditable(tbody, n = '', l = '', a = '', cant = '1', rota = tru
     setTimeout(() => { const o = sel.options[sel.selectedIndex]; if (o && o.dataset.color) sel.style.backgroundColor = o.dataset.color + '33'; }, 0);
     return sel;
   };
-  const mkCantoSel = (grupo, canto) => {
+  const mkCantoSel = (lado, canto) => {
     const td = document.createElement('td'); td.style.padding = '2px 1px';
     const sel = document.createElement('select');
     sel.className = 'mp-canto'; sel.style.width = '110px'; sel.style.fontSize = '11px';
-    sel.dataset.grupo = grupo;
+    sel.dataset.lado = lado;
     const o0 = document.createElement('option'); o0.value = ''; o0.dataset.mm = ''; o0.dataset.color = ''; o0.textContent = '—';
     sel.appendChild(o0);
     muePaletaCantos.forEach((pc, i) => {
@@ -498,11 +498,13 @@ function filaPiezaEditable(tbody, n = '', l = '', a = '', cant = '1', rota = tru
   const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = rota !== false; chk.style.width = 'auto'; chk.className = 'mp-rota';
   tdc.appendChild(chk); tr.appendChild(tdc);
 
-  // 4 cantos: dropdowns que referencian muePaletaCantos
-  const an = (cantos || []).filter((x) => x.grupo === 'ancho');
-  const la = (cantos || []).filter((x) => x.grupo === 'largo');
-  const ranuras = [['ancho', an[0]], ['ancho', an[1]], ['largo', la[0]], ['largo', la[1]]];
-  ranuras.forEach(([grupo, c]) => mkCantoSel(grupo, c));
+  // 4 cantos: dropdowns que referencian muePaletaCantos, orden: sup, inf, izq, der
+  const sup = (cantos || []).find((x) => x.lado === 'superior');
+  const inf = (cantos || []).find((x) => x.lado === 'inferior');
+  const izq = (cantos || []).find((x) => x.lado === 'izquierda');
+  const der = (cantos || []).find((x) => x.lado === 'derecha');
+  mkCantoSel('superior', sup); mkCantoSel('inferior', inf);
+  mkCantoSel('izquierda', izq); mkCantoSel('derecha', der);
 
   // Botón eliminar
   const tdx = document.createElement('td'); const x = document.createElement('button');
@@ -520,7 +522,7 @@ function leerPiezasMueble() {
       const val = s.value;
       if (!val) return;
       const [filo, mmStr] = val.split('|');
-      if (filo) cantos.push({ grupo: s.dataset.grupo, filo, mm: parseFloat(mmStr) || 1 });
+      if (filo) cantos.push({ lado: s.dataset.lado, filo, mm: parseFloat(mmStr) || 1 });
     });
     const selMat = tr.querySelector('select.mp-material');
     return {
@@ -873,7 +875,7 @@ function refrescarDropdownsPiezas() {
     });
   });
   document.querySelectorAll('#mue-piezas select.mp-canto').forEach((sel) => {
-    const grupo = sel.dataset.grupo;
+    const lado = sel.dataset.lado;
     const curVal = sel.value;
     sel.innerHTML = '<option value="">—</option>';
     muePaletaCantos.forEach((pc) => {
@@ -996,11 +998,12 @@ g('o-mueble-add').addEventListener('click', () => {
   renderMueblesCargados();
 });
 
-// Medida de CORTE de una pieza = medida final menos los cantos (amarillo resta ancho, verde resta largo).
+// Medida de CORTE de una pieza = medida final menos los filos.
+// superior+inferior → restan del ANCHO, izquierda+derecha → restan del LARGO.
 function cortePieza(p) {
   const cantos = p.cantos || [];
-  const ra = cantos.filter((x) => x.grupo === 'ancho').reduce((a, x) => a + (Number(x.mm) || 0), 0);
-  const rl = cantos.filter((x) => x.grupo === 'largo').reduce((a, x) => a + (Number(x.mm) || 0), 0);
+  const ra = cantos.filter((x) => x.lado === 'superior' || x.lado === 'inferior').reduce((a, x) => a + (Number(x.mm) || 0), 0);
+  const rl = cantos.filter((x) => x.lado === 'izquierda' || x.lado === 'derecha').reduce((a, x) => a + (Number(x.mm) || 0), 0);
   return { largo: Math.round((Number(p.largo) - rl) * 10) / 10, ancho: Math.round((Number(p.ancho) - ra) * 10) / 10 };
 }
 

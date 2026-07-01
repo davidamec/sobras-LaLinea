@@ -20,8 +20,10 @@ function parsePolyboard(rows) {
     const largo = num(4) * 10, ancho = num(5) * 10; // cm -> mm (medida final)
     if (!(largo > 0) || !(ancho > 0)) continue;
     const cantos = [];
-    [[10, 11], [12, 13]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ grupo: 'ancho', filo: f, mm: num(mi) * 10 }); });
-    [[14, 15], [16, 17]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ grupo: 'largo', filo: f, mm: num(mi) * 10 }); });
+    [[10, 11]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ lado: 'superior', filo: f, mm: num(mi) * 10 }); });
+    [[12, 13]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ lado: 'inferior', filo: f, mm: num(mi) * 10 }); });
+    [[14, 15]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ lado: 'izquierda', filo: f, mm: num(mi) * 10 }); });
+    [[16, 17]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ lado: 'derecha', filo: f, mm: num(mi) * 10 }); });
     piezas.push({
       nombre: c(3) || 'pieza',
       largo: Math.round(largo * 10) / 10,
@@ -63,7 +65,7 @@ async function mapearMateriales(piezas) {
 }
 
 const cantoSchema = z.object({
-  grupo: z.enum(['largo', 'ancho']),
+  lado: z.enum(['superior', 'inferior', 'izquierda', 'derecha']),
   filo: z.string().max(80),
   mm: z.coerce.number().min(0),
 });

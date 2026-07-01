@@ -279,15 +279,16 @@ function dibujarCantosPieza(svg, p, x, y, w, h) {
   const mapa = window.CANTOS_OPT || {};
   const cantos = mapa[p.pieza] || mapa[String(p.pieza).replace(/-\d+$/, '')];
   if (!cantos || !cantos.length) return;
-  const anchoFilos = cantos.filter((c) => c.grupo === 'ancho').map((c) => c.filo);
-  const largoFilos = cantos.filter((c) => c.grupo === 'largo').map((c) => c.filo);
-  // grupo 'ancho' (canto largo, ámbar) va en los bordes LARGOS; grupo 'largo' (verde) en los CORTOS.
-  const bordesLargos = p.rotada ? ['L', 'R'] : ['T', 'B'];
-  const bordesCortos = p.rotada ? ['T', 'B'] : ['L', 'R'];
+  // Mapeo directo: cada lado a su borde en el SVG
   const marcas = [];
-  anchoFilos.forEach((f, i) => { if (bordesLargos[i]) marcas.push([bordesLargos[i], f, '#d4a017']); });
-  largoFilos.forEach((f, i) => { if (bordesCortos[i]) marcas.push([bordesCortos[i], f, '#2faf5e']); });
-  marcas.forEach(([edge, filo, color]) => {
+  cantos.forEach((c) => {
+    if (c.lado === 'superior') marcas.push(['T', c.filo]);
+    else if (c.lado === 'inferior') marcas.push(['B', c.filo]);
+    else if (c.lado === 'izquierda') marcas.push(['L', c.filo]);
+    else if (c.lado === 'derecha') marcas.push(['R', c.filo]);
+  });
+  marcas.forEach(([edge, filo]) => {
+    const color = edge === 'T' || edge === 'B' ? '#d4a017' : '#2faf5e';
     const ln = document.createElementNS(NS, 'line'); ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', 2.5);
     let x1, y1, x2, y2, tx, ty, anchor = 'middle';
     if (edge === 'T') { x1 = x; y1 = y + 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + 9; }

@@ -20,8 +20,10 @@
 #tbl-mue-piezas { width: max-content !important; }
 #mue-piezas input { box-sizing: border-box; font-size: 12px; }
 #tbl-mue-piezas th { font-size: 11px; white-space: nowrap; }
-#tbl-mue-piezas th.cg-largo { color: #d4a017; }
-#tbl-mue-piezas th.cg-ancho { color: #2faf5e; }
+#tbl-mue-piezas th.cg-sup { color: #d4a017; }
+#tbl-mue-piezas th.cg-inf { color: #d4a017; }
+#tbl-mue-piezas th.cg-izq { color: #2faf5e; }
+#tbl-mue-piezas th.cg-der { color: #2faf5e; }
 #tbl-mue-piezas th.cg-material { color: #60a5fa; }
 #mue-piezas td { padding: 4px 2px; }
 
