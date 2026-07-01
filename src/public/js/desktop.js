@@ -1087,6 +1087,17 @@ function editarMuebleForm(m) {
   const d = (m.datos && typeof m.datos === 'object') ? m.datos : {};
   muePaletaMats = d.materiales || [];
   muePaletaCantos = d.cantos || [];
+  // Migrar cantos viejos (grupo:'ancho'/'largo') al nuevo formato (lado) si existen.
+  // Orden viejo: ancho(0)→superior, ancho(1)→inferior, largo(0)→izquierda, largo(1)→derecha
+  if (m.piezas) m.piezas.forEach((p) => {
+    if (p.cantos) {
+      let sup = 0, largo = 0;
+      p.cantos.forEach((c) => {
+        if (c.grupo === 'ancho') { c.lado = sup === 0 ? 'superior' : 'inferior'; sup++; delete c.grupo; }
+        else if (c.grupo === 'largo') { c.lado = largo === 0 ? 'izquierda' : 'derecha'; largo++; delete c.grupo; }
+      });
+    }
+  });
   // Si no hay paleta guardada, reconstruir desde las piezas (importados)
   if (!muePaletaMats.length && !muePaletaCantos.length && m.piezas && m.piezas.length) {
     const matUnicos = new Map(), cantoUnicos = new Map();
