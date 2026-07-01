@@ -1443,6 +1443,7 @@ async function cargarOrdenes() {
         '<td>' + est + '</td>' +
         '<td>' +
         '<button class="ghost mini ver-orden" data-id="' + o.id + '">Ver</button> ' +
+        '<button class="ghost mini imprimir-orden" data-id="' + o.id + '">🖨️</button> ' +
         (o.estado === 'pendiente'
           ? '<button class="ghost mini confirmar-orden" data-id="' + o.id + '">✓ Confirmar</button> ' +
             '<button class="ghost mini danger cancelar-orden" data-id="' + o.id + '">✕</button>'
@@ -1453,6 +1454,9 @@ async function cargarOrdenes() {
     cont.innerHTML = html;
 
     cont.querySelectorAll('.ver-orden').forEach((b) => b.addEventListener('click', () => verOrden(parseInt(b.dataset.id))));
+    cont.querySelectorAll('.imprimir-orden').forEach((b) => b.addEventListener('click', () => {
+      window.open('/api/ordenes/' + b.dataset.id + '/imprimir', '_blank');
+    }));
     cont.querySelectorAll('.confirmar-orden').forEach((b) => b.addEventListener('click', () => mostrarChecklist(parseInt(b.dataset.id))));
     cont.querySelectorAll('.cancelar-orden').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('¿Cancelar esta orden? Las sobras volverán a disponibles.')) return;
