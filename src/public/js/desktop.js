@@ -1403,6 +1403,7 @@ async function guardarOrdenCorte() {
     plan: plan,
     sobras_ids: sobras_ids,
     piezas: plan.colocaciones.map((c) => ({ nombre: c.pieza, w: c.w, h: c.h, sobra_id: c.sobra_id })),
+    cantos_piezas: window.CANTOS_OPT || {},
   }));
 
   try {
@@ -1471,6 +1472,8 @@ async function verOrden(id) {
   const orden = await API.orden(id);
   if (!orden || !orden.datos || !orden.datos.plan) return toast('No se puede mostrar esta orden');
   const plan = orden.datos.plan;
+  // Cargar cantos guardados
+  if (orden.datos.cantos_piezas) window.CANTOS_OPT = orden.datos.cantos_piezas;
   subOpt = 'nuevo'; renderSubOpt();
   const cont = g('plan'); cont.innerHTML = '';
   const planDiv = document.createElement('div'); cont.appendChild(planDiv);

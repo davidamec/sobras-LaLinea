@@ -399,10 +399,11 @@ window.dibujarPlan = function (plan, cont, opts) {
     piezas.forEach((p) => {
       const x = p.x * scale, y = p.y * scale, w = p.w * scale, h = p.h * scale;
       rect('pieza', x, y, w, h);
-      // Nombre + medida centrados en el recuadro (no sobre los bordes con canto).
+      // Nombre + medida centrados en el recuadro (solo nombre de la pieza, sin el mueble)
       const cx = x + w / 2, cy = y + h / 2;
-      const maxCh = Math.max(4, Math.floor(w / 5.5));
-      const disp = p.pieza.length > maxCh ? (p.pieza.slice(0, maxCh - 1) + '…') : p.pieza;
+      var disp = p.pieza.indexOf('·') !== -1 ? p.pieza.split('·').slice(1).join('·') : p.pieza;
+      const maxCh = Math.max(4, Math.floor(w / (light ? 3 : 5.5)));
+      disp = disp.length > maxCh ? (disp.slice(0, maxCh - 1) + '…') : disp;
       const tn = document.createElementNS(NS, 'text'); tn.setAttribute('x', cx); tn.setAttribute('y', cy - (light ? 4 : 2));
       tn.setAttribute('font-size', light ? 16 : 10); tn.setAttribute('text-anchor', 'middle');
       tn.setAttribute('fill', light ? '#1a1a1a' : '#e6e8ec');

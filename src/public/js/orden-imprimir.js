@@ -27,6 +27,10 @@
         planDiv.innerHTML = '<p style="color:#c44">Error: falta dibujarPlan()</p>';
         return;
       }
+      // Inyectar cantos_piezas guardados en la orden
+      if (orden.datos.cantos_piezas) {
+        window.CANTOS_OPT = orden.datos.cantos_piezas;
+      }
       window.dibujarPlan(orden.datos.plan, planDiv, { light: true });
     })
     .catch(function () {
