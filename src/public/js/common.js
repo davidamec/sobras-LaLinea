@@ -322,7 +322,9 @@ function dibujarCantosPieza(svg, p, x, y, w, h) {
   });
 }
 // Dibuja el plan de corte (SVG). cont = contenedor.
-window.dibujarPlan = function (plan, cont) {
+window.dibujarPlan = function (plan, cont, opts) {
+  opts = opts || {};
+  var light = !!opts.light;
   cont.textContent = '';
   if (!plan.ok) {
     const d = document.createElement('div'); d.className = 'result-bad';
@@ -376,6 +378,11 @@ window.dibujarPlan = function (plan, cont) {
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
     const rect = (cls, x, y, w, h) => {
       const r = document.createElementNS(NS, 'rect'); r.setAttribute('class', cls);
+      if (light) {
+        if (cls === 'panel') { r.setAttribute('style', 'fill:#f8f9fa;stroke:#d1d5db'); }
+        else if (cls === 'pieza') { r.setAttribute('style', 'fill:#dbeafe;stroke:#3b82f6'); }
+        else if (cls === 'resto') { r.setAttribute('style', 'fill:#f3f4f6;stroke:#d1d5db'); }
+      }
       r.setAttribute('x', x); r.setAttribute('y', y); r.setAttribute('width', w); r.setAttribute('height', h);
       svg.appendChild(r);
     };
@@ -393,10 +400,12 @@ window.dibujarPlan = function (plan, cont) {
       const maxCh = Math.max(4, Math.floor(w / 5.5));
       const disp = p.pieza.length > maxCh ? (p.pieza.slice(0, maxCh - 1) + '…') : p.pieza;
       const tn = document.createElementNS(NS, 'text'); tn.setAttribute('x', cx); tn.setAttribute('y', cy - 2);
-      tn.setAttribute('font-size', 10); tn.setAttribute('text-anchor', 'middle'); tn.setAttribute('fill', '#e6e8ec');
+      tn.setAttribute('font-size', 10); tn.setAttribute('text-anchor', 'middle');
+      tn.setAttribute('fill', light ? '#1a1a1a' : '#e6e8ec');
       tn.textContent = disp; svg.appendChild(tn);
       const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', cx); t2.setAttribute('y', cy + 9);
-      t2.setAttribute('font-size', 9); t2.setAttribute('text-anchor', 'middle'); t2.setAttribute('fill', '#9aa3b2');
+      t2.setAttribute('font-size', 9); t2.setAttribute('text-anchor', 'middle');
+      t2.setAttribute('fill', light ? '#4b5563' : '#9aa3b2');
       t2.textContent = Math.round(p.w) + '×' + Math.round(p.h); svg.appendChild(t2);
       dibujarCantosPieza(svg, p, x, y, w, h);
     });
