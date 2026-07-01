@@ -13,7 +13,7 @@ echo "📦 Cargando esquema..."
 PGPASSWORD=sobras_dev psql -h db -U sobras -d sobras -f /app/db/init.sql
 
 echo "🔑 Generando hash de contraseña para David..."
-HASH=$(node /app/scripts/hash-password.js "sobras_dev" | tr -d '\n')
+HASH=$(node /app/scripts/hash-password.js "dev123" | tr -d '\n')
 PGPASSWORD=sobras_dev psql -h db -U sobras -d sobras -c \
   "INSERT INTO usuarios (usuario, password, es_admin)
    VALUES ('David', '$HASH', true)

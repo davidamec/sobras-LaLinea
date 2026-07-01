@@ -65,8 +65,8 @@ router.post('/', async (req, res) => {
     res.json({ id: ordenId, ok: true });
   } catch (e) {
     await client.query('ROLLBACK');
-    console.error('Error al guardar orden:', e);
-    res.status(500).json({ error: 'Error al guardar orden' });
+    console.error('Error al guardar orden:', e.message, e.stack);
+    res.status(500).json({ error: 'Error al guardar orden: ' + e.message });
   } finally {
     client.release();
   }

@@ -1398,11 +1398,11 @@ async function guardarOrdenCorte() {
   if (!plan || !plan.ok) return;
 
   const sobras_ids = plan.sobras_usadas.map((s) => parseInt(String(s.sobra_id).replace(/^S/, ''), 10));
-  const datos = {
+  const datos = JSON.parse(JSON.stringify({
     plan: plan,
     sobras_ids: sobras_ids,
     piezas: plan.colocaciones.map((c) => ({ nombre: c.pieza, w: c.w, h: c.h, sobra_id: c.sobra_id })),
-  };
+  }));
 
   try {
     const r = await API.guardarOrden({
