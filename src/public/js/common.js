@@ -323,6 +323,30 @@ window.dibujarPlan = function (plan, cont) {
     cap.textContent = sob.sobra_id + ' · ' + Math.round(sob.largo) + '×' + Math.round(sob.ancho) + ' mm';
     block.appendChild(cap);
 
+    // Info previa de la sobra (refilado, notas, medida útil)
+    const info = plan.sobras_info && plan.sobras_info[sob.sobra_id];
+    if (info) {
+      const infoDiv = document.createElement('div');
+      infoDiv.style.cssText = 'font-size:12px;margin:4px 0 8px;color:#b0b8c4;line-height:1.6';
+      let html = '📦 <b>' + (info.codigo || sob.sobra_id) + '</b>' +
+        ' — Medida original: ' + Math.round(info.largo_bruto) + ' × ' + Math.round(info.ancho_bruto) + ' mm';
+      if (info.por_refilar) {
+        const refs = [];
+        if (info.refilar_sup > 0) refs.push('Pasar sierra por lado superior (' + Math.round(info.largo_bruto) + ' mm) a ' + info.refilar_sup + ' mm');
+        if (info.refilar_inf > 0) refs.push('Pasar sierra por lado inferior (' + Math.round(info.largo_bruto) + ' mm) a ' + info.refilar_inf + ' mm');
+        if (info.refilar_izq > 0) refs.push('Pasar sierra por lado izquierdo (' + Math.round(info.ancho_bruto) + ' mm) a ' + info.refilar_izq + ' mm');
+        if (info.refilar_der > 0) refs.push('Pasar sierra por lado derecho (' + Math.round(info.ancho_bruto) + ' mm) a ' + info.refilar_der + ' mm');
+        if (refs.length > 0) {
+          html += '<br>⚠ <b>Refilado necesario:</b><br>' +
+            refs.map((r) => '&nbsp;&nbsp;• ' + r).join('<br>');
+        }
+      }
+      if (info.nota_estado) html += '<br>📝 <b>Nota:</b> ' + info.nota_estado;
+      html += '<br>✅ <b>Medida útil para corte:</b> ' + Math.round(info.largo_util) + ' × ' + Math.round(info.ancho_util) + ' mm';
+      infoDiv.innerHTML = html;
+      block.appendChild(infoDiv);
+    }
+
     const svg = document.createElementNS(NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('width', W); svg.setAttribute('height', H);
     const rect = (cls, x, y, w, h) => {
