@@ -302,26 +302,21 @@ function dibujarCantosPieza(svg, p, x, y, w, h, light) {
   const rotada = h > w;
   const marcas = [];
   cantos.forEach((c) => {
-    // Sup/Inf = bordes del ancho, Izq/Der = bordes del largo
-    // No rotada: SVG horizontal(T,B)=largo, vertical(L,R)=ancho
-    // Rotada:    SVG horizontal(T,B)=ancho, vertical(L,R)=largo
     if (rotada) {
-      if (c.lado === 'superior') marcas.push({edge:'T', filo:c.filo, tipo:'sup'});
-      else if (c.lado === 'inferior') marcas.push({edge:'B', filo:c.filo, tipo:'inf'});
-      else if (c.lado === 'izquierda') marcas.push({edge:'L', filo:c.filo, tipo:'izq'});
-      else if (c.lado === 'derecha') marcas.push({edge:'R', filo:c.filo, tipo:'der'});
+      if (c.lado === 'superior') marcas.push({edge:'T', filo:c.filo});
+      else if (c.lado === 'inferior') marcas.push({edge:'B', filo:c.filo});
+      else if (c.lado === 'izquierda') marcas.push({edge:'L', filo:c.filo});
+      else if (c.lado === 'derecha') marcas.push({edge:'R', filo:c.filo});
     } else {
-      if (c.lado === 'superior') marcas.push({edge:'L', filo:c.filo, tipo:'sup'});
-      else if (c.lado === 'inferior') marcas.push({edge:'R', filo:c.filo, tipo:'inf'});
-      else if (c.lado === 'izquierda') marcas.push({edge:'T', filo:c.filo, tipo:'izq'});
-      else if (c.lado === 'derecha') marcas.push({edge:'B', filo:c.filo, tipo:'der'});
+      if (c.lado === 'superior') marcas.push({edge:'L', filo:c.filo});
+      else if (c.lado === 'inferior') marcas.push({edge:'R', filo:c.filo});
+      else if (c.lado === 'izquierda') marcas.push({edge:'T', filo:c.filo});
+      else if (c.lado === 'derecha') marcas.push({edge:'B', filo:c.filo});
     }
   });
-  marcas.forEach(({edge, filo, tipo}) => {
-    // Color por tipo de canto: sup/inf = amarillo, izq/der = verde (siempre igual)
-    const colorAmarillo = light ? '#b8860b' : '#d4a017';
-    const colorVerde = light ? '#047857' : '#2faf5e';
-    const color = (tipo === 'sup' || tipo === 'inf') ? colorAmarillo : colorVerde;
+  marcas.forEach(({edge, filo}) => {
+    // Un solo color para todos los cantos
+    const color = light ? '#4b5563' : '#d4a017';
     const fs = light ? 10 : 7;
     const sw = light ? 3 : 2.5;
     const ln = document.createElementNS(NS, 'line'); ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', sw);
