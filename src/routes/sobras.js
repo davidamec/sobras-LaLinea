@@ -10,7 +10,7 @@ const sobraSchema = z.object({
   largo: z.coerce.number().positive(),
   ancho: z.coerce.number().positive(),
   cantidad: z.coerce.number().int().positive().default(1),
-  estado: z.enum(['disponible', 'bloqueada']).default('disponible'),
+  estado: z.enum(['disponible', 'bloqueada', 'reservada', 'utilizada']).default('disponible'),
   motivo: z.string().max(200).nullish(),
   por_refilar: z.coerce.boolean().default(false),
   refilar_izq: z.coerce.number().min(0).default(0),
@@ -100,7 +100,7 @@ const patchSchema = z.object({
   largo: z.coerce.number().positive().optional(),
   ancho: z.coerce.number().positive().optional(),
   cantidad: z.coerce.number().int().positive().optional(),
-  estado: z.enum(['disponible', 'bloqueada']).optional(),
+  estado: z.enum(['disponible', 'bloqueada', 'reservada', 'utilizada']).optional(),
   material_id: z.coerce.number().int().positive().optional(),
 });
 router.patch('/:id', async (req, res) => {
