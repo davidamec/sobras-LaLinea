@@ -293,12 +293,11 @@ function abreviarFilo(f) {
   return (parts.length > 1 ? parts[parts.length - 1] : s).slice(0, 6);
 }
 // Dibuja marcas de canto en los bordes de una pieza colocada en el plan.
-function dibujarCantosPieza(svg, p, x, y, w, h) {
+function dibujarCantosPieza(svg, p, x, y, w, h, light) {
   const NS = 'http://www.w3.org/2000/svg';
   const mapa = window.CANTOS_OPT || {};
   const cantos = mapa[p.pieza] || mapa[String(p.pieza).replace(/-\d+$/, '')];
   if (!cantos || !cantos.length) return;
-  // Mapeo directo: cada lado a su borde en el SVG
   const marcas = [];
   cantos.forEach((c) => {
     if (c.lado === 'superior') marcas.push(['T', c.filo]);
@@ -307,18 +306,22 @@ function dibujarCantosPieza(svg, p, x, y, w, h) {
     else if (c.lado === 'derecha') marcas.push(['R', c.filo]);
   });
   marcas.forEach(([edge, filo]) => {
-    const color = edge === 'T' || edge === 'B' ? '#d4a017' : '#2faf5e';
-    const ln = document.createElementNS(NS, 'line'); ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', 2.5);
+    const colorTb = light ? '#b8860b' : '#d4a017';
+    const colorLr = light ? '#047857' : '#2faf5e';
+    const color = edge === 'T' || edge === 'B' ? colorTb : colorLr;
+    const fs = light ? 10 : 7;
+    const sw = light ? 3 : 2.5;
+    const ln = document.createElementNS(NS, 'line'); ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', sw);
     let x1, y1, x2, y2, tx, ty, anchor = 'middle';
-    if (edge === 'T') { x1 = x; y1 = y + 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + 9; }
-    else if (edge === 'B') { x1 = x; y1 = y + h - 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + h - 3; }
-    else if (edge === 'L') { x1 = x + 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x + 3; ty = y + h / 2; anchor = 'start'; }
-    else { x1 = x + w - 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x + w - 3; ty = y + h / 2; anchor = 'end'; }
+    if (edge === 'T') { x1 = x; y1 = y + 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + (light ? 12 : 9); }
+    else if (edge === 'B') { x1 = x; y1 = y + h - 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + h - (light ? 3 : 3); }
+    else if (edge === 'L') { x1 = x + 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x + (light ? 5 : 3); ty = y + h / 2; anchor = 'start'; }
+    else { x1 = x + w - 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x + w - (light ? 5 : 3); ty = y + h / 2; anchor = 'end'; }
     ln.setAttribute('x1', x1); ln.setAttribute('y1', y1); ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
     svg.appendChild(ln);
     const t = document.createElementNS(NS, 'text'); t.setAttribute('x', tx); t.setAttribute('y', ty);
-    t.setAttribute('font-size', 7); t.setAttribute('fill', color); t.setAttribute('text-anchor', anchor);
-    t.textContent = abreviarFilo(filo); svg.appendChild(t);
+    t.setAttribute('font-size', fs); t.setAttribute('fill', color); t.setAttribute('text-anchor', anchor);
+    t.textContent = filo; svg.appendChild(t);
   });
 }
 // Dibuja el plan de corte (SVG). cont = contenedor.
@@ -339,7 +342,7 @@ window.dibujarPlan = function (plan, cont, opts) {
   plan.sobras_usadas.forEach((sob) => {
     const piezas = plan.colocaciones.filter((c) => c.sobra_id === sob.sobra_id);
     const restos = plan.restos.filter((r) => r.sobra_id === sob.sobra_id);
-    const W = 360, scale = W / sob.largo, H = sob.ancho * scale;
+    const W = light ? 720 : 360, scale = W / sob.largo, H = sob.ancho * scale;
     const block = document.createElement('div'); block.className = 'plan-sobra';
     const cap = document.createElement('div'); cap.className = 'cap';
     cap.textContent = sob.sobra_id + ' · ' + Math.round(sob.largo) + '×' + Math.round(sob.ancho) + ' mm';
@@ -400,15 +403,15 @@ window.dibujarPlan = function (plan, cont, opts) {
       const cx = x + w / 2, cy = y + h / 2;
       const maxCh = Math.max(4, Math.floor(w / 5.5));
       const disp = p.pieza.length > maxCh ? (p.pieza.slice(0, maxCh - 1) + '…') : p.pieza;
-      const tn = document.createElementNS(NS, 'text'); tn.setAttribute('x', cx); tn.setAttribute('y', cy - 2);
-      tn.setAttribute('font-size', 10); tn.setAttribute('text-anchor', 'middle');
+      const tn = document.createElementNS(NS, 'text'); tn.setAttribute('x', cx); tn.setAttribute('y', cy - (light ? 4 : 2));
+      tn.setAttribute('font-size', light ? 16 : 10); tn.setAttribute('text-anchor', 'middle');
       tn.setAttribute('fill', light ? '#1a1a1a' : '#e6e8ec');
       tn.textContent = disp; svg.appendChild(tn);
-      const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', cx); t2.setAttribute('y', cy + 9);
-      t2.setAttribute('font-size', 9); t2.setAttribute('text-anchor', 'middle');
+      const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', cx); t2.setAttribute('y', cy + (light ? 14 : 9));
+      t2.setAttribute('font-size', light ? 14 : 9); t2.setAttribute('text-anchor', 'middle');
       t2.setAttribute('fill', light ? '#4b5563' : '#9aa3b2');
       t2.textContent = Math.round(p.w) + '×' + Math.round(p.h); svg.appendChild(t2);
-      dibujarCantosPieza(svg, p, x, y, w, h);
+      dibujarCantosPieza(svg, p, x, y, w, h, light);
     });
 
     // Líneas de corte numeradas (secuencia guillotina).
