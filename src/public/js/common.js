@@ -328,9 +328,10 @@ window.dibujarPlan = function (plan, cont) {
     if (info) {
       const infoDiv = document.createElement('div');
       infoDiv.style.cssText = 'font-size:12px;margin:4px 0 8px;color:#b0b8c4;line-height:1.6';
-      let html = '📦 <b>' + (info.codigo || sob.sobra_id) + '</b>' +
-        ' — Medida original: ' + Math.round(info.largo_bruto) + ' × ' + Math.round(info.ancho_bruto) + ' mm';
+      let html = '';
       if (info.por_refilar) {
+        html += '📦 <b>' + (info.codigo || sob.sobra_id) + '</b>' +
+          ' — Medida original: ' + Math.round(info.largo_bruto) + ' × ' + Math.round(info.ancho_bruto) + ' mm';
         const refs = [];
         if (info.refilar_sup > 0) refs.push('Pasar sierra por lado superior (' + Math.round(info.largo_bruto) + ' mm) a ' + info.refilar_sup + ' mm');
         if (info.refilar_inf > 0) refs.push('Pasar sierra por lado inferior (' + Math.round(info.largo_bruto) + ' mm) a ' + info.refilar_inf + ' mm');
@@ -340,9 +341,13 @@ window.dibujarPlan = function (plan, cont) {
           html += '<br>⚠ <b>Refilado necesario:</b><br>' +
             refs.map((r) => '&nbsp;&nbsp;• ' + r).join('<br>');
         }
+        if (info.nota_estado) html += '<br>📝 <b>Nota:</b> ' + info.nota_estado;
+        html += '<br>✅ <b>Medida útil para corte:</b> ' + Math.round(info.largo_util) + ' × ' + Math.round(info.ancho_util) + ' mm';
+      } else {
+        html += '📦 <b>' + (info.codigo || sob.sobra_id) + '</b>' +
+          ' — Medida útil: ' + Math.round(info.largo_util) + ' × ' + Math.round(info.ancho_util) + ' mm';
+        if (info.nota_estado) html += ' · 📝 ' + info.nota_estado;
       }
-      if (info.nota_estado) html += '<br>📝 <b>Nota:</b> ' + info.nota_estado;
-      html += '<br>✅ <b>Medida útil para corte:</b> ' + Math.round(info.largo_util) + ' × ' + Math.round(info.ancho_util) + ' mm';
       infoDiv.innerHTML = html;
       block.appendChild(infoDiv);
     }
