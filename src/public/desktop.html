@@ -17,7 +17,7 @@
 
 <div class="wrap">
   <div class="tabs">
-    <button id="tab-opt" class="active">Optimizar cortes</button>
+    <button id="tab-opt" class="active">Cortes</button>
     <button id="tab-inv">Inventario</button>
     <button id="tab-mat">Material</button>
     <button id="tab-mar">Marcas</button>
@@ -27,6 +27,11 @@
 
   <!-- OPTIMIZAR -->
   <div id="sec-opt">
+    <div style="display:flex;gap:8px;margin-bottom:12px" id="sub-opt-tabs">
+      <button id="sub-opt-nuevo" class="active" style="font-size:13px;padding:4px 12px">Nuevo corte</button>
+      <button id="sub-opt-ordenes" style="font-size:13px;padding:4px 12px">Órdenes de corte</button>
+    </div>
+    <div id="sub-opt-nuevo-view">
     <div class="grid2">
       <div class="card">
         <h2>Diseño a cortar</h2>
@@ -55,6 +60,13 @@
         <div id="plan"><p class="muted">Elige material, define las piezas y pulsa Optimizar.</p></div>
       </div>
     </div>
+    </div>
+    <div id="sub-opt-ordenes-view" class="hide">
+      <div class="card">
+        <h2>Órdenes de corte</h2>
+        <div id="ordenes-lista"><p class="muted">No hay órdenes guardadas.</p></div>
+      </div>
+    </div>
   </div>
 
   <!-- INVENTARIO (Sobras / Tableros / Costos) -->
@@ -63,6 +75,7 @@
       <button id="sub-sob" class="active">Sobras</button>
       <button id="sub-tab">Tableros</button>
       <button id="sub-cos">Costos</button>
+      <button id="sub-uti">Utilizadas</button>
     </div>
 
   <!-- INVENTARIO DE SOBRAS -->
@@ -83,7 +96,7 @@
         <div class="row">
           <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
           <div><label for="estado">Estado</label>
-            <select id="estado"><option value="disponible">Disponible</option><option value="bloqueada">Bloqueada</option></select></div>
+            <select id="estado"><option value="disponible">Disponible</option><option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option><option value="utilizada">Utilizada</option></select></div>
         </div>
         <label style="margin-top:12px"><input type="checkbox" id="por_refilar" style="width:auto;margin-right:6px">Necesita refilado</label>
         <div id="refilado-box" class="refilado-box hide">
@@ -128,7 +141,7 @@
           <div><label for="f-material">Material</label><select id="f-material"><option value="">Todos</option></select></div>
           <div><label for="f-estado">Estado</label><select id="f-estado">
             <option value="">Todos</option><option value="disponible">Disponible</option>
-            <option value="bloqueada">Bloqueada</option></select></div>
+            <option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option><option value="utilizada">Utilizada</option></select></div>
         </div>
         <div style="display:flex;gap:8px;align-items:center;margin:10px 0 4px;flex-wrap:wrap">
           <input id="et-num" type="number" value="20" min="1" style="width:70px">
@@ -215,6 +228,14 @@
         <div id="cos-pie" style="display:flex;justify-content:center"></div>
         <div id="cos-leyenda" style="margin-top:10px;font-size:13px"></div>
       </div>
+    </div>
+  </div>
+  <div id="sec-uti" class="hide">
+    <div class="card">
+      <h2>Sobras utilizadas</h2>
+      <p class="muted" style="margin-bottom:10px">Sobras que ya fueron usadas en cortes confirmados. Puedes reactivarlas.</p>
+      <table><thead><tr><th>Código</th><th>Material</th><th>Medida</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="uti-lista"></tbody></table>
     </div>
   </div>
   </div><!-- /sec-inv -->

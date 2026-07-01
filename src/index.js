@@ -14,6 +14,7 @@ const optimizarRoutes = require('./routes/optimizar');
 const materialesRoutes = require('./routes/materiales');
 const marcasRoutes = require('./routes/marcas');
 const mueblesRoutes = require('./routes/muebles');
+const ordenesRoutes = require('./routes/ordenes');
 const sesionesRoutes = require('./routes/sesiones');
 const tablerosRoutes = require('./routes/tableros');
 const etiquetasRoutes = require('./routes/etiquetas');
@@ -81,6 +82,7 @@ app.use('/api/optimizar', optimizarRoutes);
 app.use('/api/materiales', materialesRoutes);
 app.use('/api/marcas', marcasRoutes);
 app.use('/api/muebles', mueblesRoutes);
+app.use('/api/ordenes', ordenesRoutes);
 app.use('/api/sesiones', sesionesRoutes);
 app.use('/api/config', configRoutes);
 

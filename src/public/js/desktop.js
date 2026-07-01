@@ -6,12 +6,22 @@ const editId = { mat: null, sob: null, tab: null, mar: null };
 // ---- Navegación ----
 const SECCIONES = ['opt', 'inv', 'mat', 'mar', 'mue', 'aj'];
 let subInv = 'sob'; // sub-pestaña activa dentro de Inventario
+let subOpt = 'nuevo'; // sub-pestaña activa dentro de Cortes
+function renderSubOpt() {
+  g('sub-opt-nuevo-view').classList.toggle('hide', subOpt !== 'nuevo');
+  g('sub-opt-ordenes-view').classList.toggle('hide', subOpt !== 'ordenes');
+  g('sub-opt-nuevo').classList.toggle('active', subOpt === 'nuevo');
+  g('sub-opt-ordenes').classList.toggle('active', subOpt === 'ordenes');
+  if (subOpt === 'ordenes') cargarOrdenes();
+}
+g('sub-opt-nuevo').addEventListener('click', () => { subOpt = 'nuevo'; renderSubOpt(); });
+g('sub-opt-ordenes').addEventListener('click', () => { subOpt = 'ordenes'; renderSubOpt(); });
 function ver(s) {
   SECCIONES.forEach((x) => {
     g('sec-' + x).classList.toggle('hide', x !== s);
     g('tab-' + x).classList.toggle('active', x === s);
   });
-  if (s === 'opt') { cargarMaterialesOpt(); cargarMueblesOpt(); }
+  if (s === 'opt') { cargarMaterialesOpt(); cargarMueblesOpt(); subOpt = 'nuevo'; renderSubOpt(); }
   if (s === 'inv') verInv(subInv);
   if (s === 'mat') { llenarSelectMarca(g('m-marca'), g('m-marca').value); cargarMateriales(); }
   if (s === 'mar') cargarMarcas();
@@ -22,15 +32,16 @@ function ver(s) {
 // Sub-navegación dentro de Inventario: Sobras / Tableros / Costos.
 function verInv(sub) {
   subInv = sub;
-  ['sob', 'tab', 'cos'].forEach((x) => {
+  ['sob', 'tab', 'cos', 'uti'].forEach((x) => {
     g('sec-' + x).classList.toggle('hide', x !== sub);
     g('sub-' + x).classList.toggle('active', x === sub);
   });
   if (sub === 'sob') { refrescarMateriales(); cargarInv(); aplicarModoIngreso(); }
   if (sub === 'tab') { refrescarMateriales(); cargarTableros(); }
   if (sub === 'cos') cargarCostos();
+  if (sub === 'uti') { refrescarMateriales(); cargarSobrasUtilizadas(); }
 }
-['sob', 'tab', 'cos'].forEach((x) => g('sub-' + x).addEventListener('click', () => verInv(x)));
+['sob', 'tab', 'cos', 'uti'].forEach((x) => g('sub-' + x).addEventListener('click', () => verInv(x)));
 SECCIONES.forEach((x) => g('tab-' + x).addEventListener('click', () => ver(x)));
 g('salir').addEventListener('click', () => API.logout());
 
@@ -590,6 +601,15 @@ g('btn-opt').addEventListener('click', async () => {
     linea('✗ ' + (plan.error || 'sin solución'), 'err');
   }
   dibujarPlan(plan, planDiv);
+  // Guardar el plan actual para poder generar orden
+  window.planActual = { plan, material_id, mat };
+  if (plan.ok) {
+    const btnGuardar = document.createElement('button');
+    btnGuardar.textContent = '💾 Guardar orden de corte';
+    btnGuardar.style.cssText = 'margin-top:12px;width:100%';
+    btnGuardar.addEventListener('click', () => guardarOrdenCorte());
+    cont.appendChild(btnGuardar);
+  }
 });
 
 // ===== MARCAS =====
@@ -1370,3 +1390,157 @@ resetMuebleForm();
 cargarMaterialesOpt();
 cargarMueblesOpt();
 addPieza();
+
+// ===== ÓRDENES DE CORTE =====
+
+async function guardarOrdenCorte() {
+  const { plan, material_id, mat } = window.planActual || {};
+  if (!plan || !plan.ok) return;
+
+  const sobras_ids = plan.sobras_usadas.map((s) => parseInt(String(s.sobra_id).replace(/^S/, ''), 10));
+  const datos = {
+    plan: plan,
+    sobras_ids: sobras_ids,
+    piezas: plan.colocaciones.map((c) => ({ nombre: c.pieza, w: c.w, h: c.h, sobra_id: c.sobra_id })),
+  };
+
+  try {
+    const r = await API.guardarOrden({
+      material_id,
+      nombre_material: mat ? mat.nombre : '',
+      aprovechamiento_pct: plan.aprovechamiento_pct,
+      sobras_usadas: plan.sobras_usadas.length,
+      sobras_ids,
+      datos,
+    });
+    if (r && r.ok) {
+      toast('Orden de corte N°' + r.id + ' guardada ✓');
+    } else {
+      toast((r && r.error) || 'Error al guardar orden');
+    }
+  } catch (e) {
+    toast('Error de conexión al guardar orden');
+  }
+}
+
+async function cargarOrdenes() {
+  const cont = g('ordenes-lista');
+  cont.innerHTML = '<p class="muted">Cargando…</p>';
+  try {
+    const ords = await API.ordenes();
+    if (!ords.length) { cont.innerHTML = '<p class="muted">No hay órdenes guardadas.</p>'; return; }
+    let html = '<table><thead><tr><th>N°</th><th>Fecha</th><th>Material</th><th>Aprov.</th><th>Sobras</th><th>Estado</th><th></th></tr></thead><tbody>';
+    ords.forEach((o) => {
+      const fecha = new Date(o.created_at).toLocaleDateString('es-EC');
+      const est = o.estado === 'completado' ? '<span style="color:#34d399">✓ Completado</span>' : '<span style="color:#f59e0b">⏳ Pendiente</span>';
+      html += '<tr>' +
+        '<td>' + o.id + '</td>' +
+        '<td>' + fecha + '</td>' +
+        '<td>' + o.nombre_material + '</td>' +
+        '<td>' + o.aprovechamiento_pct + '%</td>' +
+        '<td>' + o.sobras_usadas + '</td>' +
+        '<td>' + est + '</td>' +
+        '<td>' +
+        '<button class="ghost mini ver-orden" data-id="' + o.id + '">Ver</button> ' +
+        (o.estado === 'pendiente'
+          ? '<button class="ghost mini confirmar-orden" data-id="' + o.id + '">✓ Confirmar</button> ' +
+            '<button class="ghost mini danger cancelar-orden" data-id="' + o.id + '">✕</button>'
+          : '') +
+        '</td></tr>';
+    });
+    html += '</tbody></table>';
+    cont.innerHTML = html;
+
+    cont.querySelectorAll('.ver-orden').forEach((b) => b.addEventListener('click', () => verOrden(parseInt(b.dataset.id))));
+    cont.querySelectorAll('.confirmar-orden').forEach((b) => b.addEventListener('click', () => mostrarChecklist(parseInt(b.dataset.id))));
+    cont.querySelectorAll('.cancelar-orden').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('¿Cancelar esta orden? Las sobras volverán a disponibles.')) return;
+      const r = await API.cancelarOrden(parseInt(b.dataset.id));
+      if (r && r.ok) { toast('Orden cancelada'); cargarOrdenes(); }
+      else toast((r && r.error) || 'Error al cancelar');
+    }));
+  } catch (e) { cont.innerHTML = '<p class="muted">Error al cargar órdenes</p>'; }
+}
+
+async function verOrden(id) {
+  const orden = await API.orden(id);
+  if (!orden || !orden.datos || !orden.datos.plan) return toast('No se puede mostrar esta orden');
+  const plan = orden.datos.plan;
+  subOpt = 'nuevo'; renderSubOpt();
+  const cont = g('plan'); cont.innerHTML = '';
+  const planDiv = document.createElement('div'); cont.appendChild(planDiv);
+  window.dibujarPlan(plan, planDiv);
+  window.scrollTo(0, 0);
+}
+
+async function mostrarChecklist(ordenId) {
+  const orden = await API.orden(ordenId);
+  if (!orden) return toast('Orden no encontrada');
+  const datos = orden.datos;
+  const plan = datos.plan;
+  if (!plan || !plan.sobras_usadas) return toast('Datos incompletos');
+
+  const sobrasInfo = plan.sobras_info || {};
+  let html = '<div style="max-height:300px;overflow-y:auto">';
+  plan.sobras_usadas.forEach((su) => {
+    const info = sobrasInfo[su.sobra_id] || {};
+    const codigo = info.codigo || su.sobra_id;
+    const medida = Math.round(su.largo || 0) + ' × ' + Math.round(su.ancho || 0);
+    html += '<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer">' +
+      '<input type="checkbox" class="chk-sobra" value="' + parseInt(String(su.sobra_id).replace(/^S/, ''), 10) + '" checked>' +
+      '<b>' + codigo + '</b> — ' + medida + ' mm</label>';
+  });
+  html += '</div>';
+  html += '<div style="margin-top:10px">' +
+    '<button id="btn-confirmar-corte" style="margin-right:8px">Confirmar corte realizado</button>' +
+    '<button id="btn-cancelar-chk" class="ghost">Cancelar</button></div>';
+
+  const overlay = document.createElement('div');
+  overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:9999';
+  const modal = document.createElement('div');
+  modal.style.cssText = 'background:#181c25;border:1px solid #2a2f3a;border-radius:10px;padding:20px;max-width:500px;width:90%';
+  modal.innerHTML = '<h3 style="margin:0 0 12px">✅ Confirmar corte — Orden N°' + ordenId + '</h3>' +
+    '<p class="muted" style="margin-bottom:10px">Marca las sobras que <b>sí</b> se usaron en este corte:</p>' +
+    html;
+  overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+
+  document.getElementById('btn-confirmar-corte').addEventListener('click', async () => {
+    const confirmadas = [...document.querySelectorAll('.chk-sobra:checked')].map((c) => parseInt(c.value));
+    if (!confirmadas.length) { toast('Debes marcar al menos una sobra'); return; }
+    const r = await API.confirmarOrden(ordenId, confirmadas);
+    if (r && r.ok) {
+      toast('Corte confirmado ✓');
+      overlay.remove();
+      cargarOrdenes();
+    } else {
+      toast((r && r.error) || 'Error al confirmar');
+    }
+  });
+  document.getElementById('btn-cancelar-chk').addEventListener('click', () => overlay.remove());
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
+}
+
+async function cargarSobrasUtilizadas() {
+  const cont = g('uti-lista');
+  cont.innerHTML = '<tr><td colspan="5" class="muted">Cargando…</td></tr>';
+  try {
+    const sobras = await API.sobras('estado=utilizada');
+    if (!sobras.length) { cont.innerHTML = '<tr><td colspan="5" class="muted">No hay sobras utilizadas.</td></tr>'; return; }
+    cont.textContent = '';
+    sobras.forEach((s) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td><b>' + (s.codigo || '') + '</b></td>' +
+        '<td>' + (s.color || '') + ' ' + (s.grosor || '') + 'mm</td>' +
+        '<td>' + Math.round(s.largo) + ' × ' + Math.round(s.ancho) + ' mm</td>' +
+        '<td>' + s.estado + '</td>' +
+        '<td><button class="ghost mini reactivar-sobra" data-id="' + s.id + '">Reactivar</button></td>';
+      cont.appendChild(tr);
+    });
+    cont.querySelectorAll('.reactivar-sobra').forEach((b) => b.addEventListener('click', async () => {
+      const r = await API.editarSobra(parseInt(b.dataset.id), { estado: 'disponible' });
+      if (r && !r.error) { toast('Sobra reactivada ✓'); cargarSobrasUtilizadas(); }
+      else toast('Error al reactivar');
+    }));
+  } catch (e) { cont.innerHTML = '<tr><td colspan="5" class="muted">Error al cargar</td></tr>'; }
+}

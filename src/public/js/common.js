@@ -92,6 +92,25 @@ window.API = {
     return r.json();
   },
   async borrarMueble(id) { return fetch('/api/muebles/' + id, { method: 'DELETE' }); },
+
+  // ---- Órdenes de corte ----
+  async ordenes() { const r = await fetch('/api/ordenes'); return r.json(); },
+  async orden(id) { const r = await fetch('/api/ordenes/' + id); return r.json(); },
+  async guardarOrden(d) {
+    const r = await fetch('/api/ordenes', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+    return r.json();
+  },
+  async confirmarOrden(id, sobras_confirmadas) {
+    const r = await fetch('/api/ordenes/' + id + '/confirmar', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sobras_confirmadas }) });
+    return r.json();
+  },
+  async cancelarOrden(id) {
+    const r = await fetch('/api/ordenes/' + id + '/cancelar', { method: 'POST' });
+    return r.json();
+  },
+
   async importarMueble(archivo) {
     const r = await fetch('/api/muebles/importar', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ archivo }) });
