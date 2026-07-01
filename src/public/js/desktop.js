@@ -32,16 +32,17 @@ function ver(s) {
 // Sub-navegación dentro de Inventario: Sobras / Tableros / Costos.
 function verInv(sub) {
   subInv = sub;
-  ['sob', 'tab', 'cos', 'uti'].forEach((x) => {
+  ['sob', 'tab', 'res', 'uti', 'cos'].forEach((x) => {
     g('sec-' + x).classList.toggle('hide', x !== sub);
     g('sub-' + x).classList.toggle('active', x === sub);
   });
   if (sub === 'sob') { refrescarMateriales(); cargarInv(); aplicarModoIngreso(); }
   if (sub === 'tab') { refrescarMateriales(); cargarTableros(); }
-  if (sub === 'cos') cargarCostos();
+  if (sub === 'res') { refrescarMateriales(); cargarSobrasReservadas(); }
   if (sub === 'uti') { refrescarMateriales(); cargarSobrasUtilizadas(); }
+  if (sub === 'cos') cargarCostos();
 }
-['sob', 'tab', 'cos', 'uti'].forEach((x) => g('sub-' + x).addEventListener('click', () => verInv(x)));
+['sob', 'tab', 'res', 'uti', 'cos'].forEach((x) => g('sub-' + x).addEventListener('click', () => verInv(x)));
 SECCIONES.forEach((x) => g('tab-' + x).addEventListener('click', () => ver(x)));
 g('salir').addEventListener('click', () => API.logout());
 
@@ -1541,6 +1542,31 @@ async function cargarSobrasUtilizadas() {
       const r = await API.editarSobra(parseInt(b.dataset.id), { estado: 'disponible' });
       if (r && !r.error) { toast('Sobra reactivada ✓'); cargarSobrasUtilizadas(); }
       else toast('Error al reactivar');
+    }));
+  } catch (e) { cont.innerHTML = '<tr><td colspan="5" class="muted">Error al cargar</td></tr>'; }
+}
+
+async function cargarSobrasReservadas() {
+  const cont = g('res-lista');
+  cont.innerHTML = '<tr><td colspan="5" class="muted">Cargando…</td></tr>';
+  try {
+    const sobras = await API.sobras('estado=reservada');
+    if (!sobras.length) { cont.innerHTML = '<tr><td colspan="5" class="muted">No hay sobras reservadas.</td></tr>'; return; }
+    cont.textContent = '';
+    sobras.forEach((s) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = '<td><b>' + (s.codigo || '') + '</b></td>' +
+        '<td>' + (s.color || '') + ' ' + (s.grosor || '') + 'mm</td>' +
+        '<td>' + Math.round(s.largo) + ' × ' + Math.round(s.ancho) + ' mm</td>' +
+        '<td><span style="color:#f59e0b">⏳ ' + s.estado + '</span></td>' +
+        '<td><button class="ghost mini liberar-sobra" data-id="' + s.id + '">Liberar</button></td>';
+      cont.appendChild(tr);
+    });
+    cont.querySelectorAll('.liberar-sobra').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('¿Liberar esta sobra? Volverá a disponible.')) return;
+      const r = await API.editarSobra(parseInt(b.dataset.id), { estado: 'disponible' });
+      if (r && !r.error) { toast('Sobra liberada ✓'); cargarSobrasReservadas(); cargarInv(); }
+      else toast('Error al liberar');
     }));
   } catch (e) { cont.innerHTML = '<tr><td colspan="5" class="muted">Error al cargar</td></tr>'; }
 }

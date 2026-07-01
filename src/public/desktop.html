@@ -74,8 +74,9 @@
     <div class="tabs-sub">
       <button id="sub-sob" class="active">Sobras</button>
       <button id="sub-tab">Tableros</button>
-      <button id="sub-cos">Costos</button>
+      <button id="sub-res">Reservadas</button>
       <button id="sub-uti">Utilizadas</button>
+      <button id="sub-cos">Costos</button>
     </div>
 
   <!-- INVENTARIO DE SOBRAS -->
@@ -228,6 +229,14 @@
         <div id="cos-pie" style="display:flex;justify-content:center"></div>
         <div id="cos-leyenda" style="margin-top:10px;font-size:13px"></div>
       </div>
+    </div>
+  </div>
+  <div id="sec-res" class="hide">
+    <div class="card">
+      <h2>Sobras reservadas</h2>
+      <p class="muted" style="margin-bottom:10px">Sobras asignadas a órdenes pendientes. No disponibles para nuevos cortes.</p>
+      <table><thead><tr><th>Código</th><th>Material</th><th>Medida</th><th>Estado</th><th></th></tr></thead>
+        <tbody id="res-lista"></tbody></table>
     </div>
   </div>
   <div id="sec-uti" class="hide">
