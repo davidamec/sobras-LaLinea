@@ -321,10 +321,10 @@ function dibujarCantosPieza(svg, p, x, y, w, h, light) {
     const sw = light ? 3 : 2.5;
     const ln = document.createElementNS(NS, 'line'); ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', sw);
     let x1, y1, x2, y2, tx, ty, anchor = 'middle', rot = null;
-    if (edge === 'T') { x1 = x; y1 = y + 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + (light ? 12 : 9); }
-    else if (edge === 'B') { x1 = x; y1 = y + h - 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + h - (light ? 3 : 3); }
-    else if (edge === 'L') { x1 = x + 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x + (light ? 5 : 3); ty = y + h / 2; anchor = 'start'; rot = 90; }
-    else { x1 = x + w - 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x + w - (light ? 5 : 3); ty = y + h / 2; anchor = 'start'; rot = 90; }
+    if (edge === 'T') { x1 = x; y1 = y + 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + (light ? 16 : 11); }
+    else if (edge === 'B') { x1 = x; y1 = y + h - 1.3; x2 = x + w; y2 = y1; tx = x + w / 2; ty = y + h - (light ? 6 : 5); }
+    else if (edge === 'L') { x1 = x + 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x - (light ? 5 : 4); ty = y + h / 2; rot = 90; }
+    else { x1 = x + w - 1.3; y1 = y; x2 = x1; y2 = y + h; tx = x + w + (light ? 5 : 4); ty = y + h / 2; rot = 90; }
     ln.setAttribute('x1', x1); ln.setAttribute('y1', y1); ln.setAttribute('x2', x2); ln.setAttribute('y2', y2);
     svg.appendChild(ln);
     const t = document.createElementNS(NS, 'text');
