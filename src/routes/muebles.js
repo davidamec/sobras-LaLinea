@@ -17,7 +17,7 @@ function parsePolyboard(rows) {
     if (!(parseFloat(c(0)) > 0)) continue; // encabezado / fila vacía
     const num = (i) => { const v = parseFloat(c(i).replace(',', '.')); return isFinite(v) ? v : 0; };
     nombre = c(2) || nombre;
-    const largo = num(4) * 10, ancho = num(5) * 10; // cm -> mm (medida final)
+    const ancho = num(4) * 10, largo = num(5) * 10; // col 4=ancho, col 5=largo (Polyboard)
     if (!(largo > 0) || !(ancho > 0)) continue;
     const cantos = [];
     [[10, 11]].forEach(([fi, mi]) => { const f = c(fi); if (f) cantos.push({ lado: 'superior', filo: f, mm: num(mi) * 10 }); });
