@@ -1,0 +1,30 @@
+/* /css/orden-imprimir.css — Vista imprimible de orden de corte */
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, sans-serif; background: #f5f5f5; color: #1a1a1a; padding: 20px; }
+.oc-page { max-width: 210mm; margin: auto; }
+.oc-header { text-align: center; border-bottom: 2px solid #2563eb; padding-bottom: 16px; margin-bottom: 20px; }
+.oc-header h1 { font-size: 22px; color: #1e3a5f; }
+.oc-header .oc-sub { font-size: 13px; color: #666; margin-top: 4px; }
+.oc-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; font-size: 13px; margin-bottom: 20px; padding: 12px; background: #fff; border-radius: 6px; border: 1px solid #e5e7eb; }
+.oc-meta b { color: #1e3a5f; }
+.oc-sobra { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; margin-bottom: 16px; }
+.oc-sobra h3 { font-size: 14px; color: #1e3a5f; margin-bottom: 8px; }
+.oc-sobra .oc-info { font-size: 12px; color: #555; margin-bottom: 8px; line-height: 1.6; }
+.oc-sobra svg { max-width: 100%; height: auto; }
+.oc-footer { text-align: center; margin-top: 20px; padding-top: 16px; border-top: 1px solid #ddd; font-size: 12px; color: #888; }
+.oc-barra { display: flex; gap: 8px; justify-content: center; margin-bottom: 16px; flex-wrap: wrap; }
+.oc-barra button { padding: 6px 18px; background: #2563eb; color: #fff; border: none; border-radius: 4px; cursor: pointer; font-size: 13px; }
+.oc-barra button:hover { background: #1d4ed8; }
+.oc-barra button.oc-pdf { background: #059669; }
+.oc-barra button.oc-pdf:hover { background: #047857; }
+.oc-reglajes { background: #fff; border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; margin-top: 16px; font-size: 13px; }
+.oc-reglajes h3 { font-size: 14px; color: #1e3a5f; margin-bottom: 8px; }
+.oc-reglajes p { margin: 3px 0; }
+
+@media print {
+  body { background: #fff; padding: 0; }
+  .oc-barra { display: none; }
+  .oc-page { max-width: 100%; }
+  .oc-sobra, .oc-meta, .oc-reglajes { border: 1px solid #ccc; break-inside: avoid; }
+}
