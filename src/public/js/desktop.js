@@ -1526,7 +1526,7 @@ async function cargarSobrasUtilizadas() {
   const cont = g('uti-lista');
   cont.innerHTML = '<tr><td colspan="5" class="muted">Cargando…</td></tr>';
   try {
-    const sobras = await API.sobras('estado=utilizada');
+    const sobras = await API.listar({ estado: 'utilizada' });
     if (!sobras.length) { cont.innerHTML = '<tr><td colspan="5" class="muted">No hay sobras utilizadas.</td></tr>'; return; }
     cont.textContent = '';
     sobras.forEach((s) => {
@@ -1550,7 +1550,7 @@ async function cargarSobrasReservadas() {
   const cont = g('res-lista');
   cont.innerHTML = '<tr><td colspan="5" class="muted">Cargando…</td></tr>';
   try {
-    const sobras = await API.sobras('estado=reservada');
+    const sobras = await API.listar({ estado: 'reservada' });
     if (!sobras.length) { cont.innerHTML = '<tr><td colspan="5" class="muted">No hay sobras reservadas.</td></tr>'; return; }
     cont.textContent = '';
     sobras.forEach((s) => {
