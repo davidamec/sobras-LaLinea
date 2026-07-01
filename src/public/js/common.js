@@ -306,22 +306,22 @@ function dibujarCantosPieza(svg, p, x, y, w, h, light) {
     // No rotada: SVG horizontal(T,B)=largo, vertical(L,R)=ancho
     // Rotada:    SVG horizontal(T,B)=ancho, vertical(L,R)=largo
     if (rotada) {
-      if (c.lado === 'superior') marcas.push(['T', c.filo, c.lado]);
-      else if (c.lado === 'inferior') marcas.push(['B', c.filo, c.lado]);
-      else if (c.lado === 'izquierda') marcas.push(['L', c.filo, c.lado]);
-      else if (c.lado === 'derecha') marcas.push(['R', c.filo, c.lado]);
+      if (c.lado === 'superior') marcas.push(['T', c.filo]);
+      else if (c.lado === 'inferior') marcas.push(['B', c.filo]);
+      else if (c.lado === 'izquierda') marcas.push(['L', c.filo]);
+      else if (c.lado === 'derecha') marcas.push(['R', c.filo]);
     } else {
-      if (c.lado === 'superior') marcas.push(['L', c.filo, c.lado]);
-      else if (c.lado === 'inferior') marcas.push(['R', c.filo, c.lado]);
-      else if (c.lado === 'izquierda') marcas.push(['T', c.filo, c.lado]);
-      else if (c.lado === 'derecha') marcas.push(['B', c.filo, c.lado]);
+      if (c.lado === 'superior') marcas.push(['L', c.filo]);
+      else if (c.lado === 'inferior') marcas.push(['R', c.filo]);
+      else if (c.lado === 'izquierda') marcas.push(['T', c.filo]);
+      else if (c.lado === 'derecha') marcas.push(['B', c.filo]);
     }
   });
-  marcas.forEach(([edge, filo, lado]) => {
-    // Color por tipo de canto: sup/inf → amarillo, izq/der → verde
-    const colorSupInf = light ? '#b8860b' : '#d4a017';
-    const colorIzqDer = light ? '#047857' : '#2faf5e';
-    const color = (lado === 'superior' || lado === 'inferior') ? colorSupInf : colorIzqDer;
+  marcas.forEach(([edge, filo]) => {
+    // Color por orientación visual: horizontal (T/B) = amarillo, vertical (L/R) = verde
+    const colorHz = light ? '#b8860b' : '#d4a017';
+    const colorVt = light ? '#047857' : '#2faf5e';
+    const color = (edge === 'T' || edge === 'B') ? colorHz : colorVt;
     const fs = light ? 10 : 7;
     const sw = light ? 3 : 2.5;
     const ln = document.createElementNS(NS, 'line'); ln.setAttribute('stroke', color); ln.setAttribute('stroke-width', sw);
@@ -412,19 +412,24 @@ window.dibujarPlan = function (plan, cont, opts) {
     piezas.forEach((p) => {
       const x = p.x * scale, y = p.y * scale, w = p.w * scale, h = p.h * scale;
       rect('pieza', x, y, w, h);
-      // Nombre + medida centrados en el recuadro (solo nombre de la pieza, sin el mueble)
+      // Nombre + medida centrados (rotados si la pieza está rotada)
       const cx = x + w / 2, cy = y + h / 2;
       var disp = p.pieza.indexOf('·') !== -1 ? p.pieza.split('·').slice(1).join('·') : p.pieza;
       const maxCh = Math.max(4, Math.floor(w / (light ? 3 : 5.5)));
       disp = disp.length > maxCh ? (disp.slice(0, maxCh - 1) + '…') : disp;
+      const rotada = h > w;
+      // Grupo para rotar los textos si la pieza está rotada
+      const g = document.createElementNS(NS, 'g');
+      if (rotada) { g.setAttribute('transform', 'rotate(90 ' + cx + ' ' + cy + ')'); }
+      svg.appendChild(g);
       const tn = document.createElementNS(NS, 'text'); tn.setAttribute('x', cx); tn.setAttribute('y', cy - (light ? 4 : 2));
       tn.setAttribute('font-size', light ? 16 : 10); tn.setAttribute('text-anchor', 'middle');
       tn.setAttribute('fill', light ? '#1a1a1a' : '#e6e8ec');
-      tn.textContent = disp; svg.appendChild(tn);
+      tn.textContent = disp; g.appendChild(tn);
       const t2 = document.createElementNS(NS, 'text'); t2.setAttribute('x', cx); t2.setAttribute('y', cy + (light ? 14 : 9));
       t2.setAttribute('font-size', light ? 14 : 9); t2.setAttribute('text-anchor', 'middle');
       t2.setAttribute('fill', light ? '#4b5563' : '#9aa3b2');
-      t2.textContent = Math.round(p.w) + '×' + Math.round(p.h); svg.appendChild(t2);
+      t2.textContent = Math.round(p.w) + '×' + Math.round(p.h); g.appendChild(t2);
       dibujarCantosPieza(svg, p, x, y, w, h, light);
     });
 
