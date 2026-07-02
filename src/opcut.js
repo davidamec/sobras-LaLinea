@@ -101,73 +101,80 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     }
   }
 
-  // Corre opcut con el método preferido (nativo); si el nativo no está disponible
-  // (falla al ejecutar) pero Python sí resuelve, se cambia el preferido para siempre.
-  // Priorizar retazos más chicos:
-  // - Sobras ordenadas por área ascendente (chicas primero)
-  // - Piezas ordenadas por área ascendente (chicas primero también):
-  //   así las piezas chicas se acomodan en las sobras chicas que van primero
-  function ordenarSobrasPiezas(setSobras) {
-    const sobrasOrd = [...setSobras].sort((a, b) =>
-      (Number(a.largo_util) * Number(a.ancho_util)) -
-      (Number(b.largo_util) * Number(b.ancho_util))
-    );
-    const piezasOrd = [...piezas].sort((a, b) =>
-      (Number(a.largo) * Number(a.ancho)) -
-      (Number(b.largo) * Number(b.ancho))
-    );
-    return construirEntrada(sobrasOrd, piezasOrd, kerf);
-  }
+  // === BÚSQUEDA ITERATIVA: probar combinaciones de sobras para maximizar eficiencia ===
+  // Ordenamos las sobras por área (chicas primero) e iteramos con ventanas crecientes.
+  // Cada iteración: opcut con K sobras, medimos aprovechamiento, nos quedamos con la mejor.
+  const sobrasOrd = [...sobras].sort((a, b) =>
+    (Number(a.largo_util) * Number(a.ancho_util)) -
+    (Number(b.largo_util) * Number(b.ancho_util))
+  );
 
-  async function correr(setSobras) {
-    const entrada = ordenarSobrasPiezas(setSobras);
+  const intentos = [];
+  let mejor = null;
+
+  for (let k = 1; k <= sobrasOrd.length; k++) {
+    const subset = sobrasOrd.slice(0, k);
+    // ¿Al menos una pieza cabe en este subset?
+    if (!piezas.some((p) => subset.some((s) => cabe(s, p)))) continue;
+
+    const entrada = construirEntrada(subset, piezas, kerf);
     const r = await ejecutarOpcut(entrada, metodoPreferido);
-    // Solo probamos Python si el nativo FALTA (falla rápido), no si se pasó de tiempo.
-    if ((r.code !== 0 || !r.out) && r.code !== -2 && metodoPreferido === METODO_NATIVO) {
-      const py = await ejecutarOpcut(entrada, METODO_PY);
-      if (py.code === 0 && py.out) { metodoPreferido = METODO_PY; return py; }
+    if (r.code !== 0 || !r.out) {
+      intentos.push({ k, sobras: k, ok: false });
+      continue;
     }
-    return r;
+    let res;
+    try { res = JSON.parse(r.out); } catch (e) { continue; }
+
+    // Verificar que todas las piezas se colocaron
+    const colocadas = new Set((res.used || []).map((u) => u.item));
+    const totalItems = Object.keys(res.params?.items || {}).length;
+    if (colocadas.size < totalItems) {
+      intentos.push({ k, sobras: k, ok: false, motivo: 'piezas faltantes' });
+      continue;
+    }
+
+    const usadas = [...new Set((res.used || []).map((u) => u.panel))];
+    let areaPiezas = 0;
+    for (const p of piezas) areaPiezas += Number(p.largo) * Number(p.ancho) * Math.max(1, p.cantidad || 1);
+    let areaUsadas = 0;
+    const dimPanel = res.params.panels;
+    for (const pid of usadas) areaUsadas += dimPanel[pid].width * dimPanel[pid].height;
+    const aprov = areaUsadas ? Math.round((1000 * areaPiezas / areaUsadas)) / 10 : 0;
+
+    intentos.push({ k, sobras: usadas.length, ok: true, aprov });
+
+    if (!mejor || aprov > mejor.aprov) {
+      mejor = { res, subset, usadas, aprov, areaUsadas, areaPiezas };
+    }
   }
 
-  // Recorte configurable: si está activo, opcut ve solo las N mejores candidatas;
-  // si no, ve TODAS las sobras que sirven (mínimo desperdicio, lo recomendado en
-  // inventarios chicos). El set completo queda de respaldo igual.
-  const { activo, max } = config.getRecorte();
-  const queSirven = sobras.filter((s) => piezas.some((p) => cabe(s, p)));
-  const filtradas = activo ? preseleccionar(sobras, piezas, max) : queSirven;
-
-  let usadasCompletas = false;
-  let { code, out } = await correr(filtradas);
-  if ((code !== 0 || !out) && code !== -2 && filtradas.length < sobras.length) {
-    usadasCompletas = true;
-    ({ code, out } = await correr(sobras));
-  }
-  const fueTimeout = (code === -2);
-  const modoSel = usadasCompletas ? 'respaldo (todas)'
-    : (activo ? 'recorte · mejor ajuste' : 'sin recorte (todas)');
-
-  if (code !== 0 || !out) {
-    return {
-      ok: false,
-      error: fueTimeout
-        ? 'El cálculo tardó demasiado (más de ' + (config.getTimeoutMs() / 1000) + 's) y se detuvo. ' +
-          'Prueba con menos piezas por vez o filtra/libera sobras.'
-        : 'No es posible cortar todas las piezas con las sobras disponibles. ' +
-          'Quizá no caben todas juntas (cada corte consume el ancho de sierra). ' +
-          'Revisa medidas o libera más sobras.',
-    };
+  // Si nada funcionó con subsets, intentar con todas las sobras como fallback
+  if (!mejor) {
+    const entrada = construirEntrada(sobras, piezas, kerf);
+    const r = await ejecutarOpcut(entrada, metodoPreferido);
+    if (r.code === 0 && r.out) {
+      let res;
+      try { res = JSON.parse(r.out); } catch (e) { /* fallback fails */ }
+      if (res) {
+        const usadas = [...new Set((res.used || []).map((u) => u.panel))];
+        let aP = 0; for (const p of piezas) aP += Number(p.largo) * Number(p.ancho) * Math.max(1, p.cantidad || 1);
+        let aU = 0; const dp = res.params.panels; for (const pid of usadas) aU += dp[pid].width * dp[pid].height;
+        const aprov = aU ? Math.round((1000 * aP / aU)) / 10 : 0;
+        mejor = { res, subset: sobras, usadas, aprov, areaUsadas: aU, areaPiezas: aP };
+      }
+    }
   }
 
-  let res;
-  try { res = JSON.parse(out); } catch (e) {
-    return { ok: false, error: 'No se pudo leer el resultado del optimizador.' };
+  if (!mejor) {
+    return { ok: false, error: 'No se encontró combinación que coloque todas las piezas. Revisa medidas o libera más sobras.', intentos };
   }
 
-  const dimPanel = res.params.panels;     // { id: {width, height} }
-  const dimItem = res.params.items;       // { id: {width, height} }
+  const res = mejor.res;
+  const dimPanel = res.params.panels;
+  const dimItem = res.params.items;
 
-  const colocaciones = res.used.map((u) => {
+  const colocaciones = (res.used || []).map((u) => {
     const it = dimItem[u.item];
     const w = u.rotate ? it.height : it.width;
     const h = u.rotate ? it.width : it.height;
@@ -176,17 +183,9 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
   const restos = (res.unused || []).map((un) => ({
     sobra_id: un.panel, largo: un.width, ancho: un.height, x: un.x, y: un.y,
   }));
-
-  const usadas = [...new Set(res.used.map((u) => u.panel))].sort();
-  const sobras_usadas = usadas.map((pid) => ({
+  const sobras_usadas = mejor.usadas.map((pid) => ({
     sobra_id: pid, largo: dimPanel[pid].width, ancho: dimPanel[pid].height,
   }));
-
-  let areaPiezas = 0;
-  for (const p of piezas) areaPiezas += Number(p.largo) * Number(p.ancho) * Math.max(1, p.cantidad || 1);
-  let areaUsadas = 0;
-  for (const pid of usadas) areaUsadas += dimPanel[pid].width * dimPanel[pid].height;
-  const aprov = areaUsadas ? Math.round((1000 * areaPiezas / areaUsadas)) / 10 : 0;
 
   const sec = secuenciaPlan({ sobras_usadas, colocaciones }, { kerf });
 
@@ -194,12 +193,13 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     ok: true, metodo: metodoPreferido,
     motor: metodoPreferido === METODO_NATIVO ? 'nativo (C)' : 'Python',
     sobras_usadas, colocaciones, restos,
-    aprovechamiento_pct: aprov,
-    secuencia: sec.porTablero,   // { sobra_id: { feed, cortes:[...] } }
-    reglajes: sec.resumen,       // { guia:[{cota,veces}], tope:[...] }
-    candidatas: usadasCompletas ? sobras.length : filtradas.length,
+    aprovechamiento_pct: mejor.aprov,
+    secuencia: sec.porTablero,
+    reglajes: sec.resumen,
+    candidatas: mejor.subset.length,
     sobras_totales: sobras.length,
-    modo_seleccion: modoSel,
+    modo_seleccion: 'iterativo (' + intentos.filter((x) => x.ok).length + '/' + intentos.length + ' intentos válidos)',
+    intentos,
   };
 }
 

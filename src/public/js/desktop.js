@@ -597,6 +597,14 @@ g('btn-opt').addEventListener('click', async () => {
       linea('Sobras consideradas: ' + plan.candidatas + ' de ' + plan.sobras_totales +
         ' (' + plan.modo_seleccion + ')');
     }
+    // Log de intentos iterativos
+    if (plan.intentos && plan.intentos.length > 1) {
+      plan.intentos.forEach((it) => {
+        linea('  probando ' + it.sobras + ' sobra(s) → ' +
+          (it.ok ? ('aprov ' + it.aprov + '%') : (it.motivo || 'falló')));
+      });
+      linea('  ✓ mejor: ' + plan.aprovechamiento_pct + '% con ' + plan.sobras_usadas.length + ' sobra(s)');
+    }
     linea('✓ listo en ' + seg() + 's · ' + plan.sobras_usadas.length +
       ' sobra(s) usada(s) · aprovechamiento ' + plan.aprovechamiento_pct + '%', 'ok');
   } else {
