@@ -74,8 +74,8 @@ window.API = {
   async borrarTablero(id) { return fetch('/api/tableros/' + id, { method: 'DELETE' }); },
 
   // ---- Optimizar ----
-  async optimizar(body) {
-    const r = await fetch('/api/optimizar', { method: 'POST',
+  async optimizar(body, signal) {
+    const r = await fetch('/api/optimizar', { method: 'POST', signal,
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return r.json();
   },

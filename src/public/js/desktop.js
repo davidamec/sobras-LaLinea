@@ -563,13 +563,22 @@ g('btn-opt').addEventListener('click', async () => {
   const piezas = [...deMuebles, ...leerPiezas()];
   if (!piezas.length) { toast('Carga un mueble o añade piezas sueltas'); return; }
 
-  // Progreso: barra animada + consola con etapas y tiempo transcurrido.
+  // Progreso: barra animada + consola + botón cancelar.
   const cont = g('plan'); cont.innerHTML = '';
   const prog = document.createElement('div'); prog.className = 'opt-prog';
   const bar = document.createElement('div'); bar.className = 'bar'; bar.innerHTML = '<div class="bar-fill"></div>';
   const log = document.createElement('div'); log.className = 'opt-log';
-  prog.append(bar, log); cont.appendChild(prog);
+  // Botón cancelar
+  const btnCancel = document.createElement('button');
+  btnCancel.textContent = '✕ Cancelar';
+  btnCancel.className = 'ghost';
+  btnCancel.style.cssText = 'margin-top:6px;font-size:12px';
+  prog.append(bar, log, btnCancel); cont.appendChild(prog);
   const planDiv = document.createElement('div'); cont.appendChild(planDiv);
+
+  let cancelado = false;
+  const ctrl = new AbortController();
+  btnCancel.addEventListener('click', () => { cancelado = true; ctrl.abort(); });
 
   const t0 = performance.now();
   const seg = () => ((performance.now() - t0) / 1000).toFixed(1);
@@ -586,11 +595,18 @@ g('btn-opt').addEventListener('click', async () => {
 
   let plan;
   try {
-    plan = await API.optimizar({ material_id, piezas, kerf: window.KERF_REFILADO });
+    plan = await API.optimizar({ material_id, piezas, kerf: window.KERF_REFILADO }, ctrl.signal);
   } catch (e) {
-    clearInterval(tick); bar.remove(); linea('error de conexión', 'err'); return;
+    if (cancelado || e.name === 'AbortError') {
+      clearInterval(tick); bar.remove(); btnCancel.remove();
+      linea('cancelado por el usuario', 'err');
+    } else {
+      clearInterval(tick); bar.remove(); btnCancel.remove();
+      linea('error de conexión', 'err');
+    }
+    return;
   }
-  clearInterval(tick); bar.remove();
+  clearInterval(tick); bar.remove(); btnCancel.remove();
   if (plan.ok) {
     if (plan.motor) linea('Motor: ' + plan.motor);
     if (plan.candidatas != null) {
@@ -600,8 +616,11 @@ g('btn-opt').addEventListener('click', async () => {
     // Log de intentos iterativos
     if (plan.intentos && plan.intentos.length > 1) {
       plan.intentos.forEach((it) => {
-        linea('  probando ' + it.sobras + ' sobra(s) → ' +
-          (it.ok ? ('aprov ' + it.aprov + '%') : (it.motivo || 'falló')));
+        if (it.ok) {
+          linea('  ' + it.etiqueta + ' → aprov ' + it.aprov + '% · usó ' + it.usadas + ' sobra(s)', 'ok');
+        } else {
+          linea('  ' + it.etiqueta + ' → ' + (it.motivo || 'falló'), 'muted');
+        }
       });
       linea('  ✓ mejor: ' + plan.aprovechamiento_pct + '% con ' + plan.sobras_usadas.length + ' sobra(s)');
     }

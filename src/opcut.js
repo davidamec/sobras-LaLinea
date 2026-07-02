@@ -101,73 +101,77 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     }
   }
 
-  // === BÚSQUEDA ITERATIVA: probar combinaciones de sobras para maximizar eficiencia ===
-  // Ordenamos las sobras por área (chicas primero) e iteramos con ventanas crecientes.
-  // Cada iteración: opcut con K sobras, medimos aprovechamiento, nos quedamos con la mejor.
+  // === BÚSQUEDA POR MARGEN DE ÁREA: acumular sobras chicas hasta cubrir el área de piezas ===
+
+  // Calcular área total de piezas
+  let areaPiezas = 0;
+  for (const p of piezas) areaPiezas += Number(p.largo) * Number(p.ancho) * Math.max(1, p.cantidad || 1);
+  const areaPiezasM2 = (areaPiezas / 1_000_000).toFixed(2) + ' m²';
+
+  // Ordenar sobras por área: chicas primero
   const sobrasOrd = [...sobras].sort((a, b) =>
     (Number(a.largo_util) * Number(a.ancho_util)) -
     (Number(b.largo_util) * Number(b.ancho_util))
   );
 
+  // Filtrar sobras donde al menos una pieza cabe
+  const candidatas = sobrasOrd.filter((s) => piezas.some((p) => cabe(s, p)));
+
   const intentos = [];
   let mejor = null;
 
-  for (let k = 1; k <= sobrasOrd.length; k++) {
-    const subset = sobrasOrd.slice(0, k);
-    // ¿Al menos una pieza cabe en este subset?
-    if (!piezas.some((p) => subset.some((s) => cabe(s, p)))) continue;
+  // Intentar con margen creciente: 20%, 40%, 60%, ..., y finalmente todas
+  for (const margen of [1.2, 1.4, 1.6, 1.8, 2.0, Infinity]) {
+    // Acumular sobras hasta cubrir areaPiezas * margen
+    let acum = 0, k = 0;
+    for (let i = 0; i < candidatas.length; i++) {
+      acum += Number(candidatas[i].largo_util) * Number(candidatas[i].ancho_util);
+      k = i + 1;
+      if (acum >= areaPiezas * (margen === Infinity ? 999 : margen)) break;
+    }
+    if (mejor && margen === Infinity) break; // ya encontramos solución, no necesitamos todas
+
+    const subset = candidatas.slice(0, k);
+    const areaSub = (acum / 1_000_000).toFixed(2) + ' m²';
+    const etiqueta = margen === Infinity ? 'todas (' + subset.length + ')' : ('margen ×' + margen.toFixed(1) + ' · ' + subset.length + ' sobra(s)');
 
     const entrada = construirEntrada(subset, piezas, kerf);
     const r = await ejecutarOpcut(entrada, metodoPreferido);
+
     if (r.code !== 0 || !r.out) {
-      intentos.push({ k, sobras: k, ok: false });
+      intentos.push({ etiqueta, k, ok: false, motivo: r.code === -2 ? 'timeout' : 'sin solución' });
       continue;
     }
+
     let res;
-    try { res = JSON.parse(r.out); } catch (e) { continue; }
+    try { res = JSON.parse(r.out); } catch (e) { intentos.push({ etiqueta, k, ok: false, motivo: 'parse' }); continue; }
 
     // Verificar que todas las piezas se colocaron
     const colocadas = new Set((res.used || []).map((u) => u.item));
     const totalItems = Object.keys(res.params?.items || {}).length;
     if (colocadas.size < totalItems) {
-      intentos.push({ k, sobras: k, ok: false, motivo: 'piezas faltantes' });
+      intentos.push({ etiqueta, k, ok: false, motivo: 'faltan ' + (totalItems - colocadas.size) + ' pieza(s)' });
       continue;
     }
 
     const usadas = [...new Set((res.used || []).map((u) => u.panel))];
-    let areaPiezas = 0;
-    for (const p of piezas) areaPiezas += Number(p.largo) * Number(p.ancho) * Math.max(1, p.cantidad || 1);
     let areaUsadas = 0;
     const dimPanel = res.params.panels;
     for (const pid of usadas) areaUsadas += dimPanel[pid].width * dimPanel[pid].height;
     const aprov = areaUsadas ? Math.round((1000 * areaPiezas / areaUsadas)) / 10 : 0;
 
-    intentos.push({ k, sobras: usadas.length, ok: true, aprov });
+    intentos.push({ etiqueta, k, ok: true, usadas: usadas.length, aprov, areaSub });
 
     if (!mejor || aprov > mejor.aprov) {
       mejor = { res, subset, usadas, aprov, areaUsadas, areaPiezas };
     }
-  }
 
-  // Si nada funcionó con subsets, intentar con todas las sobras como fallback
-  if (!mejor) {
-    const entrada = construirEntrada(sobras, piezas, kerf);
-    const r = await ejecutarOpcut(entrada, metodoPreferido);
-    if (r.code === 0 && r.out) {
-      let res;
-      try { res = JSON.parse(r.out); } catch (e) { /* fallback fails */ }
-      if (res) {
-        const usadas = [...new Set((res.used || []).map((u) => u.panel))];
-        let aP = 0; for (const p of piezas) aP += Number(p.largo) * Number(p.ancho) * Math.max(1, p.cantidad || 1);
-        let aU = 0; const dp = res.params.panels; for (const pid of usadas) aU += dp[pid].width * dp[pid].height;
-        const aprov = aU ? Math.round((1000 * aP / aU)) / 10 : 0;
-        mejor = { res, subset: sobras, usadas, aprov, areaUsadas: aU, areaPiezas: aP };
-      }
-    }
+    // Si el aprovechamiento ya es ≥70%, no seguimos (suficiente)
+    if (aprov >= 70 && margen < Infinity) break;
   }
 
   if (!mejor) {
-    return { ok: false, error: 'No se encontró combinación que coloque todas las piezas. Revisa medidas o libera más sobras.', intentos };
+    return { ok: false, error: 'No se encontró combinación que coloque todas las piezas. Revisa medidas o libera más sobras.', areaPiezas: areaPiezasM2, intentos };
   }
 
   const res = mejor.res;
@@ -198,7 +202,8 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     reglajes: sec.resumen,
     candidatas: mejor.subset.length,
     sobras_totales: sobras.length,
-    modo_seleccion: 'iterativo (' + intentos.filter((x) => x.ok).length + '/' + intentos.length + ' intentos válidos)',
+    modo_seleccion: 'margen de área',
+    area_piezas: areaPiezasM2,
     intentos,
   };
 }
