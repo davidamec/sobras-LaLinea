@@ -105,16 +105,16 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
   // (falla al ejecutar) pero Python sí resuelve, se cambia el preferido para siempre.
   // Priorizar retazos más chicos:
   // - Sobras ordenadas por área ascendente (chicas primero)
-  // - Piezas ordenadas por área descendente (grandes primero, así ocupan sobras grandes
-  //   y las piezas chicas después se acomodan en los retazos)
+  // - Piezas ordenadas por área ascendente (chicas primero también):
+  //   así las piezas chicas se acomodan en las sobras chicas que van primero
   function ordenarSobrasPiezas(setSobras) {
     const sobrasOrd = [...setSobras].sort((a, b) =>
       (Number(a.largo_util) * Number(a.ancho_util)) -
       (Number(b.largo_util) * Number(b.ancho_util))
     );
     const piezasOrd = [...piezas].sort((a, b) =>
-      (Number(b.largo) * Number(b.ancho)) -
-      (Number(a.largo) * Number(a.ancho))
+      (Number(a.largo) * Number(a.ancho)) -
+      (Number(b.largo) * Number(b.ancho))
     );
     return construirEntrada(sobrasOrd, piezasOrd, kerf);
   }
