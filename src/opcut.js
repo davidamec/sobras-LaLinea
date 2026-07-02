@@ -103,8 +103,17 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
 
   // Corre opcut con el método preferido (nativo); si el nativo no está disponible
   // (falla al ejecutar) pero Python sí resuelve, se cambia el preferido para siempre.
+  // Priorizar retazos más chicos: ordenar por área ascendente para que opcut
+  // intente llenar primero las sobras pequeñas (greedy por orden de entrada).
+  function ordenarSobras(set) {
+    return [...set].sort((a, b) =>
+      (Number(a.largo_util) * Number(a.ancho_util)) -
+      (Number(b.largo_util) * Number(b.ancho_util))
+    );
+  }
+
   async function correr(setSobras) {
-    const entrada = construirEntrada(setSobras, piezas, kerf);
+    const entrada = construirEntrada(ordenarSobras(setSobras), piezas, kerf);
     const r = await ejecutarOpcut(entrada, metodoPreferido);
     // Solo probamos Python si el nativo FALTA (falla rápido), no si se pasó de tiempo.
     if ((r.code !== 0 || !r.out) && r.code !== -2 && metodoPreferido === METODO_NATIVO) {
