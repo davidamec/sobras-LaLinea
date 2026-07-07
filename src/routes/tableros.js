@@ -39,8 +39,15 @@ router.get('/', async (req, res) => {
   const cond = [], val = [];
   if (req.query.material_id) { val.push(parseInt(req.query.material_id, 10)); cond.push(`material_id = $${val.length}`); }
   if (req.query.estado) { val.push(req.query.estado); cond.push(`estado = $${val.length}`); }
+  // Filtros avanzados
+  if (req.query.codigo) { val.push('%' + req.query.codigo.toUpperCase() + '%'); cond.push(`UPPER(m.color) || t.id LIKE $${val.length}`); }
+  if (req.query.color) { val.push('%' + req.query.color.toLowerCase() + '%'); cond.push(`LOWER(m.color) LIKE $${val.length}`); }
+  if (req.query.largo_min) { val.push(parseFloat(req.query.largo_min)); cond.push(`largo >= $${val.length}`); }
+  if (req.query.largo_max) { val.push(parseFloat(req.query.largo_max)); cond.push(`largo <= $${val.length}`); }
+  if (req.query.ancho_min) { val.push(parseFloat(req.query.ancho_min)); cond.push(`ancho >= $${val.length}`); }
+  if (req.query.ancho_max) { val.push(parseFloat(req.query.ancho_max)); cond.push(`ancho <= $${val.length}`); }
   const where = cond.length ? 'WHERE ' + cond.join(' AND ') : '';
-  const { rows } = await db.query(`SELECT * FROM tableros ${where} ORDER BY id DESC`, val);
+  const { rows } = await db.query(`SELECT t.* FROM tableros t LEFT JOIN materiales m ON t.material_id = m.id ${where} ORDER BY t.id DESC`, val);
   const mats = await mapaMateriales();
   res.json(rows.map((t) => enriquecer(t, mats[t.material_id])));
 });

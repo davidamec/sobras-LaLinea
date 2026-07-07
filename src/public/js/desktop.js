@@ -185,6 +185,10 @@ g('guardar').addEventListener('click', async () => {
 });
 g('f-material').addEventListener('change', cargarInv);
 g('f-estado').addEventListener('change', cargarInv);
+// Filtros avanzados de sobras: buscar con debounce al escribir
+let fAvTimer;
+['f-codigo', 'f-color'].forEach((id) => g(id).addEventListener('input', () => { clearTimeout(fAvTimer); fAvTimer = setTimeout(cargarInv, 300); }));
+['f-largo-min', 'f-largo-max', 'f-ancho-min', 'f-ancho-max'].forEach((id) => g(id).addEventListener('change', cargarInv));
 
 const invState = { list: [], page: 0, porPagina: 20 };
 
@@ -192,6 +196,13 @@ async function cargarInv(resetPage = true) {
   const p = {};
   if (g('f-material').value) p.material_id = g('f-material').value;
   if (g('f-estado').value) p.estado = g('f-estado').value;
+  // Filtros avanzados
+  const codigo = g('f-codigo').value.trim(); if (codigo) p.codigo = codigo;
+  const color = g('f-color').value.trim(); if (color) p.color = color;
+  const lmin = g('f-largo-min').value; if (lmin) p.largo_min = lmin;
+  const lmax = g('f-largo-max').value; if (lmax) p.largo_max = lmax;
+  const amin = g('f-ancho-min').value; if (amin) p.ancho_min = amin;
+  const amax = g('f-ancho-max').value; if (amax) p.ancho_max = amax;
   invState.list = await API.listar(p);
   if (resetPage) invState.page = 0;
   renderInv();
@@ -349,8 +360,20 @@ g('t-guardar').addEventListener('click', async () => {
   resetTableroForm();
   cargarTableros();
 });
+// Filtros avanzados de tableros: buscar con debounce
+let tFAvTimer;
+['t-f-codigo', 't-f-color'].forEach((id) => g(id).addEventListener('input', () => { clearTimeout(tFAvTimer); tFAvTimer = setTimeout(cargarTableros, 300); }));
+['t-f-largo-min', 't-f-largo-max', 't-f-ancho-min', 't-f-ancho-max'].forEach((id) => g(id).addEventListener('change', cargarTableros));
+
 async function cargarTableros() {
-  const list = await API.tableros();
+  const p = {};
+  const codigo = g('t-f-codigo').value.trim(); if (codigo) p.codigo = codigo;
+  const color = g('t-f-color').value.trim(); if (color) p.color = color;
+  const lmin = g('t-f-largo-min').value; if (lmin) p.largo_min = lmin;
+  const lmax = g('t-f-largo-max').value; if (lmax) p.largo_max = lmax;
+  const amin = g('t-f-ancho-min').value; if (amin) p.ancho_min = amin;
+  const amax = g('t-f-ancho-max').value; if (amax) p.ancho_max = amax;
+  const list = await API.tableros(p);
   const tb = g('t-lista'); tb.textContent = '';
   if (!list.length) { tb.innerHTML = '<tr><td colspan="7" class="muted">Sin tableros.</td></tr>'; g('tab-total').textContent = ''; g('t-sel-all').checked = false; return; }
   let total = 0;
