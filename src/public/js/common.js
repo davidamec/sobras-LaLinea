@@ -352,7 +352,11 @@ window.dibujarPlan = function (plan, cont, opts) {
   plan.sobras_usadas.forEach((sob) => {
     const piezas = plan.colocaciones.filter((c) => c.sobra_id === sob.sobra_id);
     const restos = plan.restos.filter((r) => r.sobra_id === sob.sobra_id);
-    const W = light ? 720 : 360, scale = W / sob.largo, H = sob.ancho * scale;
+    const MAX_W = light ? 720 : 480;
+    const maxDim = Math.max(sob.largo, sob.ancho);
+    const scale = MAX_W / maxDim;
+    const W = Math.round(sob.largo * scale);
+    const H = Math.round(sob.ancho * scale);
     const block = document.createElement('div'); block.className = 'plan-sobra';
     const cap = document.createElement('div'); cap.className = 'cap';
     cap.textContent = sob.sobra_id + ' · ' + Math.round(sob.largo) + '×' + Math.round(sob.ancho) + ' mm';
