@@ -38,6 +38,14 @@
         <label for="o-material">Material</label><select id="o-material"></select>
         <p class="muted" id="o-stock" style="margin:8px 0 4px"></p>
 
+        <details id="o-tableros-det" style="margin-top:8px">
+          <summary style="cursor:pointer;font-size:13px;color:var(--muted)">📋 Usar tableros existentes</summary>
+          <p class="muted" style="font-size:12px;margin:4px 0 8px">Sin seleccionar ninguno, se usan hojas estándar de 2440×2140 mm. Selecciona uno o más tableros para optimizar solo sobre ellos.</p>
+          <div id="o-tableros-lista" style="max-height:200px;overflow-y:auto;font-size:13px">
+            <p class="muted">Selecciona un material para ver los tableros disponibles.</p>
+          </div>
+        </details>
+
         <h3 style="margin-top:14px">Muebles</h3>
         <div class="row">
           <div style="flex:1"><select id="o-mueble"></select></div>

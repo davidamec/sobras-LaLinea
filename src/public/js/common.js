@@ -344,7 +344,7 @@ window.dibujarPlan = function (plan, cont, opts) {
     d.textContent = plan.error; cont.appendChild(d); return;
   }
   const head = document.createElement('p'); head.className = 'result-ok';
-  head.textContent = '✓ ' + plan.sobras_usadas.length + ' sobra(s) usada(s) · aprovechamiento ' +
+  head.textContent = '✓ ' + plan.sobras_usadas.length + (plan.modo === 'tableros' ? ' tablero(s)' : ' sobra(s)') + ' usado(s) · aprovechamiento ' +
     plan.aprovechamiento_pct + '%';
   cont.appendChild(head);
 

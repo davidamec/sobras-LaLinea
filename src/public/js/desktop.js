@@ -403,8 +403,39 @@ async function cargarTableros() {
 async function cargarMaterialesOpt() {
   await llenarSelectMaterial(g('o-material'), g('o-material').value);
   contarStock();
+  cargarTablerosOpt();
 }
-g('o-material').addEventListener('change', contarStock);
+g('o-material').addEventListener('change', () => { contarStock(); cargarTablerosOpt(); });
+
+// Tableros seleccionables para optimización (paso 3)
+const tablerosSeleccionados = []; // ids de tableros marcados
+async function cargarTablerosOpt() {
+  const mid = g('o-material').value;
+  const lista = g('o-tableros-lista');
+  if (!mid) { lista.innerHTML = '<p class="muted">Selecciona un material para ver los tableros disponibles.</p>'; return; }
+  const tableros = await API.tableros({ material_id: mid });
+  if (!tableros.length) { lista.innerHTML = '<p class="muted">No hay tableros registrados para este material. Se usarán hojas estándar.</p>'; return; }
+  lista.textContent = '';
+  tableros.forEach((t) => {
+    const row = document.createElement('label');
+    row.style.cssText = 'display:flex;align-items:center;gap:6px;padding:4px 6px;border-radius:4px;cursor:pointer;margin-bottom:2px';
+    row.addEventListener('mouseenter', () => row.style.background = 'var(--card-2)');
+    row.addEventListener('mouseleave', () => row.style.background = '');
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.style.cssText = 'width:auto;flex-shrink:0';
+    cb.checked = tablerosSeleccionados.includes(t.id);
+    cb.addEventListener('change', () => {
+      if (cb.checked) { if (!tablerosSeleccionados.includes(t.id)) tablerosSeleccionados.push(t.id); }
+      else { const i = tablerosSeleccionados.indexOf(t.id); if (i >= 0) tablerosSeleccionados.splice(i, 1); }
+    });
+    const txt = document.createElement('span');
+    txt.textContent = t.codigo + ' — ' + t.color + ' ' + t.largo + '×' + t.ancho + 'mm';
+    row.append(cb, txt);
+    lista.appendChild(row);
+  });
+}
+
 async function contarStock() {
   const id = g('o-material').value;
   aplicarVeta();
@@ -618,7 +649,9 @@ g('btn-opt').addEventListener('click', async () => {
 
   let plan;
   try {
-    plan = await API.optimizar({ material_id, piezas, kerf: window.KERF_REFILADO }, ctrl.signal);
+    const optParams = { material_id, piezas, kerf: window.KERF_REFILADO };
+    if (tablerosSeleccionados.length) optParams.tableros_ids = tablerosSeleccionados;
+    plan = await API.optimizar(optParams, ctrl.signal);
   } catch (e) {
     if (cancelado || e.name === 'AbortError') {
       clearInterval(tick); bar.remove(); btnCancel.remove();
