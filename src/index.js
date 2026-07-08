@@ -44,7 +44,14 @@ app.use(helmet({
   },
 }));
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '2mb', type: 'application/json' }));
+// Atrapar errores de parseo JSON y devolver JSON en vez de HTML
+app.use((err, req, res, next) => {
+  if (err instanceof SyntaxError && err.status === 400 && 'body' in err) {
+    return res.status(400).json({ error: 'JSON inválido en la petición' });
+  }
+  next(err);
+});
 app.use(express.urlencoded({ extended: false }));
 
 app.use(session({
@@ -98,6 +105,12 @@ app.get('/', requireAuth, (req, res) => {
   else if (forzar === 'escritorio' || forzar === 'desktop') movil = false;
   else movil = MOBILE_RE.test(req.get('user-agent') || '');
   res.sendFile(path.join(PUBLIC, movil ? 'mobile.html' : 'desktop.html'));
+});
+
+// Manejador de errores: siempre devolver JSON en las rutas API
+app.use('/api', (err, req, res, next) => {
+  console.error('Error en API:', err.message || err);
+  res.status(err.status || 500).json({ error: err.message || 'Error interno del servidor' });
 });
 
 config.load().finally(() => {
