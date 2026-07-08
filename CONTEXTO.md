@@ -210,3 +210,15 @@ Respuesta al frontend:
 - Vista de impresión con sobras/piezas/restos
 
 _Última actualización: 2026-07-07 por ClawX_
+
+### Backup DB
+
+```bash
+# Dumpear
+docker exec servicios-postgres-n8n-1 pg_dump -U n8n sobras > /tmp/backup.sql
+# Copiar al contenedor
+docker cp /tmp/backup.sql sobras:/app/src/public/js/backup.txt
+# Descargar: https://sobras.electrodrone.net/js/backup.txt
+# Limpiar
+rm /tmp/backup.sql && docker exec sobras rm /app/src/public/js/backup.txt
+```
