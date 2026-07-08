@@ -150,8 +150,8 @@ router.put('/:id', async (req, res) => {
   const p = muebleSchema.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });
   const { rows } = await db.query(
-    'UPDATE muebles SET nombre=$1, notas=$2, datos=$4 WHERE id=$3 RETURNING *',
-    [p.data.nombre.trim(), p.data.notas || null, req.params.id, p.data.datos || null]);
+    'UPDATE muebles SET nombre=$1, notas=$2, datos=$3 WHERE id=$4 RETURNING *',
+    [p.data.nombre.trim(), p.data.notas || null, p.data.datos || null, req.params.id]);
   if (!rows[0]) return res.status(404).json({ error: 'Mueble no encontrado' });
   await guardarPiezas(rows[0].id, p.data.piezas);
   res.json((await conPiezas(rows))[0]);
