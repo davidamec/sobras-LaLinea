@@ -38,7 +38,7 @@ function construirEntrada(sobras, piezas, kerf) {
       items[iid] = {
         width: Number(p.largo),
         height: Number(p.ancho),
-        can_rotate: p.puede_rotar !== false,
+        can_rotate: !(p.puede_rotar !== false),
       };
     }
   }
@@ -68,7 +68,7 @@ function ejecutarOpcut(entrada, metodo) {
 // ¿La pieza cabe en la sobra (con o sin rotación)?
 function cabe(s, p) {
   const fit = (pl, pa) => pl <= Number(s.largo_util) + 1e-6 && pa <= Number(s.ancho_util) + 1e-6;
-  return fit(p.largo, p.ancho) || (p.puede_rotar !== false && fit(p.ancho, p.largo));
+  return fit(p.largo, p.ancho) || (!(p.puede_rotar !== false) && fit(p.ancho, p.largo));
 }
 
 // Preselección por MEJOR AJUSTE (menor desperdicio): para cada pieza, las N sobras
