@@ -461,7 +461,7 @@ function addPieza(n = '', l = '', a = '', cant = '1') {
   mk('text', n, '64px').placeholder = 'lateral';
   mk('number', l, '58px'); mk('number', a, '58px'); mk('number', cant, '46px');
   const tdc = document.createElement('td'); tdc.style.textAlign = 'center';
-  const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = true; chk.style.width = 'auto';
+  const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = false; chk.style.width = 'auto'; chk.title = 'Respetar veta';
   tdc.appendChild(chk); tr.appendChild(tdc);
   const tdx = document.createElement('td'); const x = document.createElement('button');
   x.className = 'mini danger'; x.textContent = '×'; x.addEventListener('click', () => tr.remove());
@@ -474,7 +474,7 @@ function leerPiezasDe(tbodyId) {
   return [...document.querySelectorAll('#' + tbodyId + ' tr')].map((tr) => {
     const i = tr.querySelectorAll('input');
     return { nombre: i[0].value.trim() || 'pieza', largo: parseFloat(i[1].value),
-      ancho: parseFloat(i[2].value), cantidad: parseInt(i[3].value || '1', 10), puede_rotar: i[4].checked };
+      ancho: parseFloat(i[2].value), cantidad: parseInt(i[3].value || '1', 10), puede_rotar: !i[4].checked };
   }).filter((p) => p.largo > 0 && p.ancho > 0);
 }
 function leerPiezas() { return leerPiezasDe('piezas'); }
@@ -1081,7 +1081,7 @@ function renderMueblesCargados() {
     // Cuerpo: tabla editable de piezas
     const body = document.createElement('div'); body.className = 'mc-body';
     const table = document.createElement('table'); table.className = 'mc-table';
-    table.innerHTML = '<thead><tr><th>Pieza</th><th style="width:70px">Largo</th><th style="width:70px">Ancho</th><th style="width:60px">Cant</th><th style="width:50px">Rot</th></thead>';
+    table.innerHTML = '<thead><tr><th>Pieza</th><th style="width:70px">Largo</th><th style="width:70px">Ancho</th><th style="width:60px">Cant</th><th style="width:50px">Veta</th></thead>';
     const tbody = document.createElement('tbody');
     c.piezas.forEach((p, pIdx) => {
       const cutL = p.largo || 0;
@@ -1095,7 +1095,7 @@ function renderMueblesCargados() {
         <td><input type="number" value="${cutL}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="largo" min="1" class="sin-spin"></td>
         <td><input type="number" value="${cutA}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="ancho" min="1" class="sin-spin"></td>
         <td><input type="number" value="${p.cantidad}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="cantidad" min="1" class="sin-spin"></td>
-        <td><input type="checkbox" ${p.puede_rotar ? 'checked' : ''} data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="puede_rotar" class="sin-spin"></td>
+        <td><input type="checkbox" ${!p.puede_rotar ? 'checked' : ''} data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="puede_rotar" class="sin-spin"></td>
       `;
       tbody.appendChild(tr);
     });
@@ -1106,7 +1106,7 @@ function renderMueblesCargados() {
       const pi = parseInt(inp.dataset.piezaIdx, 10);
       const field = inp.dataset.field;
       if (isNaN(mi) || isNaN(pi) || !field) return;
-      const val = inp.type === 'checkbox' ? inp.checked : (field === 'cantidad' ? Math.max(1, parseInt(inp.value, 10) || 1) : parseFloat(inp.value) || 0);
+      const val = inp.type === 'checkbox' ? !inp.checked : (field === 'cantidad' ? Math.max(1, parseInt(inp.value, 10) || 1) : parseFloat(inp.value) || 0);
       mueblesCargados[mi].piezas[pi][field] = val;
     });
     table.appendChild(tbody); body.appendChild(table);
