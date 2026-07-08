@@ -687,9 +687,44 @@ g('btn-opt').addEventListener('click', async () => {
   // Guardar el plan actual para poder generar orden
   window.planActual = { plan, material_id, mat };
   if (plan.ok) {
+    // Resumen de piezas a cortar y sobras resultantes
+    const resumen = document.createElement('div');
+    resumen.style.cssText = 'margin-top:12px;background:var(--card-2);border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 14px;font-size:13px';
+    let html = '<h4 style="margin:0 0 6px">📋 Resumen previo a la orden</h4>';
+    // Piezas a cortar (entrada)
+    const piezasUnicas = {};
+    plan.colocaciones.forEach((c) => {
+      const key = c.pieza + '|' + Math.round(c.w) + '×' + Math.round(c.h);
+      piezasUnicas[key] = (piezasUnicas[key] || 0) + 1;
+    });
+    html += '<p style="margin:6px 0 4px;color:var(--muted)"><b>🔹 Piezas a cortar:</b></p><div style="margin-left:8px">';
+    Object.entries(piezasUnicas).forEach(([key, n]) => {
+      const [nombre, medidas] = key.split('|');
+      html += '<div>• ' + nombre + ' — ' + medidas + ' mm ×' + n + '</div>';
+    });
+    html += '</div>';
+    // Sobras resultantes (restos)
+    if (plan.restos && plan.restos.length) {
+      const restosUnicos = {};
+      plan.restos.forEach((r) => {
+        const key = Math.round(r.largo) + '×' + Math.round(r.ancho);
+        restosUnicos[key] = (restosUnicos[key] || 0) + 1;
+      });
+      html += '<p style="margin:8px 0 4px;color:var(--muted)"><b>🔸 Sobras resultantes del corte:</b></p><div style="margin-left:8px">';
+      Object.entries(restosUnicos).filter(([key]) => !key.startsWith('0×') && !key.endsWith('×0')).forEach(([key, n]) => {
+        // Filtrar restos demasiado chicos (menos de 50mm en cualquier lado)
+        const [l, a] = key.split('×').map(Number);
+        if (l < 30 || a < 30) return;
+        html += '<div>• ' + key + ' mm ×' + n + '</div>';
+      });
+      html += '</div>';
+    }
+    resumen.innerHTML = html;
+    cont.appendChild(resumen);
+
     const btnGuardar = document.createElement('button');
     btnGuardar.textContent = '💾 Guardar orden de corte';
-    btnGuardar.style.cssText = 'margin-top:12px;width:100%';
+    btnGuardar.style.cssText = 'margin-top:8px;width:100%';
     btnGuardar.addEventListener('click', () => guardarOrdenCorte());
     cont.appendChild(btnGuardar);
   }
