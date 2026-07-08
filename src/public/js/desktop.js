@@ -1221,7 +1221,8 @@ g('mue-guardar').addEventListener('click', async () => {
   const datos = { materiales: muePaletaMats, cantos: muePaletaCantos };
   const body = { nombre, piezas, datos };
   const r = muebleEditId ? await API.editarMueble(muebleEditId, body) : await API.crearMueble(body);
-  if (r && r.error) { toast(r.error); return; }
+  if (!r) { toast('Error: sin respuesta del servidor'); return; }
+  if (r && r.error) { toast('Error: ' + r.error); return; }
   toast(muebleEditId ? 'Mueble actualizado ✓' : 'Mueble guardado ✓');
   resetMuebleForm(); cargarMuebles(); cargarMueblesOpt();
 });
