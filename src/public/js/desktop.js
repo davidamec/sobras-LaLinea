@@ -1231,7 +1231,9 @@ const PALETA_COS = ['#60a5fa', '#34d399', '#f59e0b', '#f87171', '#a78bfa', '#22d
 const COLOR_OTROS = '#94a3b8';
 
 async function cargarCostos() {
-  const [sobras, tableros] = await Promise.all([API.listar(), API.tableros()]);
+  const [sobrasRaw, tableros] = await Promise.all([API.listar(), API.tableros()]);
+  // Excluir sobras utilizadas (ya fueron consumidas en cortes)
+  const sobras = sobrasRaw.filter((s) => s.estado !== 'utilizada');
   const map = {};
   const acc = (id, nombre, campo, costo, piezas) => {
     if (!map[id]) map[id] = { id, nombre, sob: 0, sobN: 0, tab: 0, tabN: 0 };
@@ -1305,7 +1307,9 @@ function dibujarPastel(cont, leyenda, datos) {
 // ===== ÁREA (resumen de m² por material) =====
 
 async function cargarArea() {
-  const [sobras, tableros] = await Promise.all([API.listar(), API.tableros()]);
+  const [sobrasRaw, tableros] = await Promise.all([API.listar(), API.tableros()]);
+  // Excluir sobras utilizadas (ya fueron consumidas en cortes)
+  const sobras = sobrasRaw.filter((s) => s.estado !== 'utilizada');
   const map = {};
   const acc = (id, nombre, campo, area, cant) => {
     if (!map[id]) map[id] = { id, nombre, sob: 0, sobC: 0, tab: 0, tabC: 0 };
