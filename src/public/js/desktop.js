@@ -1061,10 +1061,10 @@ function renderMueblesCargados() {
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td>${p.nombre}${tieneCanto ? ' <span style="font-size:10px;color:var(--muted)">(canto: final ' + finalL + '×' + finalA + ')</span>' : ''}</td>
-        <td><input type="number" value="${cutL}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="largo" min="1" style="width:65px;font-size:12px;padding:2px 4px"></td>
-        <td><input type="number" value="${cutA}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="ancho" min="1" style="width:65px;font-size:12px;padding:2px 4px"></td>
-        <td><input type="number" value="${p.cantidad}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="cantidad" min="1" style="width:50px;font-size:12px;padding:2px 4px"></td>
-        <td><input type="checkbox" ${p.puede_rotar ? 'checked' : ''} data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="puede_rotar" style="width:18px;height:18px"></td>
+        <td><input type="number" value="${cutL}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="largo" min="1" class="sin-spin"></td>
+        <td><input type="number" value="${cutA}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="ancho" min="1" class="sin-spin"></td>
+        <td><input type="number" value="${p.cantidad}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="cantidad" min="1" class="sin-spin"></td>
+        <td><input type="checkbox" ${p.puede_rotar ? 'checked' : ''} data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="puede_rotar" class="sin-spin"></td>
       `;
       tbody.appendChild(tr);
     });

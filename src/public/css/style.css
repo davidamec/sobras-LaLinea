@@ -239,7 +239,7 @@ svg text{fill:var(--ink)}
 .mue-cargado .mc-table{width:100%;border-collapse:collapse;font-size:12px}
 .mue-cargado .mc-table th{text-align:left;font-size:11px;color:var(--muted);padding:2px 6px 4px;border-bottom:1px solid var(--line)}
 .mue-cargado .mc-table td{padding:3px 6px;border-bottom:1px solid #1a1f2a}
-.mue-cargado .mc-table input[type=number]{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:4px}
+.mue-cargado .mc-table input[type=number]{width:100%;box-sizing:border-box}
 .mue-cargado .mc-info{font-size:11px;color:var(--muted);margin-top:6px}
 .mue-cargado .mc-piezas{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45}
 
