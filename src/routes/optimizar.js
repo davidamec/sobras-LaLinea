@@ -26,10 +26,11 @@ router.post('/', async (req, res) => {
   if (!p.success) return res.status(400).json({ ok: false, error: 'Datos inválidos' });
   const { material_id, piezas, kerf, tableros_ids } = p.data;
 
-  // Si el material tiene veta, las piezas NO pueden rotar (se respeta la dirección).
+  // Si el material tiene veta, las piezas que NO pueden rotar se respetan.
+  // Las que SÍ pueden rotar (puede_rotar=true) rotan libremente aunque el material tenga veta.
   const matRes = await db.query('SELECT tiene_veta FROM materiales WHERE id=$1', [material_id]);
   const tieneVeta = matRes.rows[0] && matRes.rows[0].tiene_veta;
-  const piezasFinal = tieneVeta ? piezas.map((p2) => ({ ...p2, puede_rotar: false })) : piezas;
+  const piezasFinal = piezas; // respetar el flag puede_rotar de cada pieza
 
   let plan;
 

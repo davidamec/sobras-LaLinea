@@ -446,15 +446,13 @@ async function contarStock() {
   if (mat && mat.tiene_veta) txt += ' 🪵 Tiene veta: las piezas no rotan.';
   g('o-stock').textContent = txt;
 }
-// Si el material tiene veta, desactiva y desmarca la casilla "Rota" de cada pieza.
+// Si el material tiene veta, se muestra un aviso pero no se fuerza la rotación.
+// Cada pieza decide individualmente si rota o no con su propio checkbox.
 function aplicarVeta() {
   const mat = materialPorId(g('o-material').value);
   const veta = !!(mat && mat.tiene_veta);
-  document.querySelectorAll('#piezas tr').forEach((tr) => {
-    const chk = tr.querySelectorAll('input')[4];
-    if (!chk) return;
-    if (veta) { chk.checked = false; chk.disabled = true; } else { chk.disabled = false; }
-  });
+  const hint = document.getElementById('o-veta-hint');
+  if (hint) hint.style.display = veta ? '' : 'none';
 }
 function addPieza(n = '', l = '', a = '', cant = '1') {
   const tr = document.createElement('tr');
