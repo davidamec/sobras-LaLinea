@@ -166,6 +166,10 @@ router.get('/:id/imprimir', async (req, res) => {
     <div><b>Estado:</b> ${o.estado === 'completado' ? '✓ Completado' : '⏳ Pendiente'}</div>
   </div>
   <div id="oc-plan"></div>
+  <div id="oc-resumen" style="display:none;margin-top:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">
+    <div id="oc-piezas"></div>
+    <div id="oc-restos" style="margin-top:10px"></div>
+  </div>
   <div class="oc-footer">Generado el ${fecha} · Sobras La Línea</div>
 </div>
 <script src="/js/common.js"></script>
