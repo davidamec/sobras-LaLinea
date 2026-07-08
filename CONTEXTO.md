@@ -194,4 +194,19 @@ Respuesta al frontend:
 
 ---
 
-_Última actualización: 2026-06-29 por ClawX — análisis profundo de opcut.js, muebles.js, costos.js, secuencia.js, sobras.js_
+## 🔧 Tareas pendientes
+
+- Mejora del algoritmo de optimización (pendiente de discusión)
+
+## 📝 Cambios recientes (2026-07-07)
+
+- Filtros avanzados en inventario: código, color, rango largo/ancho
+- Fix editar muebles: parámetros UPDATE + migración columna datos
+- Acordeón con piezas editables al cargar muebles en Cortes
+- Optimización sobre tableros seleccionados
+- Lógica de veta: checkbox Rota invertido → marcado=respeta veta
+- SVG escalado por dimensión máxima
+- Resumen previo a guardar orden
+- Vista de impresión con sobras/piezas/restos
+
+_Última actualización: 2026-07-07 por ClawX_
