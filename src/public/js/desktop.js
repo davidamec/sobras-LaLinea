@@ -577,9 +577,9 @@ g('btn-opt').addEventListener('click', async () => {
   window.CANTOS_OPT = {}; // nombre de pieza -> cantos, para dibujar los filos en el plan
   const deMuebles = [];
   mueblesCargados.forEach((c) => c.piezas.forEach((p) => {
-    const cut = cortePieza(p);
+    // Las piezas de mueble ya tienen largo/ancho como medida de CORTE
     const nombre = c.nombre + '·' + p.nombre;
-    deMuebles.push({ nombre, largo: cut.largo, ancho: cut.ancho,
+    deMuebles.push({ nombre, largo: p.largo, ancho: p.ancho,
       cantidad: p.cantidad * c.cantidad, puede_rotar: p.puede_rotar !== false });
     if (p.cantos && p.cantos.length) window.CANTOS_OPT[nombre] = p.cantos;
   }));
@@ -1038,23 +1038,53 @@ async function cargarMueblesOpt() {
 }
 function renderMueblesCargados() {
   const cont = g('muebles-cargados'); cont.textContent = '';
+  if (!mueblesCargados.length) { cont.innerHTML = '<p class="muted">Carga muebles desde la lista de arriba para empezar.</p>'; return; }
   mueblesCargados.forEach((c, idx) => {
-    const card = document.createElement('div'); card.className = 'mue-cargado';
-    const head = document.createElement('div'); head.className = 'mc-head';
-    const t = document.createElement('span'); t.innerHTML = '<b>' + c.nombre + '</b> ×' + c.cantidad;
+    const card = document.createElement('details'); card.className = 'mue-cargado'; card.open = mueblesCargados.length <= 2;
+    // Header del acordeón
+    const summary = document.createElement('summary'); summary.className = 'mc-head';
+    const t = document.createElement('span'); t.innerHTML = '<b>' + c.nombre + '</b> ×' + c.cantidad + ' — ' + c.piezas.length + ' pza';
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
-    del.addEventListener('click', () => { mueblesCargados.splice(idx, 1); renderMueblesCargados(); });
-    head.append(t, del); card.appendChild(head);
-    const ul = document.createElement('div'); ul.className = 'mc-piezas';
-    c.piezas.forEach((p) => {
-      const d = document.createElement('div');
-      const cut = cortePieza(p);
+    del.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); mueblesCargados.splice(idx, 1); renderMueblesCargados(); });
+    summary.append(t, del); card.appendChild(summary);
+    // Cuerpo: tabla editable de piezas
+    const body = document.createElement('div'); body.className = 'mc-body';
+    const table = document.createElement('table'); table.className = 'mc-table';
+    table.innerHTML = '<thead><tr><th>Pieza</th><th style="width:70px">Largo</th><th style="width:70px">Ancho</th><th style="width:60px">Cant</th><th style="width:50px">Rot</th></thead>';
+    const tbody = document.createElement('tbody');
+    c.piezas.forEach((p, pIdx) => {
+      const cutL = p.largo || 0;
+      const cutA = p.ancho || 0;
+      const finalL = p.largo_final || cutL;
+      const finalA = p.ancho_final || cutA;
       const tieneCanto = (p.cantos || []).length > 0;
-      d.textContent = p.nombre + ': corte ' + Math.round(cut.largo) + '×' + Math.round(cut.ancho) + ' mm ×' + (p.cantidad * c.cantidad) +
-        (tieneCanto ? (' · final ' + Math.round(p.largo) + '×' + Math.round(p.ancho)) : '') + (p.puede_rotar ? '' : ' (no rota)');
-      ul.appendChild(d);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${p.nombre}${tieneCanto ? ' <span style="font-size:10px;color:var(--muted)">(canto: final ' + finalL + '×' + finalA + ')</span>' : ''}</td>
+        <td><input type="number" value="${cutL}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="largo" min="1" style="width:65px;font-size:12px;padding:2px 4px"></td>
+        <td><input type="number" value="${cutA}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="ancho" min="1" style="width:65px;font-size:12px;padding:2px 4px"></td>
+        <td><input type="number" value="${p.cantidad}" data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="cantidad" min="1" style="width:50px;font-size:12px;padding:2px 4px"></td>
+        <td><input type="checkbox" ${p.puede_rotar ? 'checked' : ''} data-mue-idx="${idx}" data-pieza-idx="${pIdx}" data-field="puede_rotar" style="width:18px;height:18px"></td>
+      `;
+      tbody.appendChild(tr);
     });
-    card.appendChild(ul); cont.appendChild(card);
+    // Inputs: sincronizar cambios
+    tbody.addEventListener('input', (e) => {
+      const inp = e.target;
+      const mi = parseInt(inp.dataset.mueIdx, 10);
+      const pi = parseInt(inp.dataset.piezaIdx, 10);
+      const field = inp.dataset.field;
+      if (isNaN(mi) || isNaN(pi) || !field) return;
+      const val = inp.type === 'checkbox' ? inp.checked : (field === 'cantidad' ? Math.max(1, parseInt(inp.value, 10) || 1) : parseFloat(inp.value) || 0);
+      mueblesCargados[mi].piezas[pi][field] = val;
+    });
+    table.appendChild(tbody); body.appendChild(table);
+    // Info de corte vs final
+    const info = document.createElement('div'); info.className = 'mc-info muted';
+    info.style.cssText = 'font-size:11px;margin-top:4px';
+    info.textContent = 'Las medidas mostradas ya incluyen el descuento de cantos. Al editar, el valor es la medida de corte.';
+    body.appendChild(info);
+    card.appendChild(body); cont.appendChild(card);
   });
 }
 g('o-mueble-add').addEventListener('click', () => {
@@ -1065,7 +1095,19 @@ g('o-mueble-add').addEventListener('click', () => {
   const cant = Math.max(1, parseInt(g('o-mueble-cant').value || '1', 10));
   mueblesCargados.push({
     nombre: m.nombre, cantidad: cant,
-    piezas: m.piezas.map((p) => ({ nombre: p.nombre, largo: Number(p.largo), ancho: Number(p.ancho), cantidad: p.cantidad, puede_rotar: p.puede_rotar, cantos: p.cantos || [] })),
+    piezas: m.piezas.map((p) => {
+      const cut = cortePieza(p);
+      return {
+        nombre: p.nombre,
+        largo: Math.round(cut.largo),      // medida de CORTE (editable)
+        ancho: Math.round(cut.ancho),      // medida de CORTE (editable)
+        largo_final: Number(p.largo),       // medida FINAL (info)
+        ancho_final: Number(p.ancho),       // medida FINAL (info)
+        cantidad: p.cantidad,
+        puede_rotar: p.puede_rotar,
+        cantos: p.cantos || [],
+      };
+    }),
   });
   renderMueblesCargados();
 });
