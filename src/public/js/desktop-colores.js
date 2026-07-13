@@ -322,12 +322,7 @@ g('btn-oc-opt').addEventListener('click', async () => {
   g('oc-planes').innerHTML = '<p class="muted">Calculando...</p>';
 
   try {
-    const r = await fetch('/api/optimizar/colores', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ grupos: listaGrupos, kerf, usar_tableros }),
-    });
-    const data = await r.json();
+    const data = await API.optimizarColores({ grupos: listaGrupos, kerf, usar_tableros });
 
     const cont = g('oc-planes'); cont.textContent = '';
 
@@ -377,7 +372,8 @@ g('btn-oc-opt').addEventListener('click', async () => {
     cont.appendChild(summary);
 
   } catch (e) {
-    g('oc-planes').innerHTML = '<p class="result-bad">Error de conexión</p>';
+    console.error('Error optimizar colores:', e);
+    g('oc-planes').innerHTML = '<p class="result-bad">Error de conexión: ' + (e.message || 'desconocido') + '</p>';
   } finally {
     g('btn-oc-opt').disabled = false; g('btn-oc-opt').textContent = '🎨 Optimizar colores';
   }
