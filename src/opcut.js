@@ -31,7 +31,12 @@ function construirEntrada(sobras, piezas, kerf) {
     }
   }
   const items = {};
-  for (const p of piezas) {
+  // Ordenar piezas de más pequeñas a más grandes (por área) para que las chicas
+  // se acomoden primero y aprovechen los espacios reducidos
+  const piezasOrd = [...piezas].sort((a, b) =>
+    (Number(a.largo) * Number(a.ancho)) - (Number(b.largo) * Number(b.ancho))
+  );
+  for (const p of piezasOrd) {
     const n = Math.max(1, parseInt(p.cantidad || 1, 10));
     for (let i = 0; i < n; i++) {
       const iid = n === 1 ? p.nombre : `${p.nombre}-${i + 1}`;
