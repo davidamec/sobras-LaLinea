@@ -115,6 +115,12 @@ router.get('/', async (req, res) => {
   res.json(await conPiezas(rows));
 });
 
+router.get('/:id', async (req, res) => {
+  const { rows } = await db.query('SELECT * FROM muebles WHERE id=$1', [req.params.id]);
+  if (!rows.length) return res.status(404).json({ error: 'Mueble no encontrado' });
+  res.json((await conPiezas(rows))[0]);
+});
+
 router.post('/', async (req, res) => {
   const p = muebleSchema.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });

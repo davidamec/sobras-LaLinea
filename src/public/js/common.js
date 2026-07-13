@@ -86,6 +86,7 @@ window.API = {
   },
   // ---- Muebles (proyectos: despiece reutilizable) ----
   async muebles() { const r = await fetch('/api/muebles'); return r.json(); },
+  async mueble(id) { const r = await fetch('/api/muebles/' + id); return r.json(); },
   async crearMueble(m) {
     const r = await fetch('/api/muebles', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });

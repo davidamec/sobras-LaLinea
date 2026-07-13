@@ -537,10 +537,10 @@ function filaPiezaEditable(tbody, n = '', l = '', a = '', cant = '1', rota = tru
       if (materialId && String(pm.material_id) === String(materialId)) o.selected = true;
       sel.appendChild(o);
     });
-    sel.addEventListener('change', () => { const o = sel.options[sel.selectedIndex]; sel.style.backgroundColor = o && o.dataset.color ? o.dataset.color + '33' : ''; });
+    const aplicarColorMat = (s) => { const o = s.options[s.selectedIndex]; s.style.backgroundColor = (o && o.dataset.color) ? o.dataset.color + '33' : ''; };
+    sel.addEventListener('change', () => aplicarColorMat(sel));
     td.appendChild(sel); tr.appendChild(td);
-    // Aplicar color inicial
-    setTimeout(() => { const o = sel.options[sel.selectedIndex]; if (o && o.dataset.color) sel.style.backgroundColor = o.dataset.color + '33'; }, 0);
+    aplicarColorMat(sel);
     return sel;
   };
   const mkCantoSel = (lado, canto) => {
@@ -559,12 +559,10 @@ function filaPiezaEditable(tbody, n = '', l = '', a = '', cant = '1', rota = tru
       if (canto && canto.filo === pc.nombre && Number(canto.mm) === pc.mm) o.selected = true;
       sel.appendChild(o);
     });
-    sel.addEventListener('change', () => {
-      const o = sel.options[sel.selectedIndex];
-      sel.style.backgroundColor = (o && o.dataset.color) ? o.dataset.color + '44' : '';
-    });
+    const aplicarColorCanto = (s) => { const o = s.options[s.selectedIndex]; s.style.backgroundColor = (o && o.dataset.color) ? o.dataset.color + '44' : ''; };
+    sel.addEventListener('change', () => aplicarColorCanto(sel));
     td.appendChild(sel); tr.appendChild(td);
-    setTimeout(() => { const o = sel.options[sel.selectedIndex]; if (o && o.dataset.color) sel.style.backgroundColor = o.dataset.color + '44'; }, 0);
+    aplicarColorCanto(sel);
     return sel;
   };
 
@@ -1034,6 +1032,9 @@ function refrescarDropdownsPiezas() {
       if (String(pm.material_id) === curVal) o.selected = true;
       sel.appendChild(o);
     });
+    // Re-aplicar color de fondo despues de reconstruir
+    const o = sel.options[sel.selectedIndex];
+    sel.style.backgroundColor = (o && o.dataset.color) ? o.dataset.color + '33' : '';
   });
   document.querySelectorAll('#mue-piezas select.mp-canto').forEach((sel) => {
     const lado = sel.dataset.lado;
@@ -1046,6 +1047,9 @@ function refrescarDropdownsPiezas() {
       if (val === curVal) o.selected = true;
       sel.appendChild(o);
     });
+    // Re-aplicar color de fondo despues de reconstruir
+    const o2 = sel.options[sel.selectedIndex];
+    sel.style.backgroundColor = (o2 && o2.dataset.color) ? o2.dataset.color + '44' : '';
   });
 }
 
