@@ -113,11 +113,14 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
   for (const p of piezas) areaPiezas += Number(p.largo) * Number(p.ancho) * Math.max(1, p.cantidad || 1);
   const areaPiezasM2 = (areaPiezas / 1_000_000).toFixed(2) + ' m²';
 
-  // Ordenar sobras por área: chicas primero
-  const sobrasOrd = [...sobras].sort((a, b) =>
-    (Number(a.largo_util) * Number(a.ancho_util)) -
-    (Number(b.largo_util) * Number(b.ancho_util))
-  );
+  // Ordenar sobras por la dimensión máxima (mayor entre largo y ancho),
+  // luego por área. Así evitamos sobras muy largas y angostas al inicio.
+  const sobrasOrd = [...sobras].sort((a, b) => {
+    const maxA = Math.max(Number(a.largo_util), Number(a.ancho_util));
+    const maxB = Math.max(Number(b.largo_util), Number(b.ancho_util));
+    if (maxA !== maxB) return maxA - maxB;
+    return (Number(a.largo_util) * Number(a.ancho_util)) - (Number(b.largo_util) * Number(b.ancho_util));
+  });
 
   // Filtrar sobras donde al menos una pieza cabe
   const candidatas = sobrasOrd.filter((s) => piezas.some((p) => cabe(s, p)));
