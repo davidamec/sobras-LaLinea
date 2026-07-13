@@ -1,0 +1,367 @@
+
+// ===== CORTE EN COLORES =====
+let ocMueblesCargados = []; // muebles cargados en la pestaña colores
+let ocPiezasSueltas = [];   // piezas sueltas con color
+
+function actualizarOcKerf() {
+  const el = g('oc-kerf-nota');
+  if (el) el.textContent = 'Ancho de sierra: ' + window.KERF_REFILADO + ' mm';
+}
+
+async function cargarOcMuebles() {
+  const sel = g('oc-mueble'), selPar = g('oc-par-mueble');
+  sel.textContent = ''; selPar.textContent = '';
+  sel.appendChild(opt('', '— Seleccionar mueble —'));
+  selPar.appendChild(opt('', '— Mueble paramétrico —'));
+
+  try {
+    const muebles = await API.muebles();
+    muebles.forEach(m => {
+      sel.appendChild(opt(m.id, m.nombre + ' (' + m.piezas.length + ' pza)'));
+    });
+  } catch (e) { /* vacío */ }
+
+  try {
+    const params = await API.listarParametricos();
+    params.forEach(m => {
+      selPar.appendChild(opt(m.id, '🧮 ' + m.nombre));
+    });
+  } catch (e) { /* vacío */ }
+}
+
+// Cargar mueble normal con colores
+g('oc-mueble-add').addEventListener('click', async () => {
+  const id = parseInt(g('oc-mueble').value);
+  if (!id) return;
+  const cant = Math.max(1, parseInt(g('oc-mueble-cant').value || '1'));
+  try {
+    const m = await API.mueble(id);
+    if (!m || !m.piezas) return;
+    // Agrupar piezas por material_id
+    for (let i = 0; i < cant; i++) {
+      ocMueblesCargados.push({
+        nombre: m.nombre + (cant > 1 ? ' #' + (i + 1) : ''),
+        piezas: m.piezas.map(p => ({
+          nombre: p.nombre,
+          largo: p.largo_fijo || Number(p.largo),
+          ancho: p.ancho_fijo || Number(p.ancho),
+          cantidad: p.cantidad || 1,
+          material_id: p.material_id || null,
+          puede_rotar: p.puede_rotar !== false,
+          cantos: p.cantos || [],
+        })),
+      });
+    }
+    renderOcCargados();
+  } catch (e) { toast('Error al cargar mueble'); }
+});
+
+// Cargar mueble paramétrico con colores
+g('oc-par-add').addEventListener('click', async () => {
+  const id = parseInt(g('oc-par-mueble').value);
+  if (!id) return;
+  const ancho = parseFloat(g('oc-par-ancho').value) || 0;
+  const fondo = parseFloat(g('oc-par-fondo').value) || 0;
+  const alto = parseFloat(g('oc-par-alto').value) || 0;
+  if (!ancho || !fondo || !alto) { toast('Ingresa Ancho, Fondo y Alto'); return; }
+  const cant = Math.max(1, parseInt(g('oc-par-cant').value || '1'));
+
+  try {
+    const r = await API.evaluarParametrico(id, { ancho, fondo, alto });
+    if (r.error) { toast(r.error); return; }
+    for (let i = 0; i < cant; i++) {
+      ocMueblesCargados.push({
+        nombre: '🧮 ' + r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')' + (cant > 1 ? ' #' + (i + 1) : ''),
+        paramId: id,
+        vars: { ancho, fondo, alto },
+        piezas: (r.piezas || []).map(p => ({
+          nombre: p.nombre,
+          largo: Number(p.largo),
+          ancho: Number(p.ancho),
+          cantidad: p.cantidad || 1,
+          material_id: p.material_id || null,
+          puede_rotar: p.puede_rotar !== false,
+          cantos: p.cantos || [],
+        })),
+      });
+    }
+    renderOcCargados();
+  } catch (e) { toast('Error al evaluar paramétrico'); }
+});
+
+function renderOcCargados() {
+  const cont = g('oc-muebles-cargados'); cont.textContent = '';
+  if (!ocMueblesCargados.length) { cont.innerHTML = '<p class="muted">Carga un mueble con colores para empezar.</p>'; return; }
+
+  ocMueblesCargados.forEach((c, idx) => {
+    const card = document.createElement('details'); card.className = 'mue-cargado'; card.open = ocMueblesCargados.length <= 2;
+    const summary = document.createElement('summary'); summary.className = 'mc-head';
+    const t = document.createElement('span'); t.innerHTML = '<b>' + c.nombre + '</b> — ' + c.piezas.length + ' piezas';
+    summary.appendChild(t);
+    const del = document.createElement('button'); del.className = 'ghost mini'; del.textContent = '✕';
+    del.style.cssText = 'float:right;margin-left:8px;color:var(--warn)';
+    del.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); ocMueblesCargados.splice(idx, 1); renderOcCargados(); });
+    summary.appendChild(del);
+
+    // Botón actualizar para paramétricos
+    if (c.paramId) {
+      const updDiv = document.createElement('div');
+      updDiv.style.cssText = 'margin:8px 0;padding:8px;background:var(--card-2);border-radius:var(--r-sm)';
+      updDiv.innerHTML = '<b>🔄 Actualizar medidas</b><br>' +
+        '<div style="display:flex;gap:6px;margin-top:4px">' +
+        '<input class="oc-upd-ancho" type="number" value="' + (c.vars?.ancho || '') + '" placeholder="Ancho" style="flex:1">' +
+        '<input class="oc-upd-fondo" type="number" value="' + (c.vars?.fondo || '') + '" placeholder="Fondo" style="flex:1">' +
+        '<input class="oc-upd-alto" type="number" value="' + (c.vars?.alto || '') + '" placeholder="Alto" style="flex:1">' +
+        '<button class="oc-upd-btn ghost mini">Actualizar</button></div>';
+      card.appendChild(updDiv);
+    }
+
+    card.appendChild(summary);
+
+    // Tabla de piezas con selector de color
+    const table = document.createElement('table');
+    table.innerHTML = '<thead><tr><th>Pieza</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Color</th><th>Rota</th></tr></thead><tbody></tbody>';
+    const tbody = table.querySelector('tbody');
+    c.piezas.forEach((p, pIdx) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML =
+        '<td>' + p.nombre + '</td>' +
+        '<td>' + Math.round(p.largo) + '</td>' +
+        '<td>' + Math.round(p.ancho) + '</td>' +
+        '<td>' + p.cantidad + '</td>' +
+        '<td><select data-oc-idx="' + idx + '" data-oc-pieza="' + pIdx + '" class="oc-color-sel" style="font-size:12px;padding:2px"></select></td>' +
+        '<td><input type="checkbox" ' + (p.puede_rotar ? 'checked' : '') + ' data-oc-idx="' + idx + '" data-oc-pieza="' + pIdx + '" data-oc-field="puede_rotar"></td>';
+      tbody.appendChild(tr);
+
+      // Llenar selector de color después
+      const sel = tr.querySelector('.oc-color-sel');
+      llenarSelectorColor(sel, p.material_id);
+    });
+    card.appendChild(table);
+    cont.appendChild(card);
+  });
+}
+
+function llenarSelectorColor(sel, materialIdActual) {
+  sel.textContent = '';
+  // Agregar opción vacía
+  const optVacia = document.createElement('option'); optVacia.value = ''; optVacia.textContent = '— sin color —';
+  sel.appendChild(optVacia);
+
+  const mats = window.MATERIALES || [];
+  const coloresUnicos = new Map();
+  mats.forEach(m => {
+    const key = m.id;
+    if (!coloresUnicos.has(key)) {
+      coloresUnicos.set(key, { id: m.id, label: (m.nombre_marca || '') + ' ' + m.color + ' ' + m.grosor + 'mm' });
+    }
+  });
+
+  coloresUnicos.forEach(v => {
+    const opt = document.createElement('option');
+    opt.value = v.id;
+    opt.textContent = v.label;
+    if (v.id === materialIdActual) opt.selected = true;
+    sel.appendChild(opt);
+  });
+
+  sel.addEventListener('change', () => {
+    const idx = parseInt(sel.dataset.ocIdx);
+    const pIdx = parseInt(sel.dataset.ocPieza);
+    if (ocMueblesCargados[idx] && ocMueblesCargados[idx].piezas[pIdx]) {
+      ocMueblesCargados[idx].piezas[pIdx].material_id = sel.value ? parseInt(sel.value) : null;
+    }
+  });
+}
+
+// Delegación de eventos para checkboxes y botones dentro de oc-muebles-cargados
+g('oc-muebles-cargados').addEventListener('change', (ev) => {
+  const el = ev.target;
+  if (el.dataset.ocIdx != null && el.dataset.ocPieza != null && el.dataset.ocField) {
+    const idx = parseInt(el.dataset.ocIdx), pIdx = parseInt(el.dataset.ocPieza);
+    if (ocMueblesCargados[idx] && ocMueblesCargados[idx].piezas[pIdx]) {
+      ocMueblesCargados[idx].piezas[pIdx][el.dataset.ocField] = el.checked;
+    }
+  }
+});
+
+g('oc-muebles-cargados').addEventListener('click', async (ev) => {
+  if (ev.target.classList.contains('oc-upd-btn')) {
+    ev.preventDefault();
+    const card = ev.target.closest('details');
+    const idxEl = card.querySelector('[data-oc-idx]');
+    if (!idxEl) return;
+    const idx = parseInt(idxEl.dataset.ocIdx);
+    const ancho = parseFloat(card.querySelector('.oc-upd-ancho').value) || 0;
+    const fondo = parseFloat(card.querySelector('.oc-upd-fondo').value) || 0;
+    const alto = parseFloat(card.querySelector('.oc-upd-alto').value) || 0;
+    if (!ancho || !fondo || !alto) { toast('Ingresa medidas válidas'); return; }
+
+    const c = ocMueblesCargados[idx];
+    if (!c || !c.paramId) return;
+    try {
+      const r = await API.evaluarParametrico(c.paramId, { ancho, fondo, alto });
+      if (r.error) { toast(r.error); return; }
+      c.vars = { ancho, fondo, alto };
+      c.piezas = (r.piezas || []).map(p => ({
+        nombre: p.nombre,
+        largo: Number(p.largo),
+        ancho: Number(p.ancho),
+        cantidad: p.cantidad || 1,
+        material_id: p.material_id || null,
+        puede_rotar: p.puede_rotar !== false,
+        cantos: p.cantos || [],
+      }));
+      renderOcCargados();
+      toast('Medidas actualizadas ✓');
+    } catch (e) { toast('Error al actualizar'); }
+  }
+});
+
+// Piezas sueltas con color
+function filaOcPieza(nombre = '', largo = '', ancho = '', cant = '1', matId = '', rota = true) {
+  const tr = document.createElement('tr');
+  tr.innerHTML =
+    '<td><input value="' + nombre + '" placeholder="Nombre" style="width:80px"></td>' +
+    '<td><input value="' + largo + '" type="number" min="1" style="width:60px"></td>' +
+    '<td><input value="' + ancho + '" type="number" min="1" style="width:60px"></td>' +
+    '<td><input value="' + cant + '" type="number" min="1" style="width:50px"></td>' +
+    '<td><select class="oc-pieza-color" style="width:100px;font-size:12px;padding:2px"></select></td>' +
+    '<td><input type="checkbox" ' + (rota ? 'checked' : '') + ' style="width:auto"></td>' +
+    '<td><button class="ghost mini" onclick="this.closest(\'tr\').remove()">✕</button></td>';
+  const sel = tr.querySelector('.oc-pieza-color');
+  llenarSelectorColor(sel, matId ? parseInt(matId) : null);
+  return tr;
+}
+
+g('oc-add-pieza').addEventListener('click', () => {
+  g('oc-piezas').appendChild(filaOcPieza());
+});
+
+// Optimizar colores
+g('btn-oc-opt').addEventListener('click', async () => {
+  // Recolectar piezas por material
+  const grupos = {}; // material_id → { material_id, piezas: [] }
+
+  // De muebles cargados
+  ocMueblesCargados.forEach(c => {
+    c.piezas.forEach(p => {
+      if (!p.material_id) return;
+      if (!grupos[p.material_id]) grupos[p.material_id] = { material_id: p.material_id, piezas: [] };
+      // Ver si ya existe esta pieza para acumular cantidad
+      const existente = grupos[p.material_id].piezas.find(
+        x => x.nombre === p.nombre && x.largo === p.largo && x.ancho === p.ancho && x.puede_rotar === p.puede_rotar
+      );
+      if (existente) {
+        existente.cantidad += p.cantidad;
+      } else {
+        grupos[p.material_id].piezas.push({
+          nombre: p.nombre,
+          largo: Math.round(p.largo),
+          ancho: Math.round(p.ancho),
+          cantidad: p.cantidad,
+          puede_rotar: p.puede_rotar,
+        });
+      }
+    });
+  });
+
+  // De piezas sueltas
+  Array.from(g('oc-piezas').querySelectorAll('tr')).forEach(tr => {
+    const inputs = tr.querySelectorAll('input');
+    const sel = tr.querySelector('select');
+    const matId = sel ? sel.value : '';
+    if (!matId) return;
+    const nombre = inputs[0].value.trim();
+    const largo = parseFloat(inputs[1].value);
+    const ancho = parseFloat(inputs[2].value);
+    const cant = parseInt(inputs[3].value) || 1;
+    const rota = inputs[4].checked;
+    if (!nombre || !largo || !ancho) return;
+
+    if (!grupos[matId]) grupos[matId] = { material_id: parseInt(matId), piezas: [] };
+    grupos[matId].piezas.push({ nombre, largo, ancho, cantidad: cant, puede_rotar: rota });
+  });
+
+  const listaGrupos = Object.values(grupos);
+  if (!listaGrupos.length) { toast('No hay piezas con color asignado'); return; }
+
+  const usarTableros = g('oc-usar-tableros').checked;
+  const kerf = window.KERF_REFILADO || 4;
+
+  g('btn-oc-opt').disabled = true; g('btn-oc-opt').textContent = 'Optimizando...';
+  g('oc-planes').innerHTML = '<p class="muted">Calculando...</p>';
+
+  try {
+    const r = await fetch('/api/optimizar/colores', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ grupos: listaGrupos, kerf, usar_tableros }),
+    });
+    const data = await r.json();
+
+    const cont = g('oc-planes'); cont.textContent = '';
+
+    if (!data.resultados || !data.resultados.length) {
+      cont.innerHTML = '<p class="result-bad">Sin resultados.</p>';
+      return;
+    }
+
+    // Mostrar cada plan por color
+    data.resultados.forEach((res, i) => {
+      const colorDiv = document.createElement('div');
+      colorDiv.style.cssText = 'margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r-sm);padding:10px';
+
+      const label = document.createElement('div');
+      label.style.cssText = 'font-weight:600;margin-bottom:8px;font-size:14px';
+      label.textContent = (res.color || 'Color #' + (i + 1)) + ' · ' + (res.grosor || '') + 'mm' +
+        (res.marca ? ' · ' + res.marca : '');
+      colorDiv.appendChild(label);
+
+      if (!res.ok) {
+        const err = document.createElement('p');
+        err.className = 'result-bad'; err.textContent = '✗ ' + (res.error || 'Sin solución');
+        colorDiv.appendChild(err);
+        cont.appendChild(colorDiv);
+        return;
+      }
+
+      // Reutilizar dibujarPlan para cada resultado
+      const planDiv = document.createElement('div');
+      window.dibujarPlan(res, planDiv);
+      colorDiv.appendChild(planDiv);
+      cont.appendChild(colorDiv);
+
+      // Botón guardar orden
+      const btnGuardar = document.createElement('button');
+      btnGuardar.textContent = '💾 Guardar orden — ' + (res.color || '');
+      btnGuardar.style.cssText = 'margin-top:8px;width:100%';
+      btnGuardar.addEventListener('click', () => guardarOrdenColores(res));
+      colorDiv.appendChild(btnGuardar);
+    });
+
+    // Resumen global
+    const okCount = data.resultados.filter(r => r.ok).length;
+    const summary = document.createElement('p');
+    summary.style.cssText = 'margin-top:12px;font-size:13px;color:var(--muted)';
+    summary.textContent = okCount + '/' + data.resultados.length + ' colores optimizados correctamente';
+    cont.appendChild(summary);
+
+  } catch (e) {
+    g('oc-planes').innerHTML = '<p class="result-bad">Error de conexión</p>';
+  } finally {
+    g('btn-oc-opt').disabled = false; g('btn-oc-opt').textContent = '🎨 Optimizar colores';
+  }
+});
+
+async function guardarOrdenColores(planColor) {
+  // Guardar orden para un color específico (similar a guardarOrdenCorte pero con el plan ya resuelto)
+  window.planActual = { plan: planColor, material_id: planColor.material_id, mat: null };
+  // Cargar datos del material para el modal de confirmación
+  try {
+    const mats = window.MATERIALES || [];
+    const mat = mats.find(m => m.id === planColor.material_id);
+    window.planActual.mat = mat || { color: planColor.color, grosor: planColor.grosor };
+  } catch (e) {}
+  guardarOrdenCorte();
+}

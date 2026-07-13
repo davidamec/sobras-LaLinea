@@ -9,12 +9,16 @@ let subInv = 'sob'; // sub-pestaña activa dentro de Inventario
 let subOpt = 'nuevo'; // sub-pestaña activa dentro de Cortes
 function renderSubOpt() {
   g('sub-opt-nuevo-view').classList.toggle('hide', subOpt !== 'nuevo');
+  g('sub-opt-colores-view').classList.toggle('hide', subOpt !== 'colores');
   g('sub-opt-ordenes-view').classList.toggle('hide', subOpt !== 'ordenes');
   g('sub-opt-nuevo').classList.toggle('active', subOpt === 'nuevo');
+  g('sub-opt-colores').classList.toggle('active', subOpt === 'colores');
   g('sub-opt-ordenes').classList.toggle('active', subOpt === 'ordenes');
+  if (subOpt === 'colores') { cargarOcMuebles(); actualizarOcKerf(); }
   if (subOpt === 'ordenes') cargarOrdenes();
 }
 g('sub-opt-nuevo').addEventListener('click', () => { subOpt = 'nuevo'; renderSubOpt(); });
+g('sub-opt-colores').addEventListener('click', () => { subOpt = 'colores'; renderSubOpt(); });
 g('sub-opt-ordenes').addEventListener('click', () => { subOpt = 'ordenes'; renderSubOpt(); });
 function ver(s) {
   SECCIONES.forEach((x) => {

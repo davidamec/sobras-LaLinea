@@ -29,6 +29,7 @@
   <div id="sec-opt">
     <div style="display:flex;gap:8px;margin-bottom:12px" id="sub-opt-tabs">
       <button id="sub-opt-nuevo" class="active" style="font-size:13px;padding:4px 12px">Nuevo corte</button>
+      <button id="sub-opt-colores" style="font-size:13px;padding:4px 12px">🎨 Corte en Colores</button>
       <button id="sub-opt-ordenes" style="font-size:13px;padding:4px 12px">Órdenes de corte</button>
     </div>
     <div id="sub-opt-nuevo-view">
@@ -77,6 +78,46 @@
       <div class="card">
         <h2>Plan de corte</h2>
         <div id="plan"><p class="muted">Elige material, define las piezas y pulsa Optimizar.</p></div>
+      </div>
+    </div>
+    </div>
+    <div id="sub-opt-colores-view" class="hide">
+    <div class="grid2">
+      <div class="card">
+        <h2>🎨 Mueble multi-color</h2>
+        <div class="row" style="align-items:end">
+          <div style="flex:1"><select id="oc-mueble"><option value="">— Seleccionar mueble —</option></select></div>
+          <div style="flex:0 0 70px"><input id="oc-mueble-cant" type="number" value="1" min="1" title="Cantidad"></div>
+          <div style="display:flex;align-items:flex-end"><button class="ghost mini" id="oc-mueble-add">+ Cargar</button></div>
+        </div>
+        <div class="row" style="margin-top:6px;align-items:end">
+          <div style="flex:1"><select id="oc-par-mueble"><option value="">— Mueble paramétrico —</option></select></div>
+          <div style="flex:0 0 50px"><input id="oc-par-cant" type="number" value="1" min="1" title="Cantidad"></div>
+          <div style="display:flex;align-items:flex-end"><button class="ghost mini" id="oc-par-add">+ Cargar</button></div>
+        </div>
+        <div class="row" style="margin-top:4px;align-items:end">
+          <div style="flex:1"><input id="oc-par-ancho" type="number" value="" min="1" placeholder="Ancho (mm)"></div>
+          <div style="flex:1"><input id="oc-par-fondo" type="number" value="" min="1" placeholder="Fondo (mm)"></div>
+          <div style="flex:1"><input id="oc-par-alto" type="number" value="" min="1" placeholder="Alto (mm)"></div>
+        </div>
+        <div id="oc-muebles-cargados" style="margin-top:8px"></div>
+        
+        <h3 style="margin-top:14px">Piezas sueltas multi-color</h3>
+        <table><thead><tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Color</th><th>Rota</th><th></th></tr></thead>
+          <tbody id="oc-piezas"></tbody></table>
+        <button class="ghost mini" style="margin-top:8px" id="oc-add-pieza">+ Añadir pieza</button>
+        
+        <p class="muted" id="oc-kerf-nota" style="margin-top:14px">Ancho de sierra: 4 mm</p>
+        <div style="margin-top:8px">
+          <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <input type="checkbox" id="oc-usar-tableros" style="width:auto;margin:0"> Usar tableros nuevos (no sobras)
+          </label>
+          <button style="width:100%" id="btn-oc-opt">🎨 Optimizar colores</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Planes de corte por color</h2>
+        <div id="oc-planes"><p class="muted">Carga un mueble multi-color o piezas con color y pulsa Optimizar colores.</p></div>
       </div>
     </div>
     </div>
@@ -548,5 +589,6 @@
 
 <script src="/js/common.js"></script>
 <script src="/js/desktop.js"></script>
+<script src="/js/desktop-colores.js"></script>
 </body>
 </html>

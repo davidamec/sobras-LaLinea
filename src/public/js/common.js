@@ -79,6 +79,11 @@ window.API = {
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return r.json();
   },
+  async optimizarColores(body) {
+    const r = await fetch('/api/optimizar/colores', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return r.json();
+  },
   // ---- Muebles (proyectos: despiece reutilizable) ----
   async muebles() { const r = await fetch('/api/muebles'); return r.json(); },
   async crearMueble(m) {
