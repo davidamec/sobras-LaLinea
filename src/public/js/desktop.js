@@ -2074,6 +2074,22 @@ function convertirAParametrico(m) {
 g('par-add-pieza').addEventListener('click', () => addParPieza());
 g('par-cancelar').addEventListener('click', resetParForm);
 
+// Paleta de cantos del mueble paramétrico actual (se puebla al cargar/convertir)
+let parPaletaCantos = [];
+
+function buildParPaletaCantos() {
+  // Derivar paleta de los cantos definidos en las piezas del formulario
+  const map = new Map();
+  document.querySelectorAll('#par-piezas tr').forEach((tr) => {
+    let cantos = [];
+    try { if (tr.dataset.cantos) cantos = JSON.parse(tr.dataset.cantos); } catch (e) {}
+    cantos.forEach((c) => {
+      if (c.filo) map.set(c.filo + '|' + (c.mm || 1), { nombre: c.filo, mm: c.mm || 1 });
+    });
+  });
+  parPaletaCantos = [...map.values()].map((c, i) => ({ ...c, color: PALETA_CANTO[i % PALETA_CANTO.length] }));
+}
+
 g('par-prev-btn').addEventListener('click', () => {
   const ancho = parseFloat(g('par-prev-ancho').value) || 0;
   const fondo = parseFloat(g('par-prev-fondo').value) || 0;
@@ -2082,91 +2098,106 @@ g('par-prev-btn').addEventListener('click', () => {
   const vars = { Ancho: ancho, Fondo: fondo, Alto: alto };
   const piezas = leerParPiezas();
   if (!piezas.length) { g('par-prev-result').innerHTML = '<span class="muted">Añade al menos una pieza.</span>'; g('tbl-par-prev').classList.add('hide'); return; }
-  
-  // Guardar cantos editados antes de recalcular
+
+  buildParPaletaCantos();
+  // Guardar cantos editados previamente
   const cantosPrevios = leerCantosPreview();
-  
+
   const tbody = g('tbl-par-prev-body');
   tbody.textContent = '';
   const lados = ['superior', 'inferior', 'izquierda', 'derecha'];
-  const labels = ['Sup', 'Inf', 'Izq', 'Der'];
-  
+
   piezas.forEach((p, idx) => {
-    let largo, ancho;
+    let largo, anchoMed;
     if (p.formula_largo) {
       try { largo = evaluarLocal(p.formula_largo, vars); } catch (e) { largo = '⚠'; }
     } else { largo = Math.round(p.largo_fijo || 0); }
     if (p.formula_ancho) {
-      try { ancho = evaluarLocal(p.formula_ancho, vars); } catch (e) { ancho = '⚠'; }
-    } else { ancho = Math.round(p.ancho_fijo || 0); }
-    
+      try { anchoMed = evaluarLocal(p.formula_ancho, vars); } catch (e) { anchoMed = '⚠'; }
+    } else { anchoMed = Math.round(p.ancho_fijo || 0); }
+
     const prev = cantosPrevios[idx] || {};
-    
     const tr = document.createElement('tr');
+
     // Nombre
     const tn = document.createElement('td'); tn.style.fontSize = '12px'; tn.textContent = p.nombre;
     tr.appendChild(tn);
-    // Medida
+
+    // Medida (solo lectura)
     const tm = document.createElement('td'); tm.style.fontSize = '12px'; tm.style.whiteSpace = 'nowrap';
-    tm.textContent = largo + ' × ' + ancho + ' mm';
+    tm.textContent = largo + ' × ' + anchoMed + ' mm';
     tr.appendChild(tm);
-    // Cantos
-    const tc = document.createElement('td'); tc.style.padding = '2px 4px';
-    lados.forEach((lado, li) => {
-      const cnt = (p.cantos || []).find((c) => c.lado === lado) || {};
-      const d = document.createElement('div');
-      d.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin-right:6px;font-size:11px';
-      const chk = document.createElement('input'); chk.type = 'checkbox';
-      chk.style.cssText = 'width:auto;margin:0';
-      chk.dataset.idx = idx; chk.dataset.lado = lado; chk.className = 'par-canto-chk';
-      chk.checked = !!prev[lado] || !!cnt.filo;
-      const inp = document.createElement('input');
-      inp.type = 'text'; inp.placeholder = labels[li];
-      inp.style.cssText = 'width:36px;font-size:11px;padding:1px 2px';
-      inp.dataset.idx = idx; inp.dataset.lado = lado; inp.className = 'par-canto-txt';
-      inp.value = (prev[lado] && prev[lado].filo) || cnt.filo || '';
-      const mm = document.createElement('input');
-      mm.type = 'number'; mm.min = '0'; mm.step = '0.5';
-      mm.style.cssText = 'width:28px;font-size:11px;padding:1px 2px';
-      mm.dataset.idx = idx; mm.dataset.lado = lado; mm.className = 'par-canto-mm';
-      mm.value = (prev[lado] && prev[lado].mm) || cnt.mm || '1';
-      mm.title = labels[li] + ' mm';
-      d.append(chk, inp, mm);
-      tc.appendChild(d);
+
+    // Cantos: dropdowns con colores, igual que en muebles normales
+    lados.forEach((lado) => {
+      const orig = (p.cantos || []).find((c) => c.lado === lado);
+      const pre = prev[lado];
+      const cantoElegido = pre || orig || null;
+
+      const td = document.createElement('td'); td.style.padding = '2px 1px';
+      const sel = document.createElement('select');
+      sel.style.cssText = 'width:110px;font-size:11px';
+      sel.dataset.idx = idx; sel.dataset.lado = lado; sel.className = 'par-canto';
+      const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '—';
+      o0.dataset.mm = ''; o0.dataset.color = '';
+      sel.appendChild(o0);
+      parPaletaCantos.forEach((pc) => {
+        const o = document.createElement('option');
+        o.value = pc.nombre + '|' + pc.mm;
+        o.textContent = pc.nombre + ' ' + pc.mm + 'mm';
+        o.dataset.mm = pc.mm;
+        o.dataset.color = pc.color;
+        if (cantoElegido && cantoElegido.filo === pc.nombre && Number(cantoElegido.mm) === pc.mm) o.selected = true;
+        sel.appendChild(o);
+      });
+      sel.addEventListener('change', () => {
+        const o = sel.options[sel.selectedIndex];
+        sel.style.backgroundColor = (o && o.dataset.color) ? o.dataset.color + '44' : '';
+      });
+      td.appendChild(sel); tr.appendChild(td);
+      setTimeout(() => { const o = sel.options[sel.selectedIndex]; if (o && o.dataset.color) sel.style.backgroundColor = o.dataset.color + '44'; }, 0);
     });
-    tr.appendChild(tc);
-    // Cantidad
+
+    // Cantidad (con steppers)
     const tq = document.createElement('td');
+    const wrapQ = document.createElement('span'); wrapQ.className = 'numcell';
     const iq = document.createElement('input');
-    iq.type = 'number'; iq.min = '1'; iq.style.cssText = 'width:42px;font-size:12px;padding:1px 2px';
-    iq.dataset.idx = idx; iq.className = 'par-prev-cant';
-    iq.value = p.cantidad || 1;
-    tq.appendChild(iq); tr.appendChild(tq);
+    iq.type = 'number'; iq.min = '1'; iq.dataset.idx = idx; iq.className = 'par-prev-cant sin-spin';
+    iq.style.cssText = 'width:44px'; iq.value = p.cantidad || 1;
+    wrapQ.appendChild(iq);
+    const st = document.createElement('span'); st.className = 'stepper';
+    const up = document.createElement('button'); up.type = 'button'; up.className = 'step'; up.textContent = '+';
+    up.addEventListener('click', () => { iq.value = (parseInt(iq.value, 10) || 0) + 1; });
+    const dn = document.createElement('button'); dn.type = 'button'; dn.className = 'step'; dn.textContent = '−';
+    dn.addEventListener('click', () => { iq.value = Math.max(1, (parseInt(iq.value, 10) || 1) - 1); });
+    st.append(up, dn); wrapQ.appendChild(st);
+    tq.appendChild(wrapQ); tr.appendChild(tq);
+
     // Rota
     const trt = document.createElement('td'); trt.style.textAlign = 'center';
     const chkR = document.createElement('input'); chkR.type = 'checkbox';
     chkR.style.cssText = 'width:auto';
     chkR.dataset.idx = idx; chkR.className = 'par-prev-rota';
-    chkR.checked = p.puede_rotar;
+    chkR.checked = p.puede_rotar !== false;
     trt.appendChild(chkR); tr.appendChild(trt);
+
     tbody.appendChild(tr);
   });
   g('par-prev-result').textContent = '';
   g('tbl-par-prev').classList.remove('hide');
 });
 
-// Leer cantos desde la tabla de preview
+// Leer cantos desde la tabla de preview (dropdowns)
 function leerCantosPreview() {
   const out = {};
-  document.querySelectorAll('.par-canto-chk').forEach((chk) => {
-    const idx = parseInt(chk.dataset.idx);
-    const lado = chk.dataset.lado;
+  document.querySelectorAll('.par-canto').forEach((sel) => {
+    if (!sel.value) return;
+    const idx = parseInt(sel.dataset.idx);
+    const lado = sel.dataset.lado;
+    const [filo, mm] = sel.value.split('|');
+    if (!filo) return;
     if (!out[idx]) out[idx] = {};
-    if (chk.checked) {
-      const txt = document.querySelector('.par-canto-txt[data-idx="' + idx + '"][data-lado="' + lado + '"]');
-      const mm = document.querySelector('.par-canto-mm[data-idx="' + idx + '"][data-lado="' + lado + '"]');
-      out[idx][lado] = { filo: (txt && txt.value.trim()) || lado, mm: parseFloat(mm && mm.value) || 1 };
-    }
+    out[idx][lado] = { filo, mm: parseFloat(mm) || 1 };
   });
   return out;
 }
