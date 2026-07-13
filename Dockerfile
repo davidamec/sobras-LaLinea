@@ -8,7 +8,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       python3 python3-pip python3-dev gcc pkg-config libcairo2 libcairo2-dev \
  && rm -rf /var/lib/apt/lists/* \
- && pip3 install --no-cache-dir --break-system-packages opcut==0.4.16
+ && pip3 install --no-cache-dir --break-system-packages opcut==0.4.16 rectpack
 
 WORKDIR /app
 
