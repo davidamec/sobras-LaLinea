@@ -322,7 +322,7 @@ g('btn-oc-opt').addEventListener('click', async () => {
   g('oc-planes').innerHTML = '<p class="muted">Calculando...</p>';
 
   try {
-    const data = await API.optimizarColores({ grupos: listaGrupos, kerf, usar_tableros });
+    const data = await API.optimizarColores({ grupos: listaGrupos, kerf, usar_tableros: usarTableros });
 
     const cont = g('oc-planes'); cont.textContent = '';
 
