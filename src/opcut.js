@@ -21,7 +21,7 @@ const KERF_DEFECTO = 4;
 
 // sobras: [{id, largo_util, ancho_util, cantidad}]
 // piezas: [{nombre, largo, ancho, cantidad, puede_rotar}]
-function construirEntrada(sobras, piezas, kerf) {
+function construirEntrada(sobras, piezas, kerf, orden = 'chicas') {
   const panels = {};
   for (const s of sobras) {
     const n = Math.max(1, parseInt(s.cantidad || 1, 10));
@@ -31,11 +31,12 @@ function construirEntrada(sobras, piezas, kerf) {
     }
   }
   const items = {};
-  // Ordenar piezas de más pequeñas a más grandes (por área) para que las chicas
-  // se acomoden primero y aprovechen los espacios reducidos
-  const piezasOrd = [...piezas].sort((a, b) =>
-    (Number(a.largo) * Number(a.ancho)) - (Number(b.largo) * Number(b.ancho))
-  );
+  // Ordenar piezas: 'grandes' = decreasing (grandes primero), 'chicas' = increasing
+  const piezasOrd = [...piezas].sort((a, b) => {
+    const areaA = Number(a.largo) * Number(a.ancho);
+    const areaB = Number(b.largo) * Number(b.ancho);
+    return orden === 'grandes' ? areaB - areaA : areaA - areaB;
+  });
   for (const p of piezasOrd) {
     const n = Math.max(1, parseInt(p.cantidad || 1, 10));
     for (let i = 0; i < n; i++) {
@@ -128,6 +129,8 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
   const intentos = [];
   let mejor = null;
 
+  // Intentar con dos ordenamientos de piezas para cada margen
+  for (const ordenPiezas of ['grandes', 'chicas']) {
   // Intentar con margen creciente: 20%, 40%, 60%, ..., y finalmente todas
   for (const margen of [1.2, 1.4, 1.6, 1.8, 2.0, Infinity]) {
     // Acumular sobras hasta cubrir areaPiezas * margen
@@ -137,13 +140,13 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
       k = i + 1;
       if (acum >= areaPiezas * (margen === Infinity ? 999 : margen)) break;
     }
-    if (mejor && margen === Infinity) break; // ya encontramos solución, no necesitamos todas
+    if (mejor && margen === Infinity && ordenPiezas === 'grandes') break;
 
     const subset = candidatas.slice(0, k);
     const areaSub = (acum / 1_000_000).toFixed(2) + ' m²';
-    const etiqueta = margen === Infinity ? 'todas (' + subset.length + ')' : ('margen ×' + margen.toFixed(1) + ' · ' + subset.length + ' sobra(s)');
+    const etiqueta = (ordenPiezas === 'chicas' ? '↓' : '↑') + ' margen ×' + (margen === Infinity ? '∞' : margen.toFixed(1)) + ' · ' + subset.length + ' sobra(s)';
 
-    const entrada = construirEntrada(subset, piezas, kerf);
+    const entrada = construirEntrada(subset, piezas, kerf, ordenPiezas);
     const r = await ejecutarOpcut(entrada, metodoPreferido);
 
     if (r.code !== 0 || !r.out) {
@@ -177,6 +180,7 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     // Si el aprovechamiento ya es ≥70%, no seguimos (suficiente)
     if (aprov >= 70 && margen < Infinity) break;
   }
+  } // fin for ordenPiezas
 
   if (!mejor) {
     return { ok: false, error: 'No se encontró combinación que coloque todas las piezas. Revisa medidas o libera más sobras.', areaPiezas: areaPiezasM2, intentos };
