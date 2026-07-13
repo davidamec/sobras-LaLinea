@@ -11,6 +11,11 @@ function actualizarOcKerf() {
 const mkOpt = (val, txt) => { const o = document.createElement('option'); o.value = val; o.textContent = txt; return o; };
 
 async function cargarOcMuebles() {
+  // Asegurar que los materiales esten cargados
+  if (!window.MATERIALES || !window.MATERIALES.length) {
+    try { window.MATERIALES = await API.materiales(); } catch (e) { /* sin conexion */ }
+  }
+
   const sel = g('oc-mueble'), selPar = g('oc-par-mueble');
   sel.textContent = ''; selPar.textContent = '';
   sel.appendChild(mkOpt('', '— Seleccionar mueble —'));
@@ -24,7 +29,7 @@ async function cargarOcMuebles() {
   } catch (e) { /* vacío */ }
 
   try {
-    const params = await API.listarParametricos();
+    const params = await API.parametricos();
     params.forEach(m => {
       selPar.appendChild(mkOpt(m.id, '🧮 ' + m.nombre));
     });
