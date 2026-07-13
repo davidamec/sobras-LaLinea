@@ -126,42 +126,59 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
   // Filtrar sobras donde al menos una pieza cabe
   const candidatas = sobrasOrd.filter((s) => piezas.some((p) => cabe(s, p)));
 
+  // Preseleccionar: para cada pieza, las 3 mejores sobras (menor desperdicio)
+  const preselIds = new Set();
+  for (const p of piezas) {
+    sobrasOrd.filter((s) => cabe(s, p))
+      .map((s) => ({ s, sobrante: Number(s.largo_util) * Number(s.ancho_util) - Number(p.largo) * Number(p.ancho) }))
+      .sort((a, b) => a.sobrante - b.sobrante)
+      .slice(0, 3)
+      .forEach((x) => preselIds.add(x.s.id));
+  }
+  const preseleccionadas = sobrasOrd.filter((s) => preselIds.has(s.id));
+  // Si hay muy pocas, usar todas las candidatas
+  const pool = preseleccionadas.length >= 2 ? preseleccionadas : candidatas;
+
   const intentos = [];
   let mejor = null;
 
-  // Intentar con dos ordenamientos de piezas para cada margen
-  for (const ordenPiezas of ['grandes', 'chicas']) {
-  // Intentar con margen creciente: 20%, 40%, 60%, ..., y finalmente todas
-  for (const margen of [1.2, 1.4, 1.6, 1.8, 2.0, Infinity]) {
-    // Acumular sobras hasta cubrir areaPiezas * margen
-    let acum = 0, k = 0;
-    for (let i = 0; i < candidatas.length; i++) {
-      acum += Number(candidatas[i].largo_util) * Number(candidatas[i].ancho_util);
-      k = i + 1;
-      if (acum >= areaPiezas * (margen === Infinity ? 999 : margen)) break;
+  // Estrategia: probar con preselección (best-fit), luego agregar sobras extra
+  const estrategias = [
+    { label: 'preselección', sobras: pool },
+  ];
+  // Agregar estrategias con más sobras (las siguientes en orden)
+  const resto = sobrasOrd.filter((s) => !preselIds.has(s.id) && piezas.some((p) => cabe(s, p)));
+  for (const extra of [3, 6, 10]) {
+    if (resto.length >= extra) {
+      estrategias.push({ label: 'presel +' + extra, sobras: [...pool, ...resto.slice(0, extra)] });
     }
-    if (mejor && margen === Infinity && ordenPiezas === 'grandes') break;
+  }
+  // Y finalmente todas las candidatas
+  if (candidatas.length > pool.length) {
+    estrategias.push({ label: 'todas (' + candidatas.length + ')', sobras: candidatas });
+  }
 
-    const subset = candidatas.slice(0, k);
-    const areaSub = (acum / 1_000_000).toFixed(2) + ' m²';
-    const etiqueta = (ordenPiezas === 'chicas' ? '↓' : '↑') + ' margen ×' + (margen === Infinity ? '∞' : margen.toFixed(1)) + ' · ' + subset.length + ' sobra(s)';
-
+  for (const estrat of estrategias) {
+  for (const ordenPiezas of ['grandes', 'chicas']) {
+    if (mejor && mejor.aprov >= 85) break;
+    const subset = estrat.sobras;
+    const etiqueta = (ordenPiezas === 'chicas' ? '↓' : '↑') + ' ' + estrat.label;
     const entrada = construirEntrada(subset, piezas, kerf, ordenPiezas);
     const r = await ejecutarOpcut(entrada, metodoPreferido);
 
     if (r.code !== 0 || !r.out) {
-      intentos.push({ etiqueta, k, ok: false, motivo: r.code === -2 ? 'timeout' : 'sin solución' });
+      intentos.push({ etiqueta, ok: false, motivo: r.code === -2 ? 'timeout' : 'sin solución' });
       continue;
     }
 
     let res;
-    try { res = JSON.parse(r.out); } catch (e) { intentos.push({ etiqueta, k, ok: false, motivo: 'parse' }); continue; }
+    try { res = JSON.parse(r.out); } catch (e) { intentos.push({ etiqueta, ok: false, motivo: 'parse' }); continue; }
 
     // Verificar que todas las piezas se colocaron
     const colocadas = new Set((res.used || []).map((u) => u.item));
     const totalItems = Object.keys(res.params?.items || {}).length;
     if (colocadas.size < totalItems) {
-      intentos.push({ etiqueta, k, ok: false, motivo: 'faltan ' + (totalItems - colocadas.size) + ' pieza(s)' });
+      intentos.push({ etiqueta, ok: false, motivo: 'faltan ' + (totalItems - colocadas.size) + ' pieza(s)' });
       continue;
     }
 
@@ -171,14 +188,14 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     for (const pid of usadas) areaUsadas += dimPanel[pid].width * dimPanel[pid].height;
     const aprov = areaUsadas ? Math.round((1000 * areaPiezas / areaUsadas)) / 10 : 0;
 
-    intentos.push({ etiqueta, k, ok: true, usadas: usadas.length, aprov, areaSub });
+    intentos.push({ etiqueta, ok: true, usadas: usadas.length, aprov });
 
     if (!mejor || aprov > mejor.aprov) {
       mejor = { res, subset, usadas, aprov, areaUsadas, areaPiezas };
     }
 
-    // Si el aprovechamiento ya es ≥70%, no seguimos (suficiente)
-    if (aprov >= 70 && margen < Infinity) break;
+    // Si el aprovechamiento ya es ≥85%, no seguimos
+    if (aprov >= 85) break;
   }
   } // fin for ordenPiezas
 
