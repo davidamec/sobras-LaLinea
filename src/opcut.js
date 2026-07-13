@@ -184,9 +184,13 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     const h = u.rotate ? it.width : it.height;
     return { pieza: u.item, sobra_id: u.panel, x: u.x, y: u.y, rotada: u.rotate, w, h };
   });
-  const restos = (res.unused || []).map((un) => ({
-    sobra_id: un.panel, largo: un.width, ancho: un.height, x: un.x, y: un.y,
-  }));
+  // Filtrar restos: solo los de tableros efectivamente usados
+  const usadasIds = new Set(mejor.usadas);
+  const restos = (res.unused || [])
+    .filter((un) => usadasIds.has(un.panel))
+    .map((un) => ({
+      sobra_id: un.panel, largo: un.width, ancho: un.height, x: un.x, y: un.y,
+    }));
   const sobras_usadas = mejor.usadas.map((pid) => ({
     sobra_id: pid, largo: dimPanel[pid].width, ancho: dimPanel[pid].height,
   }));
