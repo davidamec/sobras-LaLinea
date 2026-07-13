@@ -30,11 +30,26 @@ async function cargarOcMuebles() {
 
   try {
     const params = await API.parametricos();
+    // Guardar datos completos para acceder a variables por defecto
+    window._ocParamsCache = {};
     params.forEach(m => {
       selPar.appendChild(mkOpt(m.id, '🧮 ' + m.nombre));
+      window._ocParamsCache[m.id] = m;
     });
   } catch (e) { /* vacío */ }
 }
+
+// Al seleccionar un parametrico, cargar medidas por defecto
+g('oc-par-mueble').addEventListener('change', () => {
+  const id = parseInt(g('oc-par-mueble').value);
+  const m = (window._ocParamsCache || {})[id];
+  if (m && m.variables) {
+    const v = m.variables;
+    if (!g('oc-par-ancho').value) g('oc-par-ancho').value = (v.ancho || {}).defecto || '';
+    if (!g('oc-par-fondo').value) g('oc-par-fondo').value = (v.fondo || {}).defecto || '';
+    if (!g('oc-par-alto').value) g('oc-par-alto').value = (v.alto || {}).defecto || '';
+  }
+});
 
 // Cargar mueble normal con colores
 g('oc-mueble-add').addEventListener('click', async () => {
@@ -102,13 +117,20 @@ function renderOcCargados() {
 
   ocMueblesCargados.forEach((c, idx) => {
     const card = document.createElement('details'); card.className = 'mue-cargado'; card.open = ocMueblesCargados.length <= 2;
+
+    // Boton eliminar fuera del summary (accesibilidad)
+    const delBar = document.createElement('div');
+    delBar.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:4px';
+    const del = document.createElement('button'); del.className = 'ghost mini'; del.textContent = '✕ Eliminar';
+    del.style.cssText = 'color:var(--warn)';
+    del.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); ocMueblesCargados.splice(idx, 1); renderOcCargados(); });
+    delBar.appendChild(del);
+    card.appendChild(delBar);
+
     const summary = document.createElement('summary'); summary.className = 'mc-head';
     const t = document.createElement('span'); t.innerHTML = '<b>' + c.nombre + '</b> — ' + c.piezas.length + ' piezas';
     summary.appendChild(t);
-    const del = document.createElement('button'); del.className = 'ghost mini'; del.textContent = '✕';
-    del.style.cssText = 'float:right;margin-left:8px;color:var(--warn)';
-    del.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); ocMueblesCargados.splice(idx, 1); renderOcCargados(); });
-    summary.appendChild(del);
+    card.appendChild(summary);
 
     // Botón actualizar para paramétricos
     if (c.paramId) {
