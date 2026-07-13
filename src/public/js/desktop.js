@@ -2082,15 +2082,11 @@ function convertirAParametrico(m) {
   resetParForm();
   g('par-nombre').value = m.nombre + ' (param)';
   g('par-piezas').textContent = '';
-  // Variables por defecto: usar las medidas de la pieza más grande como referencia
-  let maxL = 0, maxA = 0;
-  (m.piezas || []).forEach((p) => {
-    if (p.largo > maxL) maxL = p.largo;
-    if (p.ancho > maxA) maxA = p.ancho;
-  });
-  g('par-prev-ancho').value = Math.round(maxA || 500);
-  g('par-prev-fondo').value = Math.round(maxL || 500);
-  g('par-prev-alto').value = Math.round(maxL || 500);
+  // Variables por defecto: genéricas, el usuario las ajusta en la preview
+  // No podemos deducir Ancho/Fondo/Alto del mueble porque son dimensiones del mueble terminado
+  g('par-prev-ancho').value = 800;
+  g('par-prev-fondo').value = 500;
+  g('par-prev-alto').value = 600;
   // También precargar los defaults que se usarán en Cortes
   g('par-def-ancho').value = Math.round(maxA || 500);
   g('par-def-fondo').value = Math.round(maxL || 500);
