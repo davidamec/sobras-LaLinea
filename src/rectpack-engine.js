@@ -103,27 +103,36 @@ function colocarPiezaEnSobra(sobra, pieza, kerf) {
   const pw = pieza.largo;
   const ph = pieza.ancho;
 
-  // Intentar sin rotar
-  let e = mejorEspacio(espacios, pw + kerf, ph + kerf);
-  let rotada = false;
-  let w = pw, h = ph;
+  // Evaluar ambas orientaciones, preferir la que siga el grano de la sobra
+  let mejorE = null, mejorRotada = false, mejorW = pw, mejorH = ph;
+  let mejorScore = Infinity;
+  const sobraHorizontal = sobra.ancho >= sobra.largo;
 
-  // Si no cabe y puede rotar, intentar rotada
-  if (!e && pieza.puede_rotar && pw !== ph) {
-    e = mejorEspacio(espacios, ph + kerf, pw + kerf);
-    if (e) { rotada = true; w = ph; h = pw; }
+  // Sin rotar
+  let e = mejorEspacio(espacios, pw + kerf, ph + kerf);
+  if (e) {
+    const desp = Math.min(e.w - pw - kerf, e.h - ph - kerf);
+    const piezaHorizontal = ph >= pw;
+    const score = desp + (sobraHorizontal === piezaHorizontal ? 0 : 1);
+    if (score < mejorScore) { mejorScore = score; mejorE = e; mejorRotada = false; mejorW = pw; mejorH = ph; }
   }
 
-  if (!e) return null; // No cabe en esta sobra
+  // Rotada (si puede rotar y no es cuadrada)
+  if (pieza.puede_rotar && pw !== ph) {
+    e = mejorEspacio(espacios, ph + kerf, pw + kerf);
+    if (e) {
+      const desp = Math.min(e.w - ph - kerf, e.h - pw - kerf);
+      const piezaHorizontal = pw >= ph;
+      const score = desp + (sobraHorizontal === piezaHorizontal ? 0 : 1);
+      if (score < mejorScore) { mejorScore = score; mejorE = e; mejorRotada = true; mejorW = ph; mejorH = pw; }
+    }
+  }
 
-  // Colocar en la esquina del espacio elegido
-  const x = e.x;
-  const y = e.y;
+  if (!mejorE) return null;
 
-  // Actualizar espacios libres
-  sobra.espacios = partirEspacios(espacios, x, y, w + kerf, h + kerf);
+  sobra.espacios = partirEspacios(espacios, mejorE.x, mejorE.y, mejorW + kerf, mejorH + kerf);
 
-  return { x, y, w, h, rotada };
+  return { x: mejorE.x, y: mejorE.y, w: mejorW, h: mejorH, rotada: mejorRotada };
 }
 
 // Cuánto desperdicio genera colocar esta pieza en esta sobra
@@ -163,17 +172,37 @@ function ejecutarBestFit(sobras, piezas, kerf) {
     const areaPieza = pw * ph;
 
     // Buscar la mejor sobra: priorizar sobras ya usadas (consolidar),
-    // y entre ellas, la que menos desperdicio genera
+    // evaluar ambas orientaciones pero preferir la que siga el grano de la sobra
     for (const s of sobrasEstado) {
+      let bestE = null, bestW = pw, bestH = ph, bestDesp = Infinity;
+
+      // Sin rotar
       let e = mejorEspacio(s.espacios, pw + kerf, ph + kerf);
-      if (!e && pieza.puede_rotar && pw !== ph) {
-        e = mejorEspacio(s.espacios, ph + kerf, pw + kerf);
+      if (e) {
+        const desp = Math.min(e.w - pw - kerf, e.h - ph - kerf);
+        // Bonus por misma orientación que la sobra (menor fragmentación)
+        const sobraHorizontal = s.ancho >= s.largo;
+        const piezaHorizontal = ph >= pw;
+        const bonusOrientacion = (sobraHorizontal === piezaHorizontal) ? 0 : 1;
+        if (desp + bonusOrientacion < bestDesp) { bestDesp = desp + bonusOrientacion; bestE = e; bestW = pw; bestH = ph; }
       }
-      if (!e) continue;
+
+      // Rotada
+      if (pieza.puede_rotar && pw !== ph) {
+        e = mejorEspacio(s.espacios, ph + kerf, pw + kerf);
+        if (e) {
+          const desp = Math.min(e.w - ph - kerf, e.h - pw - kerf);
+          const sobraHorizontal = s.ancho >= s.largo;
+          const piezaHorizontal = pw >= ph;
+          const bonusOrientacion = (sobraHorizontal === piezaHorizontal) ? 0 : 1;
+          if (desp + bonusOrientacion < bestDesp) { bestDesp = desp + bonusOrientacion; bestE = e; bestW = ph; bestH = pw; }
+        }
+      }
+
+      if (!bestE) continue;
 
       // Score: bonus enorme por sobra ya usada, luego por mejor ajuste
-      const desp = Math.min(e.w - pw - kerf, e.h - ph - kerf);
-      const score = (s.usada ? 1000000 : 0) + (100000 - desp);
+      const score = (s.usada ? 1000000 : 0) + (100000 - bestDesp);
 
       if (score > mejorScore) {
         mejorScore = score;
