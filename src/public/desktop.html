@@ -377,6 +377,11 @@
 
   <!-- MUEBLES -->
   <div id="sec-mue" class="hide">
+    <div style="display:flex;gap:4px;margin-bottom:12px">
+      <button id="sub-mue-normales" class="sub active">📐 Normales</button>
+      <button id="sub-mue-parametricos" class="sub">🧮 Paramétricos</button>
+    </div>
+    <div id="sub-mue-normales-view">
     <div class="card">
       <h2 id="mue-titulo">Nuevo mueble</h2>
       <label for="mue-nombre">Nombre</label><input id="mue-nombre" placeholder="Ej: Velador, Mesa de centro" autocomplete="off">
@@ -442,8 +447,10 @@
         <div id="mue-import-prev" style="margin-top:10px;font-size:13px"></div>
       </div>
     </div>
+    </div><!-- fin sub-mue-normales-view -->
+    <div id="sub-mue-parametricos-view" class="hide">
     <!-- Muebles Paramétricos -->
-    <div class="card" style="margin-top:14px">
+    <div class="card">
       <h2>🧮 Muebles Paramétricos</h2>
       <p class="muted" style="margin:0 0 10px">Crea muebles con fórmulas basadas en Ancho, Fondo y Alto. Al usarlos en un corte, ingresás las medidas reales y todas las piezas se recalculan automáticamente.</p>
       <div style="margin-bottom:10px">
@@ -475,6 +482,7 @@
       <table><thead><tr><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
         <tbody id="par-lista"></tbody></table>
     </div>
+    </div><!-- fin sub-mue-parametricos-view -->
   </div>
 
   <!-- AJUSTES -->

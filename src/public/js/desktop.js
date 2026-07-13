@@ -44,6 +44,18 @@ function verInv(sub) {
   if (sub === 'area') cargarArea();
 }
 ['sob', 'tab', 'res', 'uti', 'cos', 'area'].forEach((x) => g('sub-' + x).addEventListener('click', () => verInv(x)));
+
+// Sub-navegación dentro de Muebles: Normales / Paramétricos
+let subMue = 'normales';
+function renderSubMue() {
+  g('sub-mue-normales-view').classList.toggle('hide', subMue !== 'normales');
+  g('sub-mue-parametricos-view').classList.toggle('hide', subMue !== 'parametricos');
+  g('sub-mue-normales').classList.toggle('active', subMue === 'normales');
+  g('sub-mue-parametricos').classList.toggle('active', subMue === 'parametricos');
+  if (subMue === 'parametricos') cargarParLista();
+}
+g('sub-mue-normales').addEventListener('click', () => { subMue = 'normales'; renderSubMue(); });
+g('sub-mue-parametricos').addEventListener('click', () => { subMue = 'parametricos'; renderSubMue(); });
 SECCIONES.forEach((x) => g('tab-' + x).addEventListener('click', () => ver(x)));
 g('salir').addEventListener('click', () => API.logout());
 
@@ -1286,9 +1298,10 @@ g('mue-import-file').addEventListener('change', () => {
 // --- Gestión de muebles (pestaña Muebles) ---
 async function iniciarMuebles() {
   try { window.MATERIALES = await API.materiales(); } catch (e) { /* sin conexión */ }
-  cargarPaletaMatSel(); // poblar el selector de materiales del modal
+  cargarPaletaMatSel();
   cargarMuebles();
   if (!muebleEditId) resetMuebleForm();
+  renderSubMue();
 }
 async function cargarMuebles() {
   const muebles = await API.muebles();
@@ -1301,9 +1314,11 @@ async function cargarMuebles() {
     const t3 = document.createElement('td'); t3.style.whiteSpace = 'nowrap';
     const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
     ed.addEventListener('click', () => editarMuebleForm(m));
+    const par = document.createElement('button'); par.className = 'mini ghost'; par.textContent = '🧮'; par.title = 'Convertir a paramétrico';
+    par.addEventListener('click', () => convertirAParametrico(m));
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
     del.addEventListener('click', async () => { await API.borrarMueble(m.id); cargarMuebles(); cargarMueblesOpt(); });
-    t3.append(ed, del); tr.append(t1, t2, t3); tb.appendChild(tr);
+    t3.append(ed, par, del); tr.append(t1, t2, t3); tb.appendChild(tr);
   });
 }
 function editarMuebleForm(m) {
@@ -1684,7 +1699,6 @@ resetParForm();
 cargarMaterialesOpt();
 cargarMueblesOpt();
 addPieza();
-cargarParLista();
 
 // ===== ÓRDENES DE CORTE =====
 
@@ -2026,6 +2040,29 @@ function resetParForm() {
   g('par-guardar').textContent = 'Guardar mueble paramétrico';
   g('par-cancelar').classList.add('hide');
   addParPieza();
+}
+
+// Convierte un mueble normal a paramétrico: copia piezas con medidas fijas
+function convertirAParametrico(m) {
+  subMue = 'parametricos';
+  renderSubMue();
+  resetParForm();
+  g('par-nombre').value = m.nombre + ' (param)';
+  g('par-piezas').textContent = '';
+  // Variables por defecto: usar las medidas de la pieza más grande como referencia
+  let maxL = 0, maxA = 0;
+  (m.piezas || []).forEach((p) => {
+    if (p.largo > maxL) maxL = p.largo;
+    if (p.ancho > maxA) maxA = p.ancho;
+  });
+  g('par-prev-ancho').value = Math.round(maxA || 500);
+  g('par-prev-fondo').value = Math.round(maxL || 500);
+  g('par-prev-alto').value = Math.round(maxL || 500);
+  (m.piezas || []).forEach((p) => {
+    // Por ahora, copiamos con medidas fijas. El usuario luego reemplaza con fórmulas.
+    addParPieza(p.nombre, String(Math.round(p.largo)), String(Math.round(p.ancho)), p.cantidad, p.puede_rotar);
+  });
+  toast('Mueble copiado a paramétrico. Cambia las medidas fijas por fórmulas y guarda.');
 }
 
 g('par-add-pieza').addEventListener('click', () => addParPieza());
