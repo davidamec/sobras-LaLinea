@@ -1262,23 +1262,53 @@ function cortePieza(p) {
 }
 
 // Importación por archivo (xlsx/csv) de Polyboard. El servidor lo parsea.
+// Importación Polyboard: al seleccionar archivo, mostrar campos de variables
 g('mue-import-file').addEventListener('change', () => {
   const f = g('mue-import-file').files[0];
   if (!f) return;
+  // Mostrar campos de variables Ancho/Fondo/Alto
+  g('mue-import-vars').classList.remove('hide');
+  // Si no hay botón de importar, crearlo
+  if (!g('mue-import-btn')) {
+    const btn = document.createElement('button');
+    btn.id = 'mue-import-btn'; btn.textContent = 'Importar con variables';
+    btn.style.cssText = 'margin-top:8px';
+    g('mue-import-vars').appendChild(btn);
+    btn.addEventListener('click', () => procesarImportacion());
+  }
+  g('mue-import-prev').innerHTML = '<span class="muted">Archivo: ' + f.name + ' — Ingresa las medidas del mueble y presiona Importar</span>';
+});
+
+async function procesarImportacion() {
+  const f = g('mue-import-file').files[0];
+  if (!f) return;
+  const ancho = parseInt(g('mue-import-ancho').value, 10) || 0;
+  const fondo = parseInt(g('mue-import-fondo').value, 10) || 0;
+  const alto = parseInt(g('mue-import-alto').value, 10) || 0;
+  
   const prev = g('mue-import-prev');
-  prev.innerHTML = '<span class="muted">Leyendo ' + f.name + '…</span>';
+  prev.innerHTML = '<span class="muted">Importando ' + f.name + '…</span>';
   const rd = new FileReader();
   rd.onload = async () => {
     const r = await API.importarMueble(rd.result);
     if (r && r.error) { prev.innerHTML = '<span class="corte-aviso">✗ ' + r.error + '</span>'; toast(r.error); return; }
+    // Guardar variables Ancho/Fondo/Alto en los datos del mueble
+    if (ancho || fondo || alto) {
+      const datos = { ancho, fondo, alto };
+      await API.editarMueble(r.id, { ...r, datos });
+    }
     const n = r.piezas ? r.piezas.length : 0;
-    let html = '<span style="color:#34d399">✓ Importado "' + r.nombre + '": ' + n + ' pieza(s)</span>';
+    let html = '<span style="color:#34d399">✓ Importado "' + r.nombre + '": ' + n + ' pieza(s)';
+    if (ancho || fondo || alto) html += ' · Vars: ' + (ancho ? 'Ancho=' + ancho + ' ' : '') + (fondo ? 'Fondo=' + fondo + ' ' : '') + (alto ? 'Alto=' + alto : '');
+    html += '</span>';
     if (r.faltan_mapear && r.faltan_mapear.length) {
       html += '<div class="corte-aviso" style="margin-top:6px">⚠ Materiales sin mapear (créalos en Material con ese nombre y grosor): ' + r.faltan_mapear.join(', ') + '</div>';
     }
     prev.innerHTML = html;
     toast('Mueble "' + r.nombre + '" importado ✓');
     g('mue-import-file').value = '';
+    g('mue-import-vars').classList.add('hide');
+    g('mue-import-ancho').value = ''; g('mue-import-fondo').value = ''; g('mue-import-alto').value = '';
     // Poblar paleta automáticamente con lo importado
     if (r.piezas) {
       const matUnicos = new Map();
@@ -1310,7 +1340,7 @@ g('mue-import-file').addEventListener('change', () => {
   };
   rd.onerror = () => { prev.innerHTML = '<span class="corte-aviso">No se pudo leer el archivo</span>'; };
   rd.readAsDataURL(f);
-});
+}
 
 // --- Gestión de muebles (pestaña Muebles) ---
 async function iniciarMuebles() {
@@ -1323,11 +1353,18 @@ async function iniciarMuebles() {
 async function cargarMuebles() {
   const muebles = await API.muebles();
   const tb = g('mue-lista'); tb.textContent = '';
-  if (!muebles.length) { tb.innerHTML = '<tr><td colspan="3" class="muted">Aún no hay muebles. Crea el primero.</td></tr>'; return; }
+  if (!muebles.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">Aún no hay muebles. Crea el primero.</td></tr>'; return; }
   muebles.forEach((m) => {
     const tr = document.createElement('tr');
     const t1 = document.createElement('td'); t1.textContent = m.nombre;
     const t2 = document.createElement('td'); t2.textContent = m.piezas.length + ' pza';
+    // Variables del mueble
+    const d = (m.datos && typeof m.datos === 'object') ? m.datos : {};
+    const vars = [];
+    if (d.ancho) vars.push('Ancho=' + d.ancho);
+    if (d.fondo) vars.push('Fondo=' + d.fondo);
+    if (d.alto) vars.push('Alto=' + d.alto);
+    const tV = document.createElement('td'); tV.style.fontSize = '12px'; tV.textContent = vars.length ? vars.join(', ') : '—';
     const t3 = document.createElement('td'); t3.style.whiteSpace = 'nowrap';
     const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
     ed.addEventListener('click', () => editarMuebleForm(m));
@@ -1335,7 +1372,7 @@ async function cargarMuebles() {
     par.addEventListener('click', () => convertirAParametrico(m));
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
     del.addEventListener('click', async () => { await API.borrarMueble(m.id); cargarMuebles(); cargarMueblesOpt(); });
-    t3.append(ed, par, del); tr.append(t1, t2, t3); tb.appendChild(tr);
+    t3.append(ed, par, del); tr.append(t1, t2, tV, t3); tb.appendChild(tr);
   });
 }
 function editarMuebleForm(m) {
@@ -2082,11 +2119,11 @@ function convertirAParametrico(m) {
   resetParForm();
   g('par-nombre').value = m.nombre + ' (param)';
   g('par-piezas').textContent = '';
-  // Variables por defecto: genéricas, el usuario las ajusta en la preview
-  // No podemos deducir Ancho/Fondo/Alto del mueble porque son dimensiones del mueble terminado
-  g('par-prev-ancho').value = 800;
-  g('par-prev-fondo').value = 500;
-  g('par-prev-alto').value = 600;
+  // Usar variables guardadas en datos del mueble normal como defaults
+  const d = (m.datos && typeof m.datos === 'object') ? m.datos : {};
+  g('par-prev-ancho').value = d.ancho || 800;
+  g('par-prev-fondo').value = d.fondo || 500;
+  g('par-prev-alto').value = d.alto || 600;
   (m.piezas || []).forEach((p) => {
     // Copiamos con medidas fijas + cantos + rota. El usuario luego reemplaza con fórmulas.
     addParPieza(p.nombre, String(Math.round(p.largo)), String(Math.round(p.ancho)), p.cantidad, p.puede_rotar, p.cantos || []);

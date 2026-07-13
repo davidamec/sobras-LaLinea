@@ -435,19 +435,25 @@
       </div>
       <button class="ghost mini hide" style="width:100%;margin-top:8px" id="mue-cancelar">Cancelar edición</button>
     </div>
-    <!-- Polyboard -->
-    <div class="grid2">
-      <div class="card">
-        <h2>Muebles guardados</h2>
-        <table><thead><tr><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
-          <tbody id="mue-lista"></tbody></table>
+    <!-- Polyboard: lista de muebles + importación debajo -->
+    <div class="card">
+      <h2>Muebles guardados</h2>
+      <table><thead><tr><th>Mueble</th><th>Piezas</th><th>Variables</th><th></th></tr></thead>
+        <tbody id="mue-lista"></tbody></table>
+    </div>
+    <div class="card">
+      <h2>Importar de Polyboard</h2>
+      <p class="muted" style="margin:0 0 10px">Selecciona el archivo de la lista de corte de Polyboard (.xlsx o .csv). Crea un mueble con sus piezas, material y cantos. Las medidas se toman en cm (se convierten a mm) y la medida de corte resta el espesor del canto.</p>
+      <div id="mue-import-vars" class="hide" style="margin-bottom:10px">
+        <label>Medidas del mueble (se guardan como Ancho, Fondo, Alto)</label>
+        <div style="display:flex;gap:8px;margin-top:4px">
+          <input id="mue-import-ancho" type="number" min="1" placeholder="Ancho (mm)" style="flex:1">
+          <input id="mue-import-fondo" type="number" min="1" placeholder="Fondo (mm)" style="flex:1">
+          <input id="mue-import-alto" type="number" min="1" placeholder="Alto (mm)" style="flex:1">
+        </div>
       </div>
-      <div class="card">
-        <h2>Importar de Polyboard</h2>
-        <p class="muted" style="margin:0 0 10px">Selecciona el archivo de la lista de corte de Polyboard (.xlsx o .csv). Crea un mueble con sus piezas, material y cantos. Las medidas se toman en cm (se convierten a mm) y la medida de corte resta el espesor del canto.</p>
-        <input type="file" id="mue-import-file" accept=".xlsx,.xls,.csv">
-        <div id="mue-import-prev" style="margin-top:10px;font-size:13px"></div>
-      </div>
+      <input type="file" id="mue-import-file" accept=".xlsx,.xls,.csv">
+      <div id="mue-import-prev" style="margin-top:10px;font-size:13px"></div>
     </div>
     </div><!-- fin sub-mue-normales-view -->
     <div id="sub-mue-parametricos-view" class="hide">
