@@ -357,6 +357,13 @@ g('btn-oc-opt').addEventListener('click', async () => {
       cont.appendChild(colorDiv);
     });
 
+    // Resumen y boton unico
+    const okCount = data.resultados.filter(r => r.ok).length;
+    const summary = document.createElement('p');
+    summary.style.cssText = 'margin-top:12px;font-size:13px;color:var(--muted)';
+    summary.textContent = okCount + '/' + data.resultados.length + ' colores optimizados correctamente';
+    cont.appendChild(summary);
+
     // Boton unico para guardar todos los colores
     if (okCount > 0) {
       const btnGuardar = document.createElement('button');
@@ -365,13 +372,6 @@ g('btn-oc-opt').addEventListener('click', async () => {
       btnGuardar.addEventListener('click', () => guardarOrdenColores(data.resultados));
       cont.appendChild(btnGuardar);
     }
-
-    // Resumen global
-    const okCount = data.resultados.filter(r => r.ok).length;
-    const summary = document.createElement('p');
-    summary.style.cssText = 'margin-top:12px;font-size:13px;color:var(--muted)';
-    summary.textContent = okCount + '/' + data.resultados.length + ' colores optimizados correctamente';
-    cont.appendChild(summary);
 
   } catch (e) {
     console.error('Error optimizar colores:', e);
