@@ -48,7 +48,7 @@ function construirEntrada(sobras, piezas, kerf, orden = 'chicas') {
       };
     }
   }
-  return { cut_width: kerf, min_initial_usage: false, panels, items };
+  return { cut_width: kerf, min_initial_usage: true, panels, items };
 }
 
 function ejecutarOpcut(entrada, metodo) {
