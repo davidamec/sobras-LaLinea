@@ -1891,6 +1891,7 @@ async function cargarSobrasReservadas() {
 // Autocompletado: dropdown de variables al escribir en los inputs de fórmula
 function setupFormulaInput(input) {
   let dd = null;
+  let ddClicked = false;
   input.addEventListener('input', () => {
     const val = input.value;
     const cursorPos = input.selectionStart;
@@ -1903,18 +1904,21 @@ function setupFormulaInput(input) {
       const opts = ['Ancho', 'Fondo', 'Alto'].filter((v) => v.toLowerCase().startsWith(prefix));
       if (opts.length === 0) return;
       dd = document.createElement('div');
-      dd.style.cssText = 'position:absolute;background:#1a1f2c;border:1px solid var(--line);border-radius:6px;padding:4px 0;z-index:999;font-size:13px;min-width:120px;box-shadow:0 4px 12px rgba(0,0,0,0.4)';
+      dd.style.cssText = 'position:fixed;background:#1a1f2c;border:1px solid var(--line);border-radius:6px;padding:4px 0;z-index:999;font-size:13px;min-width:120px;box-shadow:0 4px 12px rgba(0,0,0,0.4);cursor:default';
+      dd.className = 'par-dd';
       const rect = input.getBoundingClientRect();
       dd.style.left = rect.left + 'px';
       dd.style.top = (rect.bottom + 2) + 'px';
+      dd.addEventListener('pointerdown', () => { ddClicked = true; });
       opts.forEach((o) => {
         const item = document.createElement('div');
         item.textContent = o;
         item.style.cssText = 'padding:4px 10px;cursor:pointer';
         item.addEventListener('mouseenter', () => item.style.background = 'var(--accent-soft)');
         item.addEventListener('mouseleave', () => item.style.background = '');
-        item.addEventListener('mousedown', (e) => {
+        item.addEventListener('pointerdown', (e) => {
           e.preventDefault();
+          e.stopPropagation();
           const start = before.slice(0, -match[0].length);
           const end = val.slice(cursorPos);
           input.value = start + o + end;
@@ -1928,12 +1932,18 @@ function setupFormulaInput(input) {
       document.body.appendChild(dd);
     }
   });
-  input.addEventListener('blur', () => { setTimeout(() => { if (dd) { dd.remove(); dd = null; } }, 150); });
+  input.addEventListener('blur', () => {
+    setTimeout(() => {
+      if (ddClicked) { ddClicked = false; return; }
+      if (dd) { dd.remove(); dd = null; }
+    }, 200);
+  });
   input.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && dd) { dd.remove(); dd = null; }
     if (e.key === 'Enter' && dd) {
-      const first = dd.firstChild;
-      if (first) { first.dispatchEvent(new MouseEvent('mousedown')); }
+      e.preventDefault();
+      const first = dd.querySelector('div');
+      if (first) first.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     }
   });
 }
