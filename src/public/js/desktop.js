@@ -2087,10 +2087,6 @@ function convertirAParametrico(m) {
   g('par-prev-ancho').value = 800;
   g('par-prev-fondo').value = 500;
   g('par-prev-alto').value = 600;
-  // También precargar los defaults que se usarán en Cortes
-  g('par-def-ancho').value = Math.round(maxA || 500);
-  g('par-def-fondo').value = Math.round(maxL || 500);
-  g('par-def-alto').value = Math.round(maxL || 500);
   (m.piezas || []).forEach((p) => {
     // Copiamos con medidas fijas + cantos + rota. El usuario luego reemplaza con fórmulas.
     addParPieza(p.nombre, String(Math.round(p.largo)), String(Math.round(p.ancho)), p.cantidad, p.puede_rotar, p.cantos || []);
