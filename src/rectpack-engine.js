@@ -36,7 +36,7 @@ function ordenarPiezas(piezas) {
         nombre: n === 1 ? p.nombre : `${p.nombre}-${i + 1}`,
         largo: Number(p.largo),
         ancho: Number(p.ancho),
-        puede_rotar: !(p.puede_rotar !== false), // false → puede rotar, true → respeta veta
+        puede_rotar: !p.puede_rotar, // UI: marcado=respeta veta=NO rota, desmarcado=puede rotar
       });
     }
   }
@@ -256,7 +256,7 @@ function ordenarPiezasGrandes(piezas) {
         nombre: n === 1 ? p.nombre : `${p.nombre}-${i + 1}`,
         largo: Number(p.largo),
         ancho: Number(p.ancho),
-        puede_rotar: !(p.puede_rotar !== false),
+        puede_rotar: !p.puede_rotar,
       });
     }
   }
@@ -318,7 +318,7 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
       const pl = Number(p.largo), pa = Number(p.ancho);
       const sl = Number(s.largo_util), sa = Number(s.ancho_util);
       const fit = (l, a) => l <= sl + 0.01 && a <= sa + 0.01;
-      const puedeRotar = !(p.puede_rotar !== false);
+      const puedeRotar = !p.puede_rotar;
       return fit(pl, pa) || (puedeRotar && fit(pa, pl));
     };
     const n = Math.max(1, parseInt(p.cantidad || 1, 10));
