@@ -8,23 +8,25 @@ function actualizarOcKerf() {
   if (el) el.textContent = 'Ancho de sierra: ' + window.KERF_REFILADO + ' mm';
 }
 
+const mkOpt = (val, txt) => { const o = document.createElement('option'); o.value = val; o.textContent = txt; return o; };
+
 async function cargarOcMuebles() {
   const sel = g('oc-mueble'), selPar = g('oc-par-mueble');
   sel.textContent = ''; selPar.textContent = '';
-  sel.appendChild(opt('', '— Seleccionar mueble —'));
-  selPar.appendChild(opt('', '— Mueble paramétrico —'));
+  sel.appendChild(mkOpt('', '— Seleccionar mueble —'));
+  selPar.appendChild(mkOpt('', '— Mueble paramétrico —'));
 
   try {
     const muebles = await API.muebles();
     muebles.forEach(m => {
-      sel.appendChild(opt(m.id, m.nombre + ' (' + m.piezas.length + ' pza)'));
+      sel.appendChild(mkOpt(m.id, m.nombre + ' (' + m.piezas.length + ' pza)'));
     });
   } catch (e) { /* vacío */ }
 
   try {
     const params = await API.listarParametricos();
     params.forEach(m => {
-      selPar.appendChild(opt(m.id, '🧮 ' + m.nombre));
+      selPar.appendChild(mkOpt(m.id, '🧮 ' + m.nombre));
     });
   } catch (e) { /* vacío */ }
 }
