@@ -942,6 +942,7 @@ g('cfg-kerf').addEventListener('change', async () => {
 
 // ===== MUEBLES =====
 let muebleEditId = null;
+let parEditId = null; // mueble paramétrico en edición
 const mueblesCargados = []; // en el optimizador: [{ nombre, cantidad, piezas:[...] }]
 // Paletas a nivel mueble (se guardan en mueble.datos)
 let muePaletaMats = [];   // [{material_id, nombre, color_hex, grosor}]
@@ -1872,7 +1873,6 @@ async function cargarSobrasReservadas() {
 }
 
 // ===== MUEBLES PARAMÉTRICOS =====
-let parEditId = null;
 
 // Autocompletado: dropdown de variables al escribir en los inputs de fórmula
 function setupFormulaInput(input) {
