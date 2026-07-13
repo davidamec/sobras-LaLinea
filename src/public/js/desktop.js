@@ -1101,6 +1101,14 @@ async function cargarMueblesOpt() {
     return;
   }
   muebles.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre + ' (' + m.piezas.length + ' pza)'; sel.appendChild(o); });
+  // Muebles paramétricos en Cortes
+  const list = await API.parametricos();
+  const selPar = g('o-par-mueble');
+  selPar.innerHTML = '<option value="">— Mueble paramétrico —</option>';
+  list.forEach((m) => {
+    const o = document.createElement('option'); o.value = m.id; o.textContent = '🧮 ' + m.nombre;
+    selPar.appendChild(o);
+  });
 }
 function renderMueblesCargados() {
   const cont = g('muebles-cargados'); cont.textContent = '';
@@ -1176,6 +1184,42 @@ g('o-mueble-add').addEventListener('click', () => {
     }),
   });
   renderMueblesCargados();
+});
+
+// Cargar mueble paramétrico en Cortes
+g('o-par-add').addEventListener('click', async () => {
+  const id = g('o-par-mueble').value;
+  if (!id) { toast('Selecciona un mueble paramétrico'); return; }
+  const ancho = parseFloat(g('o-par-ancho').value) || 0;
+  const fondo = parseFloat(g('o-par-fondo').value) || 0;
+  const alto = parseFloat(g('o-par-alto').value) || 0;
+  if (!ancho || !fondo || !alto) { toast('Ingresa Ancho, Fondo y Alto'); return; }
+  const cant = Math.max(1, parseInt(g('o-par-cant').value || '1', 10));
+  const r = await API.evaluarParametrico(id, { ancho, fondo, alto });
+  if (r.error) { toast(r.error); return; }
+  const nombreMueble = '🧮 ' + r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')';
+  mueblesCargados.push({
+    nombre: nombreMueble,
+    cantidad: cant,
+    piezas: r.piezas.map((p) => ({
+      nombre: p.nombre,
+      largo: p.largo,
+      ancho: p.ancho,
+      largo_final: p.largo,
+      ancho_final: p.ancho,
+      cantidad: p.cantidad,
+      puede_rotar: p.puede_rotar,
+      cantos: p.cantos || [],
+    })),
+  });
+  renderMueblesCargados();
+  // Guardar cantos para el dibujo del SVG
+  r.piezas.forEach((p) => {
+    if (p.cantos && p.cantos.length) {
+      window.CANTOS_OPT = window.CANTOS_OPT || {};
+      window.CANTOS_OPT[nombreMueble + '·' + p.nombre] = p.cantos;
+    }
+  });
 });
 
 // Medida de CORTE de una pieza = medida final menos los filos.
@@ -1635,9 +1679,11 @@ g('sesion-volver').addEventListener('click', () => { sesionActiva = null; mostra
 
 // init
 resetMuebleForm();
+resetParForm();
 cargarMaterialesOpt();
 cargarMueblesOpt();
 addPieza();
+cargarParLista();
 
 // ===== ÓRDENES DE CORTE =====
 
@@ -1824,3 +1870,212 @@ async function cargarSobrasReservadas() {
     }));
   } catch (e) { cont.innerHTML = '<tr><td colspan="5" class="muted">Error al cargar</td></tr>'; }
 }
+
+// ===== MUEBLES PARAMÉTRICOS =====
+let parEditId = null;
+
+// Autocompletado: dropdown de variables al escribir en los inputs de fórmula
+function setupFormulaInput(input) {
+  let dd = null;
+  input.addEventListener('input', () => {
+    const val = input.value;
+    const cursorPos = input.selectionStart;
+    // Buscar palabra incompleta antes del cursor
+    const before = val.slice(0, cursorPos);
+    const match = before.match(/(A|F|a|f)(ncho|ondo|lto)?$/i);
+    if (dd) { dd.remove(); dd = null; }
+    if (match) {
+      const prefix = match[0].toLowerCase();
+      const opts = ['Ancho', 'Fondo', 'Alto'].filter((v) => v.toLowerCase().startsWith(prefix));
+      if (opts.length === 0) return;
+      dd = document.createElement('div');
+      dd.style.cssText = 'position:absolute;background:#1a1f2c;border:1px solid var(--line);border-radius:6px;padding:4px 0;z-index:999;font-size:13px;min-width:120px;box-shadow:0 4px 12px rgba(0,0,0,0.4)';
+      const rect = input.getBoundingClientRect();
+      dd.style.left = rect.left + 'px';
+      dd.style.top = (rect.bottom + 2) + 'px';
+      opts.forEach((o) => {
+        const item = document.createElement('div');
+        item.textContent = o;
+        item.style.cssText = 'padding:4px 10px;cursor:pointer';
+        item.addEventListener('mouseenter', () => item.style.background = 'var(--accent-soft)');
+        item.addEventListener('mouseleave', () => item.style.background = '');
+        item.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          const start = before.slice(0, -match[0].length);
+          const end = val.slice(cursorPos);
+          input.value = start + o + end;
+          input.focus();
+          input.setSelectionRange(start.length + o.length, start.length + o.length);
+          if (dd) { dd.remove(); dd = null; }
+          input.dispatchEvent(new Event('input'));
+        });
+        dd.appendChild(item);
+      });
+      document.body.appendChild(dd);
+    }
+  });
+  input.addEventListener('blur', () => { setTimeout(() => { if (dd) { dd.remove(); dd = null; } }, 150); });
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dd) { dd.remove(); dd = null; }
+    if (e.key === 'Enter' && dd) {
+      const first = dd.firstChild;
+      if (first) { first.dispatchEvent(new MouseEvent('mousedown')); }
+    }
+  });
+}
+
+function addParPieza(nombre = '', formL = '', formA = '', cant = '1', rota = true) {
+  const tbody = g('par-piezas');
+  const tr = document.createElement('tr');
+  // Nombre
+  const tdN = document.createElement('td');
+  const iN = document.createElement('input'); iN.type = 'text'; iN.value = nombre; iN.placeholder = 'lateral'; iN.style.width = '70px';
+  tdN.appendChild(iN); tr.appendChild(tdN);
+  // Fórmula largo
+  const tdL = document.createElement('td');
+  const iL = document.createElement('input'); iL.type = 'text'; iL.value = formL; iL.placeholder = 'Fondo+15 o 500'; iL.style.width = '100px';
+  setupFormulaInput(iL);
+  tdL.appendChild(iL); tr.appendChild(tdL);
+  // Fórmula ancho
+  const tdA = document.createElement('td');
+  const iA = document.createElement('input'); iA.type = 'text'; iA.value = formA; iA.placeholder = 'Ancho-30 o 400'; iA.style.width = '100px';
+  setupFormulaInput(iA);
+  tdA.appendChild(iA); tr.appendChild(tdA);
+  // Cantidad
+  const tdC = document.createElement('td');
+  const iC = document.createElement('input'); iC.type = 'number'; iC.value = cant; iC.min = '1'; iC.style.width = '50px';
+  tdC.appendChild(iC); tr.appendChild(tdC);
+  // Rota
+  const tdR = document.createElement('td'); tdR.style.textAlign = 'center';
+  const chk = document.createElement('input'); chk.type = 'checkbox'; chk.checked = rota; chk.style.width = 'auto';
+  tdR.appendChild(chk); tr.appendChild(tdR);
+  // Eliminar
+  const tdX = document.createElement('td');
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'mini danger'; x.textContent = '×';
+  x.addEventListener('click', () => tr.remove());
+  tdX.appendChild(x); tr.appendChild(tdX);
+  tbody.appendChild(tr);
+}
+
+function leerParPiezas() {
+  return [...document.querySelectorAll('#par-piezas tr')].map((tr) => {
+    const i = tr.querySelectorAll('input');
+    const formulaL = i[1].value.trim();
+    const formulaA = i[2].value.trim();
+    const esFormula = (txt) => /[A-Za-z]/.test(txt);
+    const p = {
+      nombre: i[0].value.trim() || 'pieza',
+      cantidad: parseInt(i[3].value || '1', 10),
+      puede_rotar: i[4].checked,
+    };
+    if (esFormula(formulaL)) { p.formula_largo = formulaL; p.largo_fijo = null; }
+    else { p.formula_largo = null; p.largo_fijo = parseFloat(formulaL) || 0; }
+    if (esFormula(formulaA)) { p.formula_ancho = formulaA; p.ancho_fijo = null; }
+    else { p.formula_ancho = null; p.ancho_fijo = parseFloat(formulaA) || 0; }
+    return p;
+  }).filter((p) => (p.formula_largo || p.largo_fijo > 0) && (p.formula_ancho || p.ancho_fijo > 0));
+}
+
+async function cargarParLista() {
+  const tb = g('par-lista');
+  try {
+    const list = await API.parametricos();
+    if (!list.length) { tb.innerHTML = '<tr><td colspan="3" class="muted">No hay muebles paramétricos.</td></tr>'; return; }
+    tb.textContent = '';
+    list.forEach((m) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${m.nombre}</td><td>${m.piezas ? m.piezas.length : '—'} piezas</td><td>
+        <button class="ghost mini edit-par" data-id="${m.id}">✏️</button>
+        <button class="ghost mini danger del-par" data-id="${m.id}">×</button>
+      </td>`;
+      tb.appendChild(tr);
+    });
+    tb.querySelectorAll('.edit-par').forEach((b) => b.addEventListener('click', () => editarPar(parseInt(b.dataset.id))));
+    tb.querySelectorAll('.del-par').forEach((b) => b.addEventListener('click', async () => {
+      if (!confirm('¿Eliminar este mueble paramétrico?')) return;
+      await API.borrarParametrico(parseInt(b.dataset.id));
+      cargarParLista();
+    }));
+  } catch (e) { tb.innerHTML = '<tr><td colspan="3" class="muted">Error al cargar</td></tr>'; }
+}
+
+async function editarPar(id) {
+  try {
+    const m = await API.parametrico(id);
+    if (!m) return;
+    parEditId = m.id;
+    g('par-nombre').value = m.nombre;
+    g('par-piezas').textContent = '';
+    const vars = m.variables || {};
+    g('par-prev-ancho').value = (vars.ancho || {}).defecto || 500;
+    g('par-prev-fondo').value = (vars.fondo || {}).defecto || 400;
+    g('par-prev-alto').value = (vars.alto || {}).defecto || 400;
+    (m.piezas || []).forEach((p) => {
+      addParPieza(p.nombre, p.formula_largo || (p.largo_fijo ? String(p.largo_fijo) : ''), p.formula_ancho || (p.ancho_fijo ? String(p.ancho_fijo) : ''), p.cantidad, p.puede_rotar);
+    });
+    g('par-guardar').textContent = 'Actualizar mueble paramétrico';
+    g('par-cancelar').classList.remove('hide');
+  } catch (e) { toast('Error al cargar mueble paramétrico'); }
+}
+
+function resetParForm() {
+  parEditId = null;
+  g('par-nombre').value = '';
+  g('par-piezas').textContent = '';
+  g('par-prev-result').textContent = '';
+  g('par-guardar').textContent = 'Guardar mueble paramétrico';
+  g('par-cancelar').classList.add('hide');
+  addParPieza();
+}
+
+g('par-add-pieza').addEventListener('click', () => addParPieza());
+g('par-cancelar').addEventListener('click', resetParForm);
+
+g('par-prev-btn').addEventListener('click', async () => {
+  const ancho = parseFloat(g('par-prev-ancho').value) || 0;
+  const fondo = parseFloat(g('par-prev-fondo').value) || 0;
+  const alto = parseFloat(g('par-prev-alto').value) || 0;
+  if (!ancho || !fondo || !alto) { g('par-prev-result').innerHTML = '<span class="muted">Ingresa Ancho, Fondo y Alto.</span>'; return; }
+  // Evaluar localmente con las mismas fórmulas
+  const vars = { Ancho: ancho, Fondo: fondo, Alto: alto };
+  const piezas = leerParPiezas();
+  if (!piezas.length) { g('par-prev-result').innerHTML = '<span class="muted">Añade al menos una pieza.</span>'; return; }
+  let html = '<b>📐 Piezas calculadas:</b><br>';
+  piezas.forEach((p) => {
+    let largo, ancho;
+    if (p.formula_largo) {
+      try { largo = evaluarLocal(p.formula_largo, vars); } catch(e) { largo = '⚠ error'; }
+    } else { largo = Math.round(p.largo_fijo || 0); }
+    if (p.formula_ancho) {
+      try { ancho = evaluarLocal(p.formula_ancho, vars); } catch(e) { ancho = '⚠ error'; }
+    } else { ancho = Math.round(p.ancho_fijo || 0); }
+    html += '<div style="margin-left:8px">• ' + p.nombre + ' — ' + largo + ' × ' + ancho + ' mm ×' + p.cantidad + (p.puede_rotar ? '' : ' 🔒') + '</div>';
+  });
+  g('par-prev-result').innerHTML = html;
+});
+
+function evaluarLocal(formula, vars) {
+  let expr = formula.trim();
+  expr = expr.replace(/\bAncho\b/gi, vars.Ancho);
+  expr = expr.replace(/\bFondo\b/gi, vars.Fondo);
+  expr = expr.replace(/\bAlto\b/gi, vars.Alto);
+  if (!/^[\d\s+\-*/().]+$/.test(expr)) throw new Error('fórmula inválida');
+  return Math.round(Math.max(0, Function('"use strict"; return (' + expr + ')')()));
+}
+
+g('par-guardar').addEventListener('click', async () => {
+  const nombre = g('par-nombre').value.trim();
+  if (!nombre) { toast('Ingresa un nombre'); return; }
+  const piezas = leerParPiezas();
+  if (!piezas.length) { toast('Añade al menos una pieza'); return; }
+  const vars = {
+    ancho: { defecto: parseFloat(g('par-prev-ancho').value) || 500, min: 100, max: 3000 },
+    fondo: { defecto: parseFloat(g('par-prev-fondo').value) || 400, min: 100, max: 3000 },
+    alto: { defecto: parseFloat(g('par-prev-alto').value) || 400, min: 100, max: 3000 },
+  };
+  const body = { nombre, variables: vars, piezas, datos: null };
+  const r = parEditId ? await API.editarParametrico(parEditId, body) : await API.crearParametrico(body);
+  if (r && r.error) { toast(r.error); return; }
+  toast(parEditId ? 'Mueble paramétrico actualizado ✓' : 'Mueble paramétrico guardado ✓');
+  resetParForm(); cargarParLista();
+});

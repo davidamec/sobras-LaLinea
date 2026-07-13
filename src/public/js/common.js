@@ -138,6 +138,22 @@ window.API = {
   },
 
   async logout() { await fetch('/auth/logout', { method: 'POST' }); location.href = '/login'; },
+
+  // ---- Muebles paramétricos ----
+  async parametricos() { const r = await fetch('/api/parametricos'); return r.json(); },
+  async parametrico(id) { const r = await fetch('/api/parametricos/' + id); return r.json(); },
+  async crearParametrico(m) {
+    const r = await fetch('/api/parametricos', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+    return r.json();
+  },
+  async editarParametrico(id, m) {
+    const r = await fetch('/api/parametricos/' + id, { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(m) });
+    return r.json();
+  },
+  async borrarParametrico(id) { return fetch('/api/parametricos/' + id, { method: 'DELETE' }); },
+  async evaluarParametrico(id, dims) { const r = await fetch('/api/parametricos/' + id + '/evaluar?' + new URLSearchParams(dims)); return r.json(); },
 };
 
 // Carga el ancho de sierra global al iniciar (lo usan refilado, optimizador y lista de corte).

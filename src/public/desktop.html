@@ -53,6 +53,14 @@
           <div style="flex:0 0 70px"><input id="o-mueble-cant" type="number" value="1" min="1" title="Cantidad de este mueble"></div>
           <div style="display:flex;align-items:flex-end"><button class="ghost mini" id="o-mueble-add">+ Cargar</button></div>
         </div>
+        <div class="row" style="margin-top:6px;align-items:end">
+          <div style="flex:1"><select id="o-par-mueble"><option value="">— Mueble paramétrico —</option></select></div>
+          <div style="flex:0 0 55px"><input id="o-par-ancho" type="number" value="" min="1" placeholder="Ancho" title="Ancho"></div>
+          <div style="flex:0 0 55px"><input id="o-par-fondo" type="number" value="" min="1" placeholder="Fondo" title="Fondo"></div>
+          <div style="flex:0 0 55px"><input id="o-par-alto" type="number" value="" min="1" placeholder="Alto" title="Alto"></div>
+          <div style="flex:0 0 50px"><input id="o-par-cant" type="number" value="1" min="1" title="Cantidad"></div>
+          <div style="display:flex;align-items:flex-end"><button class="ghost mini" id="o-par-add">+ Cargar</button></div>
+        </div>
         <div id="muebles-cargados" style="margin-top:8px"></div>
 
         <h3 style="margin-top:14px">Piezas sueltas</h3>
@@ -433,6 +441,39 @@
         <input type="file" id="mue-import-file" accept=".xlsx,.xls,.csv">
         <div id="mue-import-prev" style="margin-top:10px;font-size:13px"></div>
       </div>
+    </div>
+    <!-- Muebles Paramétricos -->
+    <div class="card" style="margin-top:14px">
+      <h2>🧮 Muebles Paramétricos</h2>
+      <p class="muted" style="margin:0 0 10px">Crea muebles con fórmulas basadas en Ancho, Fondo y Alto. Al usarlos en un corte, ingresás las medidas reales y todas las piezas se recalculan automáticamente.</p>
+      <div style="margin-bottom:10px">
+        <label for="par-nombre">Nombre del mueble</label>
+        <input id="par-nombre" placeholder="Ej: Armario base">
+      </div>
+      <div style="margin-bottom:10px">
+        <label>Piezas (usa fórmulas con <b>Ancho</b>, <b>Fondo</b>, <b>Alto</b>)</label>
+        <table id="tbl-par-piezas"><thead>
+          <tr><th>Nombre</th><th>Fórmula Largo</th><th>Fórmula Ancho</th><th>Cant.</th><th>Rota</th><th></th></tr></thead>
+          <tbody id="par-piezas"></tbody></table>
+        <button class="ghost mini" id="par-add-pieza" style="margin-top:6px">+ Añadir pieza</button>
+      </div>
+      <div style="margin-bottom:10px">
+        <label>Vista previa con medidas de prueba</label>
+        <div style="display:flex;gap:8px;align-items:end;flex-wrap:wrap;margin-top:4px">
+          <div style="flex:1;min-width:80px"><label style="font-size:11px">Ancho</label><input id="par-prev-ancho" type="number" value="800" min="1"></div>
+          <div style="flex:1;min-width:80px"><label style="font-size:11px">Fondo</label><input id="par-prev-fondo" type="number" value="500" min="1"></div>
+          <div style="flex:1;min-width:80px"><label style="font-size:11px">Alto</label><input id="par-prev-alto" type="number" value="600" min="1"></div>
+          <div style="display:flex;align-items:end"><button class="ghost mini" id="par-prev-btn" style="white-space:nowrap">🔄 Previsualizar</button></div>
+        </div>
+        <div id="par-prev-result" style="margin-top:8px;font-size:13px"></div>
+      </div>
+      <div class="form-acciones">
+        <button id="par-guardar">Guardar mueble paramétrico</button>
+        <button class="ghost mini hide" id="par-cancelar">Cancelar edición</button>
+      </div>
+      <h3 style="margin-top:18px">Muebles paramétricos guardados</h3>
+      <table><thead><tr><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
+        <tbody id="par-lista"></tbody></table>
     </div>
   </div>
 
