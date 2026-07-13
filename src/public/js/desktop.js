@@ -2068,28 +2068,124 @@ function convertirAParametrico(m) {
 g('par-add-pieza').addEventListener('click', () => addParPieza());
 g('par-cancelar').addEventListener('click', resetParForm);
 
-g('par-prev-btn').addEventListener('click', async () => {
+g('par-prev-btn').addEventListener('click', () => {
   const ancho = parseFloat(g('par-prev-ancho').value) || 0;
   const fondo = parseFloat(g('par-prev-fondo').value) || 0;
   const alto = parseFloat(g('par-prev-alto').value) || 0;
-  if (!ancho || !fondo || !alto) { g('par-prev-result').innerHTML = '<span class="muted">Ingresa Ancho, Fondo y Alto.</span>'; return; }
-  // Evaluar localmente con las mismas fórmulas
+  if (!ancho || !fondo || !alto) { g('par-prev-result').innerHTML = '<span class="muted">Ingresa Ancho, Fondo y Alto.</span>'; g('tbl-par-prev').classList.add('hide'); return; }
   const vars = { Ancho: ancho, Fondo: fondo, Alto: alto };
   const piezas = leerParPiezas();
-  if (!piezas.length) { g('par-prev-result').innerHTML = '<span class="muted">Añade al menos una pieza.</span>'; return; }
-  let html = '<b>📐 Piezas calculadas:</b><br>';
-  piezas.forEach((p) => {
+  if (!piezas.length) { g('par-prev-result').innerHTML = '<span class="muted">Añade al menos una pieza.</span>'; g('tbl-par-prev').classList.add('hide'); return; }
+  
+  // Guardar cantos editados antes de recalcular
+  const cantosPrevios = leerCantosPreview();
+  
+  const tbody = g('tbl-par-prev-body');
+  tbody.textContent = '';
+  const lados = ['superior', 'inferior', 'izquierda', 'derecha'];
+  const labels = ['Sup', 'Inf', 'Izq', 'Der'];
+  
+  piezas.forEach((p, idx) => {
     let largo, ancho;
     if (p.formula_largo) {
-      try { largo = evaluarLocal(p.formula_largo, vars); } catch(e) { largo = '⚠ error'; }
+      try { largo = evaluarLocal(p.formula_largo, vars); } catch (e) { largo = '⚠'; }
     } else { largo = Math.round(p.largo_fijo || 0); }
     if (p.formula_ancho) {
-      try { ancho = evaluarLocal(p.formula_ancho, vars); } catch(e) { ancho = '⚠ error'; }
+      try { ancho = evaluarLocal(p.formula_ancho, vars); } catch (e) { ancho = '⚠'; }
     } else { ancho = Math.round(p.ancho_fijo || 0); }
-    html += '<div style="margin-left:8px">• ' + p.nombre + ' — ' + largo + ' × ' + ancho + ' mm ×' + p.cantidad + (p.puede_rotar ? '' : ' 🔒') + '</div>';
+    
+    const prev = cantosPrevios[idx] || {};
+    
+    const tr = document.createElement('tr');
+    // Nombre
+    const tn = document.createElement('td'); tn.style.fontSize = '12px'; tn.textContent = p.nombre;
+    tr.appendChild(tn);
+    // Medida
+    const tm = document.createElement('td'); tm.style.fontSize = '12px'; tm.style.whiteSpace = 'nowrap';
+    tm.textContent = largo + ' × ' + ancho + ' mm';
+    tr.appendChild(tm);
+    // Cantos
+    const tc = document.createElement('td'); tc.style.padding = '2px 4px';
+    lados.forEach((lado, li) => {
+      const cnt = (p.cantos || []).find((c) => c.lado === lado) || {};
+      const d = document.createElement('div');
+      d.style.cssText = 'display:inline-flex;align-items:center;gap:2px;margin-right:6px;font-size:11px';
+      const chk = document.createElement('input'); chk.type = 'checkbox';
+      chk.style.cssText = 'width:auto;margin:0';
+      chk.dataset.idx = idx; chk.dataset.lado = lado; chk.className = 'par-canto-chk';
+      chk.checked = !!prev[lado] || !!cnt.filo;
+      const inp = document.createElement('input');
+      inp.type = 'text'; inp.placeholder = labels[li];
+      inp.style.cssText = 'width:36px;font-size:11px;padding:1px 2px';
+      inp.dataset.idx = idx; inp.dataset.lado = lado; inp.className = 'par-canto-txt';
+      inp.value = (prev[lado] && prev[lado].filo) || cnt.filo || '';
+      const mm = document.createElement('input');
+      mm.type = 'number'; mm.min = '0'; mm.step = '0.5';
+      mm.style.cssText = 'width:28px;font-size:11px;padding:1px 2px';
+      mm.dataset.idx = idx; mm.dataset.lado = lado; mm.className = 'par-canto-mm';
+      mm.value = (prev[lado] && prev[lado].mm) || cnt.mm || '1';
+      mm.title = labels[li] + ' mm';
+      d.append(chk, inp, mm);
+      tc.appendChild(d);
+    });
+    tr.appendChild(tc);
+    // Cantidad
+    const tq = document.createElement('td');
+    const iq = document.createElement('input');
+    iq.type = 'number'; iq.min = '1'; iq.style.cssText = 'width:42px;font-size:12px;padding:1px 2px';
+    iq.dataset.idx = idx; iq.className = 'par-prev-cant';
+    iq.value = p.cantidad || 1;
+    tq.appendChild(iq); tr.appendChild(tq);
+    // Rota
+    const trt = document.createElement('td'); trt.style.textAlign = 'center';
+    const chkR = document.createElement('input'); chkR.type = 'checkbox';
+    chkR.style.cssText = 'width:auto';
+    chkR.dataset.idx = idx; chkR.className = 'par-prev-rota';
+    chkR.checked = p.puede_rotar;
+    trt.appendChild(chkR); tr.appendChild(trt);
+    tbody.appendChild(tr);
   });
-  g('par-prev-result').innerHTML = html;
+  g('par-prev-result').textContent = '';
+  g('tbl-par-prev').classList.remove('hide');
 });
+
+// Leer cantos desde la tabla de preview
+function leerCantosPreview() {
+  const out = {};
+  document.querySelectorAll('.par-canto-chk').forEach((chk) => {
+    const idx = parseInt(chk.dataset.idx);
+    const lado = chk.dataset.lado;
+    if (!out[idx]) out[idx] = {};
+    if (chk.checked) {
+      const txt = document.querySelector('.par-canto-txt[data-idx="' + idx + '"][data-lado="' + lado + '"]');
+      const mm = document.querySelector('.par-canto-mm[data-idx="' + idx + '"][data-lado="' + lado + '"]');
+      out[idx][lado] = { filo: (txt && txt.value.trim()) || lado, mm: parseFloat(mm && mm.value) || 1 };
+    }
+  });
+  return out;
+}
+
+// Armar piezas desde la preview (con cantos, cantidad y rota actualizados)
+function leerPiezasPreview(piezasForm) {
+  const cantosPrev = leerCantosPreview();
+  return piezasForm.map((p, idx) => {
+    const elCant = document.querySelector('.par-prev-cant[data-idx="' + idx + '"]');
+    const elRota = document.querySelector('.par-prev-rota[data-idx="' + idx + '"]');
+    const c = cantosPrev[idx] || {};
+    const cantos = [];
+    ['superior', 'inferior', 'izquierda', 'derecha'].forEach((lado) => {
+      if (c[lado]) cantos.push({ lado, filo: c[lado].filo, mm: c[lado].mm });
+    });
+    // Si no hay cantos en preview, mantener los originales de la pieza
+    const cantosFinal = cantos.length ? cantos : (p.cantos || []);
+    return {
+      ...p,
+      cantidad: elCant ? parseInt(elCant.value || '1', 10) : (p.cantidad || 1),
+      puede_rotar: elRota ? elRota.checked : p.puede_rotar,
+      cantos: cantosFinal,
+    };
+  });
+}
 
 function evaluarLocal(formula, vars) {
   let expr = formula.trim();
@@ -2107,8 +2203,11 @@ function evaluarLocal(formula, vars) {
 g('par-guardar').addEventListener('click', async () => {
   const nombre = g('par-nombre').value.trim();
   if (!nombre) { toast('Ingresa un nombre'); return; }
-  const piezas = leerParPiezas();
-  if (!piezas.length) { toast('Añade al menos una pieza'); return; }
+  const piezasForm = leerParPiezas();
+  if (!piezasForm.length) { toast('Añade al menos una pieza'); return; }
+  // Si la vista previa está visible, usar cantos/rota/cantidad editados ahí
+  const tienePreview = !g('tbl-par-prev').classList.contains('hide');
+  const piezas = tienePreview ? leerPiezasPreview(piezasForm) : piezasForm;
   const vars = {
     ancho: { defecto: parseFloat(g('par-prev-ancho').value) || 500, min: 100, max: 3000 },
     fondo: { defecto: parseFloat(g('par-prev-fondo').value) || 400, min: 100, max: 3000 },
