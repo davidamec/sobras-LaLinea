@@ -60,7 +60,7 @@ g('oc-mueble-add').addEventListener('click', async () => {
       });
     }
     renderOcCargados();
-  } catch (e) { toast('Error al cargar mueble'); }
+  } catch (e) { console.error('Error al cargar mueble:', e); toast('Error al cargar mueble: ' + (e.message || 'revisa consola')); }
 });
 
 // Cargar mueble paramétrico con colores
@@ -93,7 +93,7 @@ g('oc-par-add').addEventListener('click', async () => {
       });
     }
     renderOcCargados();
-  } catch (e) { toast('Error al evaluar paramétrico'); }
+  } catch (e) { console.error('Error al evaluar paramétrico:', e); toast('Error al evaluar paramétrico: ' + (e.message || 'revisa consola')); }
 });
 
 function renderOcCargados() {
