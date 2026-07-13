@@ -183,8 +183,9 @@ function evaluarFormula(formula, vars, fijo) {
   expr = expr.replace(/\bAncho\b/gi, vars.Ancho);
   expr = expr.replace(/\bFondo\b/gi, vars.Fondo);
   expr = expr.replace(/\bAlto\b/gi, vars.Alto);
-  // Evaluar de forma segura: solo números, operadores y espacios
-  if (!/^[\d\s+\-*/().]+$/.test(expr)) return 0;
+  // Eliminar espacios y validar que solo queden números y operadores
+  expr = expr.replace(/\s+/g, '');
+  if (!/^[\d+\-*/().]+$/.test(expr)) return 0;
   try {
     const result = Function('"use strict"; return (' + expr + ')')();
     return Math.max(0, Number(result) || 0);

@@ -2056,11 +2056,15 @@ g('par-prev-btn').addEventListener('click', async () => {
 
 function evaluarLocal(formula, vars) {
   let expr = formula.trim();
+  // Reemplazar variables (case insensitive) por sus valores numéricos
   expr = expr.replace(/\bAncho\b/gi, vars.Ancho);
   expr = expr.replace(/\bFondo\b/gi, vars.Fondo);
   expr = expr.replace(/\bAlto\b/gi, vars.Alto);
-  if (!/^[\d\s+\-*/().]+$/.test(expr)) throw new Error('fórmula inválida');
-  return Math.round(Math.max(0, Function('"use strict"; return (' + expr + ')')()));
+  // Eliminar espacios sobrantes y verificar que solo queden números y operadores
+  expr = expr.replace(/\s+/g, '');
+  if (!/^[\d+\-*/().]+$/.test(expr)) throw new Error('fórmula inválida: ' + expr);
+  const res = Function('"use strict"; return (' + expr + ')')();
+  return Math.round(Math.max(0, Number(res) || 0));
 }
 
 g('par-guardar').addEventListener('click', async () => {
