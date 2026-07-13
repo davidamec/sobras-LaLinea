@@ -1938,9 +1938,11 @@ function setupFormulaInput(input) {
   });
 }
 
-function addParPieza(nombre = '', formL = '', formA = '', cant = '1', rota = true) {
+function addParPieza(nombre = '', formL = '', formA = '', cant = '1', rota = true, cantos = []) {
   const tbody = g('par-piezas');
   const tr = document.createElement('tr');
+  // Guardar cantos en el tr para leerParPiezas
+  tr.dataset.cantos = JSON.stringify(cantos);
   // Nombre
   const tdN = document.createElement('td');
   const iN = document.createElement('input'); iN.type = 'text'; iN.value = nombre; iN.placeholder = 'lateral'; iN.style.width = '70px';
@@ -1977,10 +1979,14 @@ function leerParPiezas() {
     const formulaL = i[1].value.trim();
     const formulaA = i[2].value.trim();
     const esFormula = (txt) => /[A-Za-z]/.test(txt);
+    // Leer cantos del data attribute (vienen de conversión o edición)
+    let cantos = [];
+    try { if (tr.dataset.cantos) cantos = JSON.parse(tr.dataset.cantos); } catch (e) { /* ignorar */ }
     const p = {
       nombre: i[0].value.trim() || 'pieza',
       cantidad: parseInt(i[3].value || '1', 10),
       puede_rotar: i[4].checked,
+      cantos,
     };
     if (esFormula(formulaL)) { p.formula_largo = formulaL; p.largo_fijo = null; }
     else { p.formula_largo = null; p.largo_fijo = parseFloat(formulaL) || 0; }
@@ -2025,7 +2031,7 @@ async function editarPar(id) {
     g('par-prev-fondo').value = (vars.fondo || {}).defecto || 400;
     g('par-prev-alto').value = (vars.alto || {}).defecto || 400;
     (m.piezas || []).forEach((p) => {
-      addParPieza(p.nombre, p.formula_largo || (p.largo_fijo ? String(p.largo_fijo) : ''), p.formula_ancho || (p.ancho_fijo ? String(p.ancho_fijo) : ''), p.cantidad, p.puede_rotar);
+      addParPieza(p.nombre, p.formula_largo || (p.largo_fijo ? String(p.largo_fijo) : ''), p.formula_ancho || (p.ancho_fijo ? String(p.ancho_fijo) : ''), p.cantidad, p.puede_rotar, p.cantos || []);
     });
     g('par-guardar').textContent = 'Actualizar mueble paramétrico';
     g('par-cancelar').classList.remove('hide');
@@ -2059,8 +2065,8 @@ function convertirAParametrico(m) {
   g('par-prev-fondo').value = Math.round(maxL || 500);
   g('par-prev-alto').value = Math.round(maxL || 500);
   (m.piezas || []).forEach((p) => {
-    // Por ahora, copiamos con medidas fijas. El usuario luego reemplaza con fórmulas.
-    addParPieza(p.nombre, String(Math.round(p.largo)), String(Math.round(p.ancho)), p.cantidad, p.puede_rotar);
+    // Copiamos con medidas fijas + cantos + rota. El usuario luego reemplaza con fórmulas.
+    addParPieza(p.nombre, String(Math.round(p.largo)), String(Math.round(p.ancho)), p.cantidad, p.puede_rotar, p.cantos || []);
   });
   toast('Mueble copiado a paramétrico. Cambia las medidas fijas por fórmulas y guarda.');
 }
