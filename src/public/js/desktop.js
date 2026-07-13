@@ -1116,13 +1116,30 @@ async function cargarMueblesOpt() {
   muebles.forEach((m) => { const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre + ' (' + m.piezas.length + ' pza)'; sel.appendChild(o); });
   // Muebles paramétricos en Cortes
   const list = await API.parametricos();
+  window.PARAMETRICOS = list;
   const selPar = g('o-par-mueble');
   selPar.innerHTML = '<option value="">— Mueble paramétrico —</option>';
   list.forEach((m) => {
     const o = document.createElement('option'); o.value = m.id; o.textContent = '🧮 ' + m.nombre;
+    // Guardar defaults para autocompletar
+    const v = m.variables || {};
+    o.dataset.defAncho = (v.ancho && v.ancho.defecto) || '';
+    o.dataset.defFondo = (v.fondo && v.fondo.defecto) || '';
+    o.dataset.defAlto = (v.alto && v.alto.defecto) || '';
     selPar.appendChild(o);
   });
 }
+
+// Autocompletar medidas al seleccionar mueble paramétrico
+g('o-par-mueble').addEventListener('change', () => {
+  const sel = g('o-par-mueble');
+  const o = sel.options[sel.selectedIndex];
+  if (o && o.dataset.defAncho) {
+    if (!g('o-par-ancho').value) g('o-par-ancho').value = o.dataset.defAncho;
+    if (!g('o-par-fondo').value) g('o-par-fondo').value = o.dataset.defFondo;
+    if (!g('o-par-alto').value) g('o-par-alto').value = o.dataset.defAlto;
+  }
+});
 function renderMueblesCargados() {
   const cont = g('muebles-cargados'); cont.textContent = '';
   if (!mueblesCargados.length) { cont.innerHTML = '<p class="muted">Carga muebles desde la lista de arriba para empezar.</p>'; return; }
@@ -2074,6 +2091,10 @@ function convertirAParametrico(m) {
   g('par-prev-ancho').value = Math.round(maxA || 500);
   g('par-prev-fondo').value = Math.round(maxL || 500);
   g('par-prev-alto').value = Math.round(maxL || 500);
+  // También precargar los defaults que se usarán en Cortes
+  g('par-def-ancho').value = Math.round(maxA || 500);
+  g('par-def-fondo').value = Math.round(maxL || 500);
+  g('par-def-alto').value = Math.round(maxL || 500);
   (m.piezas || []).forEach((p) => {
     // Copiamos con medidas fijas + cantos + rota. El usuario luego reemplaza con fórmulas.
     addParPieza(p.nombre, String(Math.round(p.largo)), String(Math.round(p.ancho)), p.cantidad, p.puede_rotar, p.cantos || []);
