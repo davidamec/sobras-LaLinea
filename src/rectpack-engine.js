@@ -332,9 +332,9 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
   const piezasChicas = ordenarPiezas(piezas);
   const totalPiezas = piezasChicas.length;
   
-  // Ordenar sobras por área (más grandes primero para intentar con pocas)
+  // Ordenar sobras por área: chicas primero para gastarlas antes que las grandes
   const sobrasOrd = [...sobras].sort((a, b) =>
-    (Number(b.largo_util) * Number(b.ancho_util)) - (Number(a.largo_util) * Number(a.ancho_util))
+    (Number(a.largo_util) * Number(a.ancho_util)) - (Number(b.largo_util) * Number(b.ancho_util))
   );
 
   let mejor = null;
