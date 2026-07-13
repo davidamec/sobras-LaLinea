@@ -138,6 +138,79 @@ router.post('/:id/cancelar', async (req, res) => {
   }
 });
 
+// POST /api/ordenes/colores — guardar orden con multiples colores
+const coloresSchema = z.object({
+  nombre: z.string().optional().default(''),
+  planes: z.array(z.object({
+    material_id: z.coerce.number().int().positive(),
+    color: z.string().optional().default(''),
+    grosor: z.coerce.number().optional().default(0),
+    marca: z.string().optional().default(''),
+    aprovechamiento_pct: z.coerce.number().optional().default(0),
+    sobras_usadas: z.number().int().optional().default(0),
+    sobras_ids: z.array(z.number().int()).optional().default([]),
+    plan: z.any(),
+    cantos_piezas: z.any().optional(),
+  })).min(1).max(10),
+});
+
+router.post('/colores', async (req, res) => {
+  const p = coloresSchema.safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'Datos inválidos', detalles: p.error.issues });
+  const { nombre, planes } = p.data;
+
+  const todosOk = planes.every(pl => pl.plan && pl.plan.ok);
+  const avgPct = planes.length ? Math.round(planes.reduce((s, pl) => s + (pl.aprovechamiento_pct || 0), 0) / planes.length) : 0;
+  const totalSobras = planes.reduce((s, pl) => s + (pl.sobras_usadas || 0), 0);
+  const allSobrasIds = [...new Set(planes.flatMap(pl => pl.sobras_ids || []))];
+
+  // Nombre: lista de colores
+  const nombreMat = nombre || planes.map(pl => pl.color + ' ' + pl.grosor + 'mm').join(', ');
+
+  const datos = {
+    multi_color: true,
+    planes: planes.map(pl => ({
+      material_id: pl.material_id,
+      color: pl.color,
+      grosor: pl.grosor,
+      marca: pl.marca,
+      aprovechamiento_pct: pl.aprovechamiento_pct,
+      sobras_usadas: pl.sobras_usadas,
+      plan: pl.plan,
+      cantos_piezas: pl.cantos_piezas || {},
+    })),
+  };
+
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+
+    const { rows } = await client.query(
+      `INSERT INTO ordenes_corte (material_id, nombre_material, aprovechamiento_pct, sobras_usadas, datos)
+       VALUES ($1,$2,$3,$4,$5) RETURNING id`,
+      [planes[0].material_id, nombreMat, avgPct, totalSobras, JSON.stringify(datos)]
+    );
+    const ordenId = rows[0].id;
+
+    // Marcar todas las sobras como reservadas
+    if (allSobrasIds.length) {
+      await client.query(
+        `UPDATE sobras SET estado='reservada' WHERE id = ANY($1::int[]) AND estado='disponible'`,
+        [allSobrasIds]
+      );
+    }
+
+    await client.query('COMMIT');
+    res.json({ id: ordenId, ok: true });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    console.error('Error al guardar orden colores:', e.message, e.stack);
+    res.status(500).json({ error: 'Error al guardar orden: ' + e.message });
+  } finally {
+    client.release();
+  }
+});
+
 module.exports = router;
 
 // GET /api/ordenes/:id/imprimir — vista imprimible de la orden

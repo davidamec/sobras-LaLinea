@@ -355,14 +355,16 @@ g('btn-oc-opt').addEventListener('click', async () => {
       window.dibujarPlan(res, planDiv);
       colorDiv.appendChild(planDiv);
       cont.appendChild(colorDiv);
-
-      // Botón guardar orden
-      const btnGuardar = document.createElement('button');
-      btnGuardar.textContent = '💾 Guardar orden — ' + (res.color || '');
-      btnGuardar.style.cssText = 'margin-top:8px;width:100%';
-      btnGuardar.addEventListener('click', () => guardarOrdenColores(res));
-      colorDiv.appendChild(btnGuardar);
     });
+
+    // Boton unico para guardar todos los colores
+    if (okCount > 0) {
+      const btnGuardar = document.createElement('button');
+      btnGuardar.textContent = '💾 Guardar orden (' + okCount + ' colores)';
+      btnGuardar.style.cssText = 'margin-top:8px;width:100%;background:var(--accent);color:#000;font-weight:600';
+      btnGuardar.addEventListener('click', () => guardarOrdenColores(data.resultados));
+      cont.appendChild(btnGuardar);
+    }
 
     // Resumen global
     const okCount = data.resultados.filter(r => r.ok).length;
@@ -379,14 +381,32 @@ g('btn-oc-opt').addEventListener('click', async () => {
   }
 });
 
-async function guardarOrdenColores(planColor) {
-  // Guardar orden para un color específico (similar a guardarOrdenCorte pero con el plan ya resuelto)
-  window.planActual = { plan: planColor, material_id: planColor.material_id, mat: null };
-  // Cargar datos del material para el modal de confirmación
+async function guardarOrdenColores(resultados) {
+  // Guardar una sola orden con todos los colores
+  const planes = resultados
+    .filter(r => r.ok)
+    .map(r => ({
+      material_id: r.material_id,
+      color: r.color || '',
+      grosor: r.grosor || 0,
+      marca: r.marca || '',
+      aprovechamiento_pct: r.aprovechamiento_pct || 0,
+      sobras_usadas: (r.sobras_usadas || []).length,
+      sobras_ids: (r.sobras_usadas || []).map((s) => parseInt(String(s.sobra_id).replace(/^S/, ''), 10)),
+      plan: r,
+      cantos_piezas: window.CANTOS_OPT || {},
+    }));
+
+  if (!planes.length) { toast('No hay planes para guardar'); return; }
+
   try {
-    const mats = window.MATERIALES || [];
-    const mat = mats.find(m => m.id === planColor.material_id);
-    window.planActual.mat = mat || { color: planColor.color, grosor: planColor.grosor };
-  } catch (e) {}
-  guardarOrdenCorte();
+    const r = await API.guardarOrdenColores({ planes });
+    if (r && r.ok) {
+      toast('Orden de corte N°' + r.id + ' guardada (' + planes.length + ' colores) ✓');
+    } else {
+      toast((r && r.error) || 'Error al guardar orden');
+    }
+  } catch (e) {
+    toast('Error de conexión al guardar orden');
+  }
 }

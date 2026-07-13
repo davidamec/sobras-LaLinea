@@ -107,6 +107,11 @@ window.API = {
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
     return r.json();
   },
+  async guardarOrdenColores(d) {
+    const r = await fetch('/api/ordenes/colores', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
+    return r.json();
+  },
   async confirmarOrden(id, sobras_confirmadas) {
     const r = await fetch('/api/ordenes/' + id + '/confirmar', { method: 'POST',
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sobras_confirmadas }) });
