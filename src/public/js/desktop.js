@@ -1188,7 +1188,48 @@ function renderMueblesCargados() {
     info.style.cssText = 'font-size:11px;margin-top:4px';
     info.textContent = 'Las medidas mostradas ya incluyen el descuento de cantos. Al editar, el valor es la medida de corte.';
     body.appendChild(info);
-    card.appendChild(body); cont.appendChild(card);
+    // Para muebles paramétricos: botón de actualizar medidas
+    if (c.paramId) {
+      const updWrap = document.createElement('div');
+      updWrap.style.cssText = 'margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:12px';
+      updWrap.innerHTML = `
+        <b>🔄 Actualizar medidas</b>
+        <div style="display:flex;gap:6px;margin-top:4px;align-items:end">
+          <div style="flex:1"><label style="font-size:10px;display:block">Ancho</label><input type="number" value="${c.paramAncho}" data-upd-f="ancho" class="par-upd-inp sin-spin"></div>
+          <div style="flex:1"><label style="font-size:10px;display:block">Fondo</label><input type="number" value="${c.paramFondo}" data-upd-f="fondo" class="par-upd-inp sin-spin"></div>
+          <div style="flex:1"><label style="font-size:10px;display:block">Alto</label><input type="number" value="${c.paramAlto}" data-upd-f="alto" class="par-upd-inp sin-spin"></div>
+          <button class="mini" data-upd-idx="${idx}">Actualizar</button>
+        </div>
+      `;
+      body.appendChild(updWrap);
+    }
+    card.appendChild(body);
+    // Evento para los botones de actualizar paramétrico (se agrega al card)
+    card.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-upd-idx]');
+      if (!btn) return;
+      e.preventDefault(); e.stopPropagation();
+      const mi = parseInt(btn.dataset.updIdx, 10);
+      if (isNaN(mi) || !mueblesCargados[mi].paramId) return;
+      const ancho = parseFloat(btn.parentElement.querySelector('[data-upd-f="ancho"]').value) || 0;
+      const fondo = parseFloat(btn.parentElement.querySelector('[data-upd-f="fondo"]').value) || 0;
+      const alto = parseFloat(btn.parentElement.querySelector('[data-upd-f="alto"]').value) || 0;
+      if (!ancho || !fondo || !alto) { toast('Ingresa Ancho, Fondo y Alto'); return; }
+      const r = await API.evaluarParametrico(mueblesCargados[mi].paramId, { ancho, fondo, alto });
+      if (r.error) { toast(r.error); return; }
+      const nombreMueble = r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')';
+      mueblesCargados[mi].nombre = '🧮 ' + nombreMueble;
+      mueblesCargados[mi].paramAncho = ancho; mueblesCargados[mi].paramFondo = fondo; mueblesCargados[mi].paramAlto = alto;
+      mueblesCargados[mi].piezas = r.piezas.map((p) => ({
+        nombre: p.nombre, largo: p.largo, ancho: p.ancho,
+        largo_final: p.largo, ancho_final: p.ancho,
+        cantidad: p.cantidad, puede_rotar: p.puede_rotar,
+        cantos: p.cantos || [],
+      }));
+      renderMueblesCargados();
+      toast('Medidas actualizadas ✓');
+    });
+    cont.appendChild(card);
   });
 }
 g('o-mueble-add').addEventListener('click', () => {
@@ -1227,10 +1268,12 @@ g('o-par-add').addEventListener('click', async () => {
   const cant = Math.max(1, parseInt(g('o-par-cant').value || '1', 10));
   const r = await API.evaluarParametrico(id, { ancho, fondo, alto });
   if (r.error) { toast(r.error); return; }
-  const nombreMueble = '🧮 ' + r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')';
+  const nombreMueble = r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')';
   mueblesCargados.push({
-    nombre: nombreMueble,
+    nombre: '🧮 ' + nombreMueble,
     cantidad: cant,
+    paramId: id,  // para poder actualizar
+    paramAncho: ancho, paramFondo: fondo, paramAlto: alto,
     piezas: r.piezas.map((p) => ({
       nombre: p.nombre,
       largo: p.largo,
