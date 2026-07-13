@@ -299,7 +299,9 @@ function calcularRestos(sobrasEstado) {
 }
 
 // ===== INTERFAZ PÚBLICA (compatible con opcut.js) =====
-async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
+// estrategia: 'compacto' (menos sobras, todo junto), 'expandido' (distribuir en sobras),
+//             'mixto' (probar ambas y elegir la mejor)
+async function optimizar(sobras, piezas, kerf = KERF_DEFECTO, estrategia = 'compacto') {
   if (!sobras.length) {
     return { ok: false, error: 'No hay sobras disponibles para ese color y grosor.' };
   }
@@ -327,45 +329,66 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO) {
     }
   }
 
-  // === INTENTO 1: piezas pequeñas primero, probar incrementalmente ===
-  // Probar con 1 sobra, luego 2, luego 3... hasta colocar todas
-  const piezasChicas = ordenarPiezas(piezas);
-  const totalPiezas = piezasChicas.length;
-  
-  // Ordenar sobras por área: chicas primero para gastarlas antes que las grandes
-  const sobrasOrd = [...sobras].sort((a, b) =>
-    (Number(a.largo_util) * Number(a.ancho_util)) - (Number(b.largo_util) * Number(b.ancho_util))
-  );
+  const totalPiezas = ordenarPiezas(piezas).length;
+
+  // Definir estrategias de orden de sobras
+  let ordenesSobras;
+  if (estrategia === 'compacto') {
+    // Compacto: sobras chicas primero (gastar las pequeñas)
+    ordenesSobras = [
+      { label: 'compacto ↓', orden: 'chicas' },
+    ];
+  } else if (estrategia === 'expandido') {
+    // Expandido: sobras grandes primero (distribuir, preservar chicas)
+    ordenesSobras = [
+      { label: 'expandido ↓', orden: 'grandes' },
+    ];
+  } else {
+    // Mixto: probar ambos y elegir el mejor
+    ordenesSobras = [
+      { label: 'mixto ↓', orden: 'chicas' },
+      { label: 'mixto ↑', orden: 'grandes' },
+    ];
+  }
 
   let mejor = null;
   let mejorEtiqueta = '';
 
-  // También probar con piezas grandes primero
+  const piezasChicas = ordenarPiezas(piezas);
   const piezasGrandes = ordenarPiezasGrandes(piezas);
 
-  for (const ordenPiezas of [
-    { label: '↓ chicas', piezas: piezasChicas },
-    { label: '↑ grandes', piezas: piezasGrandes },
-  ]) {
-    // Probar con 1, 2, 3... N sobras
-    for (let nSobras = 1; nSobras <= sobrasOrd.length; nSobras++) {
-      if (mejor && nSobras >= mejor.sobrasUsadas) break; // no necesitamos más sobras
-      
-      const subset = sobrasOrd.slice(0, nSobras);
-      const r = ejecutarBestFit(subset, ordenPiezas.piezas, kerf);
-      
-      if (r.colocadas.length < totalPiezas) continue; // no colocó todas
-      
-      const aprov = calcularAprovechamiento(r.sobrasEstado, areaPiezas);
-      const sobrasUsadas = r.sobrasEstado.filter(s => s.usada).length;
-      
-      if (!mejor || sobrasUsadas < mejor.sobrasUsadas ||
-          (sobrasUsadas === mejor.sobrasUsadas && aprov > mejor.aprov)) {
-        mejor = { ...r, aprov, sobrasUsadas, subset: nSobras };
-        mejorEtiqueta = ordenPiezas.label + ' · ' + sobrasUsadas + ' sobra(s) (' + aprov + '%)';
+  for (const ordenSobras of ordenesSobras) {
+    // Ordenar sobras según estrategia
+    const sobrasOrd = [...sobras].sort((a, b) => {
+      const area = (Number(a.largo_util) * Number(a.ancho_util)) - (Number(b.largo_util) * Number(b.ancho_util));
+      return ordenSobras.orden === 'chicas' ? area : -area;
+    });
+
+    // Probar ambos ordenamientos de piezas
+    for (const ordenPiezas of [
+      { label: '↓', piezas: piezasChicas },
+      { label: '↑', piezas: piezasGrandes },
+    ]) {
+      // Probar con 1, 2, 3... N sobras
+      for (let nSobras = 1; nSobras <= sobrasOrd.length; nSobras++) {
+        if (mejor && nSobras > mejor.sobrasUsadas + 1) break;
+
+        const subset = sobrasOrd.slice(0, nSobras);
+        const r = ejecutarBestFit(subset, ordenPiezas.piezas, kerf);
+
+        if (r.colocadas.length < totalPiezas) continue;
+
+        const aprov = calcularAprovechamiento(r.sobrasEstado, areaPiezas);
+        const sobrasUsadas = r.sobrasEstado.filter(s => s.usada).length;
+
+        if (!mejor || sobrasUsadas < mejor.sobrasUsadas ||
+            (sobrasUsadas === mejor.sobrasUsadas && aprov > mejor.aprov)) {
+          mejor = { ...r, aprov, sobrasUsadas, subset: nSobras };
+          mejorEtiqueta = ordenSobras.label + ' ' + ordenPiezas.label + ' · ' + sobrasUsadas + ' sobra(s) (' + aprov + '%)';
+        }
+
+        if (aprov >= 85) break;
       }
-      
-      if (aprov >= 85) break; // suficiente
     }
   }
 

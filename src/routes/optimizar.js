@@ -54,7 +54,7 @@ router.post('/', async (req, res) => {
       return { id: t.id, largo_util: Number(t.largo), ancho_util: Number(t.ancho), cantidad: t.cantidad || 1 };
     });
 
-    plan = await opcut.optimizar(sobrasParaOpcut, piezasFinal, kerf);
+    plan = await opcut.optimizar(sobrasParaOpcut, piezasFinal, kerf, config.getEstrategiaOpt());
     if (plan.ok) {
       plan.veta = !!tieneVeta;
       plan.sobras_info = {};
@@ -90,7 +90,7 @@ router.post('/', async (req, res) => {
       return { id: s.id, largo_util, ancho_util, cantidad: s.cantidad };
     });
 
-    plan = await opcut.optimizar(sobrasParaOpcut, piezasFinal, kerf);
+    plan = await opcut.optimizar(sobrasParaOpcut, piezasFinal, kerf, config.getEstrategiaOpt());
     if (plan.ok) {
       plan.veta = !!tieneVeta;
       plan.sobras_info = {};

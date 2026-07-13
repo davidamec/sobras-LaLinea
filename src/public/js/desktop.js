@@ -848,6 +848,7 @@ async function cargarAjustes() {
     g('cfg-recorte-max').value = c.recorte_max != null ? c.recorte_max : 60;
     g('cfg-recorte-box').classList.toggle('hide', !c.recorte_activo);
     g('cfg-timeout').value = c.timeout_s != null ? c.timeout_s : 30;
+    g('cfg-estrategia').value = c.estrategia_opt || 'compacto';
     g('cfg-etiq-hoja').value = c.etiquetas_por_hoja != null ? c.etiquetas_por_hoja : 36;
     g('cfg-etiq-ancho').value = c.etiqueta_ancho_mm != null ? c.etiqueta_ancho_mm : 40;
     g('cfg-etiq-alto').value = c.etiqueta_alto_mm != null ? c.etiqueta_alto_mm : 30;
@@ -938,6 +939,11 @@ g('cfg-recorte-max').addEventListener('change', async () => {
   const v = parseInt(g('cfg-recorte-max').value, 10);
   if (!(v >= 1)) { toast('Número inválido'); return; }
   try { await API.guardarConfig({ recorte_max: v }); toast('Máximo de candidatas: ' + v + ' ✓'); }
+  catch (e) { toast('No se pudo guardar'); }
+});
+g('cfg-estrategia').addEventListener('change', async () => {
+  const v = g('cfg-estrategia').value;
+  try { await API.guardarConfig({ estrategia_opt: v }); toast('Estrategia: ' + v + ' ✓'); }
   catch (e) { toast('No se pudo guardar'); }
 });
 g('cfg-kerf').addEventListener('change', async () => {
