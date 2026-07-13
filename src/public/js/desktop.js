@@ -2059,11 +2059,12 @@ function setupFormulaInput(input) {
   });
 }
 
-function addParPieza(nombre = '', formL = '', formA = '', cant = '1', rota = true, cantos = []) {
+function addParPieza(nombre = '', formL = '', formA = '', cant = '1', rota = true, cantos = [], materialId = null) {
   const tbody = g('par-piezas');
   const tr = document.createElement('tr');
-  // Guardar cantos en el tr para leerParPiezas
+  // Guardar cantos y material_id en el tr para leerParPiezas
   tr.dataset.cantos = JSON.stringify(cantos);
+  if (materialId != null) tr.dataset.materialId = materialId;
   // Nombre
   const tdN = document.createElement('td');
   const iN = document.createElement('input'); iN.type = 'text'; iN.value = nombre; iN.placeholder = 'lateral'; iN.style.width = '70px';
@@ -2108,6 +2109,7 @@ function leerParPiezas() {
       cantidad: parseInt(i[3].value || '1', 10),
       puede_rotar: i[4].checked,
       cantos,
+      material_id: tr.dataset.materialId ? parseInt(tr.dataset.materialId, 10) : null,
     };
     if (esFormula(formulaL)) { p.formula_largo = formulaL; p.largo_fijo = null; }
     else { p.formula_largo = null; p.largo_fijo = parseFloat(formulaL) || 0; }
@@ -2142,6 +2144,11 @@ async function cargarParLista() {
 
 async function editarPar(id) {
   try {
+    // Asegurar materiales cargados
+    if (!window.MATERIALES || !window.MATERIALES.length) {
+      try { window.MATERIALES = await API.materiales(); } catch (e) { /* sin conexion */ }
+    }
+
     const m = await API.parametrico(id);
     if (!m) return;
     parEditId = m.id;
@@ -2152,7 +2159,7 @@ async function editarPar(id) {
     g('par-prev-fondo').value = (vars.fondo || {}).defecto || 400;
     g('par-prev-alto').value = (vars.alto || {}).defecto || 400;
     (m.piezas || []).forEach((p) => {
-      addParPieza(p.nombre, p.formula_largo || (p.largo_fijo ? String(p.largo_fijo) : ''), p.formula_ancho || (p.ancho_fijo ? String(p.ancho_fijo) : ''), p.cantidad, p.puede_rotar, p.cantos || []);
+      addParPieza(p.nombre, p.formula_largo || (p.largo_fijo ? String(p.largo_fijo) : ''), p.formula_ancho || (p.ancho_fijo ? String(p.ancho_fijo) : ''), p.cantidad, p.puede_rotar, p.cantos || [], p.material_id || null);
     });
     g('par-guardar').textContent = 'Actualizar mueble paramétrico';
     g('par-cancelar').classList.remove('hide');
@@ -2245,6 +2252,31 @@ g('par-prev-btn').addEventListener('click', () => {
     tm.textContent = largo + ' × ' + anchoMed + ' mm';
     tr.appendChild(tm);
 
+    // Material (selector de color)
+    const tmat = document.createElement('td');
+    const selMat = document.createElement('select');
+    selMat.style.cssText = 'width:120px;font-size:11px';
+    selMat.dataset.idx = idx; selMat.className = 'par-mat';
+    const oMat0 = document.createElement('option'); oMat0.value = ''; oMat0.textContent = '—';
+    oMat0.dataset.color = '';
+    selMat.appendChild(oMat0);
+    (window.MATERIALES || []).forEach((m) => {
+      const om = document.createElement('option');
+      om.value = m.id;
+      om.textContent = (m.nombre_marca || '') + ' ' + m.color + ' ' + m.grosor + 'mm';
+      om.dataset.color = m.color_hex || '';
+      if (String(m.id) === String(p.material_id)) om.selected = true;
+      selMat.appendChild(om);
+    });
+    selMat.addEventListener('change', () => {
+      const o = selMat.options[selMat.selectedIndex];
+      selMat.style.backgroundColor = (o && o.dataset.color) ? o.dataset.color + '33' : '';
+    });
+    tmat.appendChild(selMat); tr.appendChild(tmat);
+    // Aplicar color inicial
+    const oMatSel = selMat.options[selMat.selectedIndex];
+    if (oMatSel && oMatSel.dataset.color) selMat.style.backgroundColor = oMatSel.dataset.color + '33';
+
     // Cantos: dropdowns con colores, igual que en muebles normales
     lados.forEach((lado) => {
       const orig = (p.cantos || []).find((c) => c.lado === lado);
@@ -2319,12 +2351,13 @@ function leerCantosPreview() {
   return out;
 }
 
-// Armar piezas desde la preview (con cantos, cantidad y rota actualizados)
+// Armar piezas desde la preview (con cantos, cantidad, rota y material actualizados)
 function leerPiezasPreview(piezasForm) {
   const cantosPrev = leerCantosPreview();
   return piezasForm.map((p, idx) => {
     const elCant = document.querySelector('.par-prev-cant[data-idx="' + idx + '"]');
     const elRota = document.querySelector('.par-prev-rota[data-idx="' + idx + '"]');
+    const elMat = document.querySelector('.par-mat[data-idx="' + idx + '"]');
     const c = cantosPrev[idx] || {};
     const cantos = [];
     ['superior', 'inferior', 'izquierda', 'derecha'].forEach((lado) => {
@@ -2336,6 +2369,7 @@ function leerPiezasPreview(piezasForm) {
       ...p,
       cantidad: elCant ? parseInt(elCant.value || '1', 10) : (p.cantidad || 1),
       puede_rotar: elRota ? elRota.checked : p.puede_rotar,
+      material_id: elMat && elMat.value ? parseInt(elMat.value, 10) : (p.material_id || null),
       cantos: cantosFinal,
     };
   });
