@@ -1,5 +1,5 @@
 // /js/orden-imprimir.js — Vista imprimible de orden de corte.
-// CSP-safe: script externo con event listeners.
+// CSP-safe: script externo con event listeners. Soporta normal y multi-color.
 (function () {
   var btnI = document.getElementById('btn-imprimir');
   var btnP = document.getElementById('btn-pdf');
@@ -12,32 +12,48 @@
   if (!m) return;
   var id = m[1];
 
+  // Detectar si es multi-color (tiene divs oc-plan-0, oc-plan-1, ...)
+  var planDiv0 = document.getElementById('oc-plan-0');
   var planDiv = document.getElementById('oc-plan');
-  if (!planDiv) return;
-  planDiv.innerHTML = '<p class="muted">Cargando plan…</p>';
+
+  if (!planDiv0 && !planDiv) return;
+
+  if (typeof window.dibujarPlan !== 'function') {
+    if (planDiv) planDiv.innerHTML = '<p style="color:#c44">Error: falta dibujarPlan()</p>';
+    return;
+  }
 
   fetch('/api/ordenes/' + id)
     .then(function (r) { return r.json(); })
     .then(function (orden) {
-      if (!orden || !orden.datos || !orden.datos.plan) {
-        planDiv.innerHTML = '<p style="color:#888">No hay plan disponible.</p>';
+      if (!orden || !orden.datos) return;
+
+      if (orden.datos.multi_color && orden.datos.planes) {
+        // Multi-color: dibujar cada plan en su div
+        orden.datos.planes.forEach(function (pl, i) {
+          var div = document.getElementById('oc-plan-' + i);
+          if (!div || !pl.plan) return;
+          if (pl.cantos_piezas) window.CANTOS_OPT = pl.cantos_piezas;
+          window.dibujarPlan(pl.plan, div, { light: true });
+        });
         return;
       }
-      if (typeof window.dibujarPlan !== 'function') {
-        planDiv.innerHTML = '<p style="color:#c44">Error: falta dibujarPlan()</p>';
+
+      // Normal: un solo plan
+      if (!orden.datos.plan) {
+        if (planDiv) planDiv.innerHTML = '<p style="color:#888">No hay plan disponible.</p>';
         return;
       }
-      // Inyectar cantos_piezas guardados en la orden
+
       if (orden.datos.cantos_piezas) {
         window.CANTOS_OPT = orden.datos.cantos_piezas;
       }
       window.dibujarPlan(orden.datos.plan, planDiv, { light: true });
 
-      // Resumen: piezas a cortar (al principio) + sobras resultantes (al final)
+      // Resumen: piezas y sobras
       var plan = orden.datos.plan;
       var sobrasInfo = plan.sobras_info || {};
 
-      // Sobras/tableros a usar (con códigos)
       var resumen = document.getElementById('oc-resumen');
       if (resumen && plan.sobras_usadas) {
         resumen.style.display = '';
@@ -49,8 +65,6 @@
         });
         document.getElementById('oc-sobras-usadas').innerHTML = htmlSobras;
 
-        // Piezas a cortar
-        resumen.style.display = '';
         var piezasUnicas = {};
         plan.colocaciones.forEach(function (c) {
           var key = c.pieza + '|' + Math.round(c.w) + '×' + Math.round(c.h);
@@ -64,7 +78,7 @@
         document.getElementById('oc-piezas').innerHTML = htmlPiezas;
       }
 
-      // Sobras resultantes al final
+      // Sobras resultantes
       var sobrasWrap = document.getElementById('oc-restos-wrap');
       if (sobrasWrap && plan.restos) {
         var restosFiltrados = plan.restos.filter(function (r) {
@@ -86,6 +100,6 @@
       }
     })
     .catch(function () {
-      planDiv.innerHTML = '<p style="color:#c44">Error al cargar el plan.</p>';
+      if (planDiv) planDiv.innerHTML = '<p style="color:#c44">Error al cargar el plan.</p>';
     });
 })();

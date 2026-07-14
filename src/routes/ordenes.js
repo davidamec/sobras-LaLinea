@@ -220,7 +220,23 @@ router.get('/:id/imprimir', async (req, res) => {
     if (!rows.length) return res.status(404).send('Orden no encontrada');
     const o = rows[0];
     const fecha = new Date(o.created_at).toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric' });
-    const planJson = JSON.stringify(o.datos).replace(/</g, '\\u003c').replace(/-->/g, '--\\>');
+
+    const esMulti = o.datos && o.datos.multi_color && o.datos.planes;
+    const planesJson = esMulti ? JSON.stringify(o.datos.planes).replace(/</g, '\\u003c').replace(/-->/g, '--\\>') : 'null';
+    const planJson = !esMulti ? JSON.stringify(o.datos).replace(/</g, '\\u003c').replace(/-->/g, '--\\>') : 'null';
+
+    // Construir secciones de plan para multi-color
+    let planesHtml = '';
+    if (esMulti) {
+      o.datos.planes.forEach((pl, i) => {
+        planesHtml += `
+  <div style="margin-bottom:20px;padding:12px;border:2px solid #ccc;border-radius:6px;page-break-inside:avoid">
+    <h3 style="margin:0 0 8px;font-size:15px">🎨 ${pl.color || 'Color #' + (i+1)} · ${pl.grosor || ''}mm${pl.marca ? ' · ' + pl.marca : ''}</h3>
+    <div id="oc-plan-${i}"></div>
+  </div>`;
+      });
+    }
+
     res.send(`<!DOCTYPE html><html lang="es"><head>
 <meta charset="utf-8"><title>Orden de Corte N°${o.id}</title>
 <link rel="stylesheet" href="/css/funcional.css">
@@ -242,7 +258,7 @@ router.get('/:id/imprimir', async (req, res) => {
     <div id="oc-sobras-usadas"></div>
     <div id="oc-piezas" style="margin-top:8px"></div>
   </div>
-  <div id="oc-plan"></div>
+  ${esMulti ? planesHtml : '<div id="oc-plan"></div>'}
   <div id="oc-restos-wrap" style="display:none;margin-top:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">
     <div id="oc-restos"></div>
   </div>

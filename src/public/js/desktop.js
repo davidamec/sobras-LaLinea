@@ -1889,7 +1889,15 @@ async function cargarOrdenes() {
 
 async function verOrden(id) {
   const orden = await API.orden(id);
-  if (!orden || !orden.datos || !orden.datos.plan) return toast('No se puede mostrar esta orden');
+  if (!orden || !orden.datos) return toast('No se puede mostrar esta orden');
+
+  // Detectar si es multi-color o normal
+  if (orden.datos.multi_color && orden.datos.planes) {
+    verOrdenColores(orden);
+    return;
+  }
+
+  if (!orden.datos.plan) return toast('No se puede mostrar esta orden');
   const plan = orden.datos.plan;
   // Cargar cantos guardados
   if (orden.datos.cantos_piezas) window.CANTOS_OPT = orden.datos.cantos_piezas;
@@ -1897,6 +1905,28 @@ async function verOrden(id) {
   const cont = g('plan'); cont.innerHTML = '';
   const planDiv = document.createElement('div'); cont.appendChild(planDiv);
   window.dibujarPlan(plan, planDiv);
+  window.scrollTo(0, 0);
+}
+
+function verOrdenColores(orden) {
+  subOpt = 'nuevo'; renderSubOpt();
+  const cont = g('plan'); cont.innerHTML = '';
+
+  const planes = orden.datos.planes || [];
+  planes.forEach((pl, i) => {
+    const colorDiv = document.createElement('div');
+    colorDiv.style.cssText = 'margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r-sm);padding:10px';
+    const label = document.createElement('div');
+    label.style.cssText = 'font-weight:600;margin-bottom:8px;font-size:14px';
+    label.textContent = (pl.color || 'Color #' + (i + 1)) + ' · ' + (pl.grosor || '') + 'mm' +
+      (pl.marca ? ' · ' + pl.marca : '');
+    colorDiv.appendChild(label);
+    if (pl.cantos_piezas) window.CANTOS_OPT = pl.cantos_piezas;
+    const planDiv = document.createElement('div');
+    window.dibujarPlan(pl.plan, planDiv);
+    colorDiv.appendChild(planDiv);
+    cont.appendChild(colorDiv);
+  });
   window.scrollTo(0, 0);
 }
 
