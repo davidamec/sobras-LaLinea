@@ -225,16 +225,69 @@ router.get('/:id/imprimir', async (req, res) => {
     const planesJson = esMulti ? JSON.stringify(o.datos.planes).replace(/</g, '\\u003c').replace(/-->/g, '--\\>') : 'null';
     const planJson = !esMulti ? JSON.stringify(o.datos).replace(/</g, '\\u003c').replace(/-->/g, '--\\>') : 'null';
 
-    // Construir secciones de plan para multi-color
+    // Construir secciones de plan y resumen para multi-color
     let planesHtml = '';
     if (esMulti) {
+      // Resumen combinado: tableros/sobras a usar + piezas a cortar
+      let todasSobrasHtml = '';
+      let todasPiezasHtml = '';
+      let todosRestosHtml = '';
+
       o.datos.planes.forEach((pl, i) => {
+        const plan = pl.plan || {};
+        const colorLabel = pl.color || 'Color #' + (i+1);
+
+        // Seccion de plan SVG
         planesHtml += `
   <div style="margin-bottom:20px;padding:12px;border:2px solid #ccc;border-radius:6px;page-break-inside:avoid">
-    <h3 style="margin:0 0 8px;font-size:15px">🎨 ${pl.color || 'Color #' + (i+1)} · ${pl.grosor || ''}mm${pl.marca ? ' · ' + pl.marca : ''}</h3>
+    <h3 style="margin:0 0 8px;font-size:15px">🎨 ${colorLabel} · ${pl.grosor || ''}mm${pl.marca ? ' · ' + pl.marca : ''}</h3>
     <div id="oc-plan-${i}"></div>
   </div>`;
+
+        // Tableros/sobras usadas
+        const sobrasInfo = plan.sobras_info || {};
+        (plan.sobras_usadas || []).forEach((su) => {
+          const info = sobrasInfo[su.sobra_id] || {};
+          const codigo = info.codigo || su.sobra_id;
+          todasSobrasHtml += '<div><span style="color:#666">🎨 ' + colorLabel + '</span> • <b>' + codigo + '</b> — ' + Math.round(su.largo) + ' × ' + Math.round(su.ancho) + ' mm</div>';
+        });
+
+        // Piezas
+        const piezasUnicas = {};
+        (plan.colocaciones || []).forEach((c) => {
+          const key = c.pieza + '|' + Math.round(c.w) + '×' + Math.round(c.h);
+          piezasUnicas[key] = (piezasUnicas[key] || 0) + 1;
+        });
+        Object.keys(piezasUnicas).forEach((key) => {
+          const parts = key.split('|');
+          todasPiezasHtml += '<div><span style="color:#666">🎨 ' + colorLabel + '</span> • ' + parts[0] + ' — ' + parts[1] + ' mm ×' + piezasUnicas[key] + '</div>';
+        });
+
+        // Restos
+        const restosFiltrados = (plan.restos || []).filter((r) => Math.round(r.largo) >= 30 && Math.round(r.ancho) >= 30);
+        const restosUnicos = {};
+        restosFiltrados.forEach((r) => {
+          const key = Math.round(r.largo) + '×' + Math.round(r.ancho);
+          restosUnicos[key] = (restosUnicos[key] || 0) + 1;
+        });
+        Object.keys(restosUnicos).forEach((key) => {
+          todosRestosHtml += '<div><span style="color:#666">🎨 ' + colorLabel + '</span> • ' + key + ' mm ×' + restosUnicos[key] + '</div>';
+        });
       });
+
+      // Armar HTML del resumen y restos inline
+      const resumenHtml = todasSobrasHtml || todasPiezasHtml ? `
+  <div style="margin-bottom:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">
+    ${todasSobrasHtml ? '<h4 style="margin:0 0 4px;color:#1a1a1a">📦 Tableros / Sobras a usar</h4>' + todasSobrasHtml : ''}
+    ${todasPiezasHtml ? '<h4 style="margin:8px 0 4px;color:#1a1a1a">🔹 Piezas a cortar</h4>' + todasPiezasHtml : ''}
+  </div>` : '';
+
+      const restosHtml = todosRestosHtml ? `
+  <div style="margin-top:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">
+    <h4 style="margin:0 0 4px;color:#1a1a1a">🔸 Sobras resultantes del corte</h4>${todosRestosHtml}
+  </div>` : '';
+
+      planesHtml = resumenHtml + planesHtml + restosHtml;
     }
 
     res.send(`<!DOCTYPE html><html lang="es"><head>
@@ -254,14 +307,9 @@ router.get('/:id/imprimir', async (req, res) => {
     <div><b>Sobras usadas:</b> ${o.sobras_usadas}</div>
     <div><b>Estado:</b> ${o.estado === 'completado' ? '✓ Completado' : '⏳ Pendiente'}</div>
   </div>
-  <div id="oc-resumen" style="display:none;margin-bottom:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">
-    <div id="oc-sobras-usadas"></div>
-    <div id="oc-piezas" style="margin-top:8px"></div>
-  </div>
+  ${!esMulti ? '<div id="oc-resumen" style="display:none;margin-bottom:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"><div id="oc-sobras-usadas"></div><div id="oc-piezas" style="margin-top:8px"></div></div>' : ''}
   ${esMulti ? planesHtml : '<div id="oc-plan"></div>'}
-  <div id="oc-restos-wrap" style="display:none;margin-top:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">
-    <div id="oc-restos"></div>
-  </div>
+  ${!esMulti ? '<div id="oc-restos-wrap" style="display:none;margin-top:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"><div id="oc-restos"></div></div>' : ''}
   <div class="oc-footer">Generado el ${fecha} · Sobras La Línea</div>
 </div>
 <script src="/js/common.js"></script>

@@ -1913,6 +1913,45 @@ function verOrdenColores(orden) {
   const cont = g('plan'); cont.innerHTML = '';
 
   const planes = orden.datos.planes || [];
+
+  // Resumen combinado: tableros + piezas
+  const resumenDiv = document.createElement('div');
+  resumenDiv.style.cssText = 'margin-bottom:16px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:13px';
+  let sobrasHtml = '';
+  let piezasHtml = '';
+
+  planes.forEach((pl, i) => {
+    const plan = pl.plan || {};
+    const colorLabel = pl.color || 'Color #' + (i + 1);
+    const sobrasInfo = plan.sobras_info || {};
+
+    // Tableros/sobras usadas
+    (plan.sobras_usadas || []).forEach((su) => {
+      const info = sobrasInfo[su.sobra_id] || {};
+      const codigo = info.codigo || su.sobra_id;
+      sobrasHtml += '<div><span style="color:var(--muted)">🎨 ' + colorLabel + '</span> • <b>' + codigo + '</b> — ' + Math.round(su.largo) + ' × ' + Math.round(su.ancho) + ' mm</div>';
+    });
+
+    // Piezas
+    const piezasUnicas = {};
+    (plan.colocaciones || []).forEach((c) => {
+      const key = c.pieza + '|' + Math.round(c.w) + '×' + Math.round(c.h);
+      piezasUnicas[key] = (piezasUnicas[key] || 0) + 1;
+    });
+    Object.keys(piezasUnicas).forEach((key) => {
+      const parts = key.split('|');
+      piezasHtml += '<div><span style="color:var(--muted)">🎨 ' + colorLabel + '</span> • ' + parts[0] + ' — ' + parts[1] + ' mm ×' + piezasUnicas[key] + '</div>';
+    });
+  });
+
+  if (sobrasHtml || piezasHtml) {
+    resumenDiv.innerHTML =
+      (sobrasHtml ? '<h4 style="margin:0 0 4px">📦 Tableros / Sobras a usar</h4>' + sobrasHtml : '') +
+      (piezasHtml ? '<h4 style="margin:8px 0 4px">🔹 Piezas a cortar</h4>' + piezasHtml : '');
+    cont.appendChild(resumenDiv);
+  }
+
+  // Planes SVG por color
   planes.forEach((pl, i) => {
     const colorDiv = document.createElement('div');
     colorDiv.style.cssText = 'margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r-sm);padding:10px';
@@ -1927,6 +1966,30 @@ function verOrdenColores(orden) {
     colorDiv.appendChild(planDiv);
     cont.appendChild(colorDiv);
   });
+
+  // Restos al final
+  let restosHtml = '';
+  planes.forEach((pl, i) => {
+    const plan = pl.plan || {};
+    const colorLabel = pl.color || 'Color #' + (i + 1);
+    const restosFiltrados = (plan.restos || []).filter((r) => Math.round(r.largo) >= 30 && Math.round(r.ancho) >= 30);
+    const restosUnicos = {};
+    restosFiltrados.forEach((r) => {
+      const key = Math.round(r.largo) + '×' + Math.round(r.ancho);
+      restosUnicos[key] = (restosUnicos[key] || 0) + 1;
+    });
+    Object.keys(restosUnicos).forEach((key) => {
+      restosHtml += '<div><span style="color:var(--muted)">🎨 ' + colorLabel + '</span> • ' + key + ' mm ×' + restosUnicos[key] + '</div>';
+    });
+  });
+
+  if (restosHtml) {
+    const restosDiv = document.createElement('div');
+    restosDiv.style.cssText = 'margin-top:16px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:13px';
+    restosDiv.innerHTML = '<h4 style="margin:0 0 4px">🔸 Sobras resultantes del corte</h4>' + restosHtml;
+    cont.appendChild(restosDiv);
+  }
+
   window.scrollTo(0, 0);
 }
 
