@@ -2058,7 +2058,7 @@ async function cargarSobrasUtilizadas() {
       cont.appendChild(tr);
     });
     cont.querySelectorAll('.reactivar-sobra').forEach((b) => b.addEventListener('click', async () => {
-      const r = await API.editarSobra(parseInt(b.dataset.id), { estado: 'disponible' });
+      const r = await API.patchSobra(parseInt(b.dataset.id), { estado: 'disponible' });
       if (r && !r.error) { toast('Sobra reactivada ✓'); cargarSobrasUtilizadas(); }
       else toast('Error al reactivar');
     }));
@@ -2083,7 +2083,7 @@ async function cargarSobrasReservadas() {
     });
     cont.querySelectorAll('.liberar-sobra').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('¿Liberar esta sobra? Volverá a disponible.')) return;
-      const r = await API.editarSobra(parseInt(b.dataset.id), { estado: 'disponible' });
+      const r = await API.patchSobra(parseInt(b.dataset.id), { estado: 'disponible' });
       if (r && !r.error) { toast('Sobra liberada ✓'); cargarSobrasReservadas(); cargarInv(); }
       else toast('Error al liberar');
     }));

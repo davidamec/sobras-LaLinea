@@ -120,10 +120,21 @@ router.post('/:id/cancelar', async (req, res) => {
 
     // Liberar sobras reservadas de esta orden
     const { rows } = await client.query('SELECT datos FROM ordenes_corte WHERE id=$1', [req.params.id]);
-    if (rows.length && rows[0].datos && rows[0].datos.sobras_ids) {
+    let sobrasIds = [];
+    if (rows.length && rows[0].datos) {
+      const d = rows[0].datos;
+      if (d.multi_color && d.planes) {
+        // Multi-color: recolectar sobras_ids de cada plan
+        sobrasIds = [...new Set(d.planes.flatMap(pl => pl.sobras_ids || []))];
+      } else if (d.sobras_ids) {
+        sobrasIds = d.sobras_ids;
+      }
+    }
+
+    if (sobrasIds.length) {
       await client.query(
         `UPDATE sobras SET estado='disponible' WHERE estado='reservada' AND id = ANY($1::int[])`,
-        [rows[0].datos.sobras_ids]
+        [sobrasIds]
       );
     }
 
