@@ -59,21 +59,18 @@ g('oc-mueble-add').addEventListener('click', async () => {
   try {
     const m = await API.mueble(id);
     if (!m || !m.piezas) return;
-    // Agrupar piezas por material_id
-    for (let i = 0; i < cant; i++) {
-      ocMueblesCargados.push({
-        nombre: m.nombre + (cant > 1 ? ' #' + (i + 1) : ''),
-        piezas: m.piezas.map(p => ({
-          nombre: p.nombre,
-          largo: p.largo_fijo || Number(p.largo),
-          ancho: p.ancho_fijo || Number(p.ancho),
-          cantidad: p.cantidad || 1,
-          material_id: p.material_id || null,
-          puede_rotar: p.puede_rotar !== false,
-          cantos: p.cantos || [],
-        })),
-      });
-    }
+    ocMueblesCargados.push({
+      nombre: m.nombre + (cant > 1 ? ' ×' + cant : ''),
+      piezas: m.piezas.map(p => ({
+        nombre: p.nombre,
+        largo: p.largo_fijo || Number(p.largo),
+        ancho: p.ancho_fijo || Number(p.ancho),
+        cantidad: (p.cantidad || 1) * cant,
+        material_id: p.material_id || null,
+        puede_rotar: p.puede_rotar !== false,
+        cantos: p.cantos || [],
+      })),
+    });
     renderOcCargados();
   } catch (e) { console.error('Error al cargar mueble:', e); toast('Error al cargar mueble: ' + (e.message || 'revisa consola')); }
 });
@@ -91,22 +88,20 @@ g('oc-par-add').addEventListener('click', async () => {
   try {
     const r = await API.evaluarParametrico(id, { ancho, fondo, alto });
     if (r.error) { toast(r.error); return; }
-    for (let i = 0; i < cant; i++) {
-      ocMueblesCargados.push({
-        nombre: '🧮 ' + r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')' + (cant > 1 ? ' #' + (i + 1) : ''),
-        paramId: id,
-        vars: { ancho, fondo, alto },
-        piezas: (r.piezas || []).map(p => ({
-          nombre: p.nombre,
-          largo: Number(p.largo),
-          ancho: Number(p.ancho),
-          cantidad: p.cantidad || 1,
-          material_id: p.material_id || null,
-          puede_rotar: p.puede_rotar !== false,
-          cantos: p.cantos || [],
-        })),
-      });
-    }
+    ocMueblesCargados.push({
+      nombre: '🧮 ' + r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')' + (cant > 1 ? ' ×' + cant : ''),
+      paramId: id,
+      vars: { ancho, fondo, alto },
+      piezas: (r.piezas || []).map(p => ({
+        nombre: p.nombre,
+        largo: Number(p.largo),
+        ancho: Number(p.ancho),
+        cantidad: (p.cantidad || 1) * cant,
+        material_id: p.material_id || null,
+        puede_rotar: p.puede_rotar !== false,
+        cantos: p.cantos || [],
+      })),
+    });
     renderOcCargados();
   } catch (e) { console.error('Error al evaluar paramétrico:', e); toast('Error al evaluar paramétrico: ' + (e.message || 'revisa consola')); }
 });

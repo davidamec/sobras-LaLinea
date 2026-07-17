@@ -1253,16 +1253,16 @@ g('o-mueble-add').addEventListener('click', () => {
   if (!m) return;
   const cant = Math.max(1, parseInt(g('o-mueble-cant').value || '1', 10));
   mueblesCargados.push({
-    nombre: m.nombre, cantidad: cant,
+    nombre: m.nombre + (cant > 1 ? ' ×' + cant : ''), cantidad: cant,
     piezas: m.piezas.map((p) => {
       const cut = cortePieza(p);
       return {
         nombre: p.nombre,
-        largo: Math.round(cut.largo),      // medida de CORTE (editable)
-        ancho: Math.round(cut.ancho),      // medida de CORTE (editable)
-        largo_final: Number(p.largo),       // medida FINAL (info)
-        ancho_final: Number(p.ancho),       // medida FINAL (info)
-        cantidad: p.cantidad,
+        largo: Math.round(cut.largo),
+        ancho: Math.round(cut.ancho),
+        largo_final: Number(p.largo),
+        ancho_final: Number(p.ancho),
+        cantidad: p.cantidad * cant,
         puede_rotar: p.puede_rotar,
         cantos: p.cantos || [],
       };
@@ -1284,9 +1284,9 @@ g('o-par-add').addEventListener('click', async () => {
   if (r.error) { toast(r.error); return; }
   const nombreMueble = r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')';
   mueblesCargados.push({
-    nombre: '🧮 ' + nombreMueble,
+    nombre: '🧮 ' + nombreMueble + (cant > 1 ? ' ×' + cant : ''),
     cantidad: cant,
-    paramId: id,  // para poder actualizar
+    paramId: id,
     paramAncho: ancho, paramFondo: fondo, paramAlto: alto,
     piezas: r.piezas.map((p) => ({
       nombre: p.nombre,
@@ -1294,7 +1294,7 @@ g('o-par-add').addEventListener('click', async () => {
       ancho: p.ancho,
       largo_final: p.largo,
       ancho_final: p.ancho,
-      cantidad: p.cantidad,
+      cantidad: p.cantidad * cant,
       puede_rotar: p.puede_rotar,
       cantos: p.cantos || [],
     })),
