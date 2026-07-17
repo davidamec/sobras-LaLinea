@@ -149,7 +149,7 @@ function renderOcCargados() {
 
     // Tabla de piezas con selector de color
     const table = document.createElement('table');
-    table.innerHTML = '<thead><tr><th>Pieza</th><th>Largo</th><th>Ancho</th><th>Cant.</th><th>Color</th><th>Rota</th></tr></thead><tbody></tbody>';
+    table.innerHTML = '<thead><tr><th>Pieza</th><th style="width:50px">Largo</th><th style="width:50px">Ancho</th><th style="width:42px">Cant</th><th>Color</th><th style="width:38px">Rota</th></tr></thead><tbody></tbody>';
     const tbody = table.querySelector('tbody');
     c.piezas.forEach((p, pIdx) => {
       const tr = document.createElement('tr');

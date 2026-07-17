@@ -131,3 +131,23 @@ svg .corte-num { fill: #fde68a; font-weight: 700; }
 .mue-cargado { border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px 10px; margin-bottom: 6px; background: #11151c; }
 .mue-cargado .mc-head { display: flex; justify-content: space-between; align-items: center; }
 .mue-cargado .mc-piezas { font-size: 12px; color: #9aa3b2; margin-top: 4px; line-height: 1.4; }
+
+/* ---- Tablas de piezas compactas (cortes normal y colores) ---- */
+.tbl-piezas { width: 100%; font-size: 12px; }
+.tbl-piezas th { font-size: 11px; padding: 4px 3px; }
+.tbl-piezas td { padding: 2px 3px; }
+.tbl-piezas input { padding: 2px 4px !important; font-size: 12px !important; height: auto !important; }
+.tbl-piezas select { padding: 1px 3px !important; font-size: 11px !important; height: auto !important; }
+.tbl-piezas input[type="checkbox"] { width: 14px !important; height: 14px !important; }
+.tbl-piezas button.mini { padding: 2px 6px !important; font-size: 11px !important; }
+
+/* ---- Plan abajo (layout vertical) ---- */
+#sub-opt-nuevo-view, #sub-opt-colores-view { display: flex; flex-direction: column; gap: 14px; }
+#sub-opt-nuevo-view.hide, #sub-opt-colores-view.hide { display: none; }
+
+/* ---- Tablas dentro de acordeones de muebles cargados ---- */
+.mue-cargado table { width: 100%; font-size: 12px; margin-top: 4px; }
+.mue-cargado th { font-size: 11px; padding: 3px 4px; }
+.mue-cargado td { padding: 2px 4px; }
+.mue-cargado select { padding: 1px 3px !important; font-size: 11px !important; height: auto !important; }
+.mue-cargado input[type="checkbox"] { width: 14px !important; height: 14px !important; }
