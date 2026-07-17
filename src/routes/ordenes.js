@@ -187,6 +187,7 @@ router.post('/colores', async (req, res) => {
       marca: pl.marca,
       aprovechamiento_pct: pl.aprovechamiento_pct,
       sobras_usadas: pl.sobras_usadas,
+      sobras_ids: pl.sobras_ids || [],
       plan: pl.plan,
       cantos_piezas: pl.cantos_piezas || {},
     })),
