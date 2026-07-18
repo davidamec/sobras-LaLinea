@@ -198,18 +198,73 @@ Respuesta al frontend:
 
 - Mejora del algoritmo de optimización (pendiente de discusión)
 
-## 📝 Cambios recientes (2026-07-07)
+## 📝 Sesión 2026-07-17 — Corte en Colores + Fixes (ClawX + David)
 
-- Filtros avanzados en inventario: código, color, rango largo/ancho
-- Fix editar muebles: parámetros UPDATE + migración columna datos
-- Acordeón con piezas editables al cargar muebles en Cortes
-- Optimización sobre tableros seleccionados
-- Lógica de veta: checkbox Rota invertido → marcado=respeta veta
-- SVG escalado por dimensión máxima
-- Resumen previo a guardar orden
-- Vista de impresión con sobras/piezas/restos
+### 🎨 Funcionalidad nueva: Corte en Colores (multi-color)
 
-_Última actualización: 2026-07-07 por ClawX_
+Permite optimizar muebles donde distintas piezas son de distintos materiales/colores.
+
+**Archivos nuevos:**
+- `src/public/js/desktop-colores.js` — Lógica frontend completa
+- `src/routes/optimizar-colores.js` — Endpoint `POST /api/optimizar/colores`
+
+**Archivos modificados:**
+- `src/public/desktop.html` — Sub-pestaña "Colores" con selectores de mueble, paramétricos, piezas sueltas
+- `src/public/js/desktop.js` — Registro `subOpt='colores'`, `verOrdenColores()`, `renderSubOpt()`
+- `src/index.js` — Montaje de ruta `/api/optimizar/colores`
+- `src/routes/ordenes.js` — Nuevo endpoint `POST /api/ordenes/colores` + cancelación multi-color
+- `src/routes/muebles.js` — Nuevo endpoint `GET /api/muebles/:id`
+- `src/public/js/common.js` — `API.mueble(id)`, `API.guardarOrdenColores(d)`
+
+**Flujo:**
+1. Usuario carga mueble(s) con colores asignados por pieza
+2. También puede cargar paramétricos con colores y piezas sueltas con color
+3. Al optimizar → `POST /api/optimizar/colores` recibe grupos de piezas por `material_id`
+4. Cada grupo se optimiza por separado usando el motor existente (sobras o tableros nuevos)
+5. Resultados se muestran agrupados por color con SVG individual
+6. Un solo botón "💾 Guardar orden (N colores)" guarda todo en una orden
+
+### 📦 Órdenes multi-color
+
+- **Endpoint:** `POST /api/ordenes/colores`
+- **Estructura:** `datos.multi_color: true` + `datos.planes[]` (array con plan por color)
+- **Ver orden:** `verOrdenColores()` — resumen de tableros/sobras + piezas por color + SVG por color + restos
+- **Impresión:** Plantilla HTML adaptada con secciones por color, soporta multi-color y normal
+- **Cancelar:** Libera sobras de TODOS los planes (usa `d.planes[].sobras_ids`)
+- **Flujo normal intacto:** Sin cambios en `guardarOrdenCorte()`, `POST /api/ordenes`, `verOrden()`, impresión normal
+
+### 🐛 Bugs arreglados en esta sesión
+
+1. **API.mueble(id) no existía** → Agregado endpoint `GET /api/muebles/:id` + `API.mueble(id)` en common.js
+2. **Select de colores en blanco** en acordeón de paletas → `mkColorSel()` y `mkCantoSel()` aplican color sincrónicamente (sin setTimeout); `refrescarDropdownsPiezas()` re-aplica color después de reconstruir
+3. **opt() no definida** en desktop-colores.js → Reemplazada por `mkOpt()` local
+4. **API.listarParametricos()** → nombre correcto es `API.parametricos()`
+5. **window.MATERIALES no cargado** al abrir pestaña Colores → Se carga automáticamente en `cargarOcMuebles()` y `editarPar()`
+6. **usar_tableros not defined** → Variable `usarTableros` (camelCase) vs shorthand `usar_tableros` → `usar_tableros: usarTableros`
+7. **Boton ✕ dentro de `<summary>`** (a11y) → Movido fuera del summary
+8. **Medidas default de paramétricos** → Se auto-llenan al seleccionar en dropdown de colores
+9. **Material en preview de paramétricos** → Columna Material agregada en tabla de preview + `leerPiezasPreview()` incluye `material_id` + `addParPieza()`/`leerParPiezas()` soportan `materialId`
+10. **Liberar/Reactivar sobras** → `API.editarSobra()` no existe → `API.patchSobra()`
+11. **Cancelar orden multi-color** → No liberaba sobras (faltaba `sobras_ids` en `datos.planes[].sobras_ids`)
+12. **Cantidad de muebles** → Al cargar con cantidad >1, ahora multiplica las cantidades de piezas en vez de crear copias del acordeón
+
+### 🎨 Cambios de UI
+
+- **Layout vertical:** Eliminado `grid2`, inputs arriba, plan de corte abajo (en "Nuevo corte" y "Colores")
+- **Tablas compactas:** Clase `.tbl-piezas` con fuente 12px, columnas reducidas, checkboxes chicos
+- **Acordeones:** CSS para `.mue-cargado table` con fuente 12px y selects compactos
+- **Impresión:** Fondo blanco forzado en toda `.oc-page`, incluye elementos multi-color
+
+### 📝 Reglas nuevas a recordar
+
+- **Órdenes multi-color:** `datos.multi_color: true`, `datos.planes[]` con `sobras_ids` incluido en cada plan
+- **Cancelación:** Busca `sobras_ids` en `d.sobras_ids` (normal) o `d.planes[].sobras_ids` (multi-color)
+- **API.mueble(id)** devuelve un mueble individual con sus piezas (útil para colores)
+- **No inventar funciones** — siempre verificar contra common.js (ej: `API.parametricos()`, no `API.listarParametricos()`)
+- **CSS impresión:** Usar selectores `[id^="oc-plan-"]` para cubrir divs multi-color (`oc-plan-0`, `oc-plan-1`, etc.)
+- **Cantos y colores en SVG:** `dibujarPlan(plan, div, { light: true })` genera SVG con clase `.svg-light`
+
+_Última actualización: 2026-07-17 por ClawX_
 
 ### Backup DB
 
