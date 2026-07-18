@@ -1,4 +1,5 @@
 // Servidor Express endurecido (molde VPS).
+require('dotenv').config();
 const path = require('path');
 const express = require('express');
 const helmet = require('helmet');

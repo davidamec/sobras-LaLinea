@@ -9,8 +9,13 @@
 //     opcut sale con código != 0 -> devolvemos un mensaje claro (no crash).
 
 const { spawn } = require('child_process');
+const path = require('path');
 const { secuenciaPlan } = require('./secuencia');
 const config = require('./config');
+
+// En Windows, opcut se invoca vía `py -m opcut`. En Linux/Docker está en PATH.
+const OPCUT_CMD = process.platform === 'win32' ? 'py' : 'opcut';
+const OPCUT_ARGS = process.platform === 'win32' ? ['-m', 'opcut'] : [];
 
 // Motor: opcut. Preferimos el backend NATIVO (C), mucho más rápido; si no está
 // compilado en la imagen, se cae automáticamente al de Python.
@@ -53,11 +58,13 @@ function construirEntrada(sobras, piezas, kerf, orden = 'chicas') {
 
 function ejecutarOpcut(entrada, metodo) {
   return new Promise((resolve) => {
-    const proc = spawn('opcut', [
+    const args = [
+      ...OPCUT_ARGS,
       'calculate', '--method', metodo,
       '--input-format', 'json', '--output-format', 'json',
       '--output', '-', '-',
-    ]);
+    ];
+    const proc = spawn(OPCUT_CMD, args);
     let out = '', err = '', terminado = false;
     const fin = (r) => { if (!terminado) { terminado = true; clearTimeout(temporiz); resolve(r); } };
     const temporiz = setTimeout(() => { try { proc.kill('SIGKILL'); } catch (e) {} fin({ code: -2, out: '', err: 'timeout' }); }, config.getTimeoutMs());

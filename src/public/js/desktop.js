@@ -1234,14 +1234,27 @@ function renderMueblesCargados() {
       const nombreMueble = r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')';
       mueblesCargados[mi].nombre = '🧮 ' + nombreMueble;
       mueblesCargados[mi].paramAncho = ancho; mueblesCargados[mi].paramFondo = fondo; mueblesCargados[mi].paramAlto = alto;
-      mueblesCargados[mi].piezas = r.piezas.map((p) => ({
-        nombre: p.nombre, largo: p.largo, ancho: p.ancho,
-        largo_final: p.largo, ancho_final: p.ancho,
-        cantidad: p.cantidad, puede_rotar: p.puede_rotar,
-        cantos: p.cantos || [],
-      }));
+      // Merge: conservar cantos y rotación que el usuario ya ajustó;
+      // solo reemplazar largo/ancho con las nuevas medidas de la fórmula.
+      const mapaViejas = new Map();
+      (mueblesCargados[mi].piezas || []).forEach(p => {
+        if (!mapaViejas.has(p.nombre)) mapaViejas.set(p.nombre, []);
+        mapaViejas.get(p.nombre).push(p);
+      });
+      mueblesCargados[mi].piezas = (r.piezas || []).map((p) => {
+        const cola = mapaViejas.get(p.nombre) || [];
+        const vieja = cola.length ? cola.shift() : null;
+        return {
+          nombre: p.nombre,
+          largo: p.largo, ancho: p.ancho,
+          largo_final: p.largo, ancho_final: p.ancho,
+          cantidad: vieja ? vieja.cantidad : p.cantidad,
+          puede_rotar: vieja ? vieja.puede_rotar : p.puede_rotar,
+          cantos: vieja ? vieja.cantos : (p.cantos || []),
+        };
+      });
       renderMueblesCargados();
-      toast('Medidas actualizadas ✓');
+      toast('Medidas actualizadas ✓ — cantos y configuración conservados');
     });
     cont.appendChild(card);
   });

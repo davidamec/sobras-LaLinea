@@ -227,17 +227,33 @@ g('oc-muebles-cargados').addEventListener('click', async (ev) => {
       const r = await API.evaluarParametrico(c.paramId, { ancho, fondo, alto });
       if (r.error) { toast(r.error); return; }
       c.vars = { ancho, fondo, alto };
-      c.piezas = (r.piezas || []).map(p => ({
-        nombre: p.nombre,
-        largo: Number(p.largo),
-        ancho: Number(p.ancho),
-        cantidad: p.cantidad || 1,
-        material_id: p.material_id || null,
-        puede_rotar: p.puede_rotar !== false,
-        cantos: p.cantos || [],
-      }));
+      // Merge: conservar material_id, cantos, puede_rotar y cantidad
+      // actual de cada pieza; solo reemplazar largo/ancho con las
+      // nuevas medidas calculadas por la formula.
+      const mapaViejas = new Map();
+      c.piezas.forEach(p => {
+        // Guardar datos por cada instancia (nombre + indice) para
+        // preservar asignaciones de color por pieza.
+        const key = p.nombre;
+        if (!mapaViejas.has(key)) mapaViejas.set(key, []);
+        mapaViejas.get(key).push(p);
+      });
+      c.piezas = (r.piezas || []).map((p, i) => {
+        const cola = mapaViejas.get(p.nombre) || [];
+        const vieja = cola.length ? cola.shift() : null;
+        return {
+          nombre: p.nombre,
+          largo: Number(p.largo),
+          ancho: Number(p.ancho),
+          // Preservar material, rotacion y cantos del usuario
+          cantidad: vieja ? vieja.cantidad : (p.cantidad || 1),
+          material_id: vieja ? vieja.material_id : (p.material_id || null),
+          puede_rotar: vieja ? vieja.puede_rotar : (p.puede_rotar !== false),
+          cantos: vieja ? vieja.cantos : (p.cantos || []),
+        };
+      });
       renderOcCargados();
-      toast('Medidas actualizadas ✓');
+      toast('Medidas actualizadas ✓ — colores y configuración conservados');
     } catch (e) { toast('Error al actualizar'); }
   }
 });
