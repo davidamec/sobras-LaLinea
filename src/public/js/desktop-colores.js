@@ -133,8 +133,8 @@ function renderOcCargados() {
       updDiv.style.cssText = 'margin:8px 0;padding:8px;background:var(--card-2);border-radius:var(--r-sm)';
       updDiv.innerHTML = '<b>🔄 Actualizar medidas</b><br>' +
         '<div style="display:flex;gap:6px;margin-top:4px">' +
-        '<input class="oc-upd-ancho" type="number" value="' + (c.vars?.ancho || '') + '" placeholder="Ancho" style="flex:1">' +
-        '<input class="oc-upd-fondo" type="number" value="' + (c.vars?.fondo || '') + '" placeholder="Fondo" style="flex:1">' +
+        '<input class="oc-upd-ancho" type="number" value="' + (c.vars?.ancho || '') + '" placeholder="Ancho (frente)" style="flex:1">' +
+        '<input class="oc-upd-fondo" type="number" value="' + (c.vars?.fondo || '') + '" placeholder="Fondo (prof.)" style="flex:1">' +
         '<input class="oc-upd-alto" type="number" value="' + (c.vars?.alto || '') + '" placeholder="Alto" style="flex:1">' +
         '<button class="oc-upd-btn ghost mini">Actualizar</button></div>';
       card.appendChild(updDiv);

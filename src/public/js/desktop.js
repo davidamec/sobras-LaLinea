@@ -1219,8 +1219,8 @@ function renderMueblesCargados() {
       updWrap.innerHTML = `
         <b>🔄 Actualizar medidas</b><br>
         <div style="display:flex;gap:6px;margin-top:4px">
-          <input type="number" value="${c.paramAncho}" data-upd-f="ancho" class="par-upd-inp sin-spin" placeholder="Ancho" style="flex:1">
-          <input type="number" value="${c.paramFondo}" data-upd-f="fondo" class="par-upd-inp sin-spin" placeholder="Fondo" style="flex:1">
+          <input type="number" value="${c.paramAncho}" data-upd-f="ancho" class="par-upd-inp sin-spin" placeholder="Ancho (frente)" style="flex:1">
+          <input type="number" value="${c.paramFondo}" data-upd-f="fondo" class="par-upd-inp sin-spin" placeholder="Fondo (prof.)" style="flex:1">
           <input type="number" value="${c.paramAlto}" data-upd-f="alto" class="par-upd-inp sin-spin" placeholder="Alto" style="flex:1">
           <button class="ghost mini" data-upd-idx="${idx}">Actualizar</button>
         </div>
