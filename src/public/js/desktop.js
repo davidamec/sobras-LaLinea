@@ -1564,11 +1564,19 @@ async function cargarCostos() {
   if (resto > 0) datos.push({ label: 'Otros', valor: resto, color: COLOR_OTROS });
   dibujarPastel(g('cos-pie'), g('cos-leyenda'), datos);
 
-  // Pastel Sobras vs Tableros
-  const datosST = [];
-  if (gs > 0) datosST.push({ label: 'Sobras', valor: gs, color: '#34d399' });
-  if (gt > 0) datosST.push({ label: 'Tableros', valor: gt, color: '#60a5fa' });
-  dibujarPastel(g('cos-pie-st'), g('cos-leyenda-st'), datosST);
+  // Pastel: distribución de sobras por material
+  const sobFilas = filas.filter((m) => m.sob > 0).sort((a, b) => b.sob - a.sob);
+  const datosSob = sobFilas.slice(0, 9).map((m, i) => ({ label: m.nombre, valor: m.sob, color: PALETA_COS[i] }));
+  const restoSob = sobFilas.slice(9).reduce((a, m) => a + m.sob, 0);
+  if (restoSob > 0) datosSob.push({ label: 'Otros', valor: restoSob, color: COLOR_OTROS });
+  dibujarPastel(g('cos-pie-sob'), g('cos-leyenda-sob'), datosSob);
+
+  // Pastel: distribución de tableros por material
+  const tabFilas = filas.filter((m) => m.tab > 0).sort((a, b) => b.tab - a.tab);
+  const datosTab = tabFilas.slice(0, 9).map((m, i) => ({ label: m.nombre, valor: m.tab, color: PALETA_COS[i] }));
+  const resto2 = tabFilas.slice(9).reduce((a, m) => a + m.tab, 0);
+  if (resto2 > 0) datosTab.push({ label: 'Otros', valor: resto2, color: COLOR_OTROS });
+  dibujarPastel(g('cos-pie-tab'), g('cos-leyenda-tab'), datosTab);
 }
 
 function dibujarPastel(cont, leyenda, datos) {
@@ -1653,11 +1661,19 @@ async function cargarArea() {
   if (resto > 0) datos.push({ label: 'Otros', valor: resto, color: COLOR_OTROS });
   dibujarPastelArea(g('area-pie'), g('area-leyenda'), datos);
 
-  // Pastel Sobras vs Tableros
-  const datosST = [];
-  if (gs > 0) datosST.push({ label: 'Sobras', valor: gs, color: '#34d399' });
-  if (gt > 0) datosST.push({ label: 'Tableros', valor: gt, color: '#60a5fa' });
-  dibujarPastelArea(g('area-pie-st'), g('area-leyenda-st'), datosST);
+  // Pastel: distribución de sobras por material (área)
+  const sobFilas = filas.filter((m) => m.sob > 0).sort((a, b) => b.sob - a.sob);
+  const datosSob = sobFilas.slice(0, 9).map((m, i) => ({ label: m.nombre, valor: m.sob, color: PALETA_COS[i] }));
+  const restoSob = sobFilas.slice(9).reduce((a, m) => a + m.sob, 0);
+  if (restoSob > 0) datosSob.push({ label: 'Otros', valor: restoSob, color: COLOR_OTROS });
+  dibujarPastelArea(g('area-pie-sob'), g('area-leyenda-sob'), datosSob);
+
+  // Pastel: distribución de tableros por material (área)
+  const tabFilas = filas.filter((m) => m.tab > 0).sort((a, b) => b.tab - a.tab);
+  const datosTab = tabFilas.slice(0, 9).map((m, i) => ({ label: m.nombre, valor: m.tab, color: PALETA_COS[i] }));
+  const resto2 = tabFilas.slice(9).reduce((a, m) => a + m.tab, 0);
+  if (resto2 > 0) datosTab.push({ label: 'Otros', valor: resto2, color: COLOR_OTROS });
+  dibujarPastelArea(g('area-pie-tab'), g('area-leyenda-tab'), datosTab);
 }
 
 function fmtArea(m2) { return m2 < 0.01 ? '<0.01 m²' : m2.toFixed(2) + ' m²'; }
