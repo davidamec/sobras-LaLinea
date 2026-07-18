@@ -264,7 +264,39 @@ Permite optimizar muebles donde distintas piezas son de distintos materiales/col
 - **CSS impresión:** Usar selectores `[id^="oc-plan-"]` para cubrir divs multi-color (`oc-plan-0`, `oc-plan-1`, etc.)
 - **Cantos y colores en SVG:** `dibujarPlan(plan, div, { light: true })` genera SVG con clase `.svg-light`
 
-_Última actualización: 2026-07-17 por ClawX_
+_Última actualización: 2026-07-18 por ClawX_
+
+---
+
+## 📝 Sesión 2026-07-17 (tarde/noche) — UI, Fotos, Pasteles (sesión perdida)
+
+> ⚠️ Esta sesión se cerró inesperadamente. El trabajo se recuperó de los commits de git.
+
+### 🖼️ Foto de mueble (PNG) — commit `d5dcad5`
+
+Permite subir una foto PNG a cada mueble (normal y paramétrico).
+
+**Archivos modificados:**
+- `db/migrations/018_mueble_foto.sql` — Columna `foto` (BYTEA) en `muebles` y `muebles_parametricos`
+- `src/routes/muebles.js` — Endpoint `POST /api/muebles/:id/foto` (recibe PNG, guarda en `public/img/muebles/`)
+- `src/routes/parametricos.js` — Endpoint `POST /api/parametricos/:id/foto`
+- `src/public/desktop.html` — Input file con previsualización en formularios de edición
+- `src/public/js/desktop.js` — Miniatura en listas de muebles y paramétricos, handler de carga
+- `src/public/js/common.js` — `API.subirFotoMueble(id, file)` y `API.subirFotoParametrico(id, file)`
+
+### 📊 Pasteles en Costos y Área — commits `9b15b6f`, `0622136`, `40dc0fa`
+
+- **Pastel Sobras vs Tableros:** segunda tarjeta en Inventario → Costos y en Inventario → Área mostrando la proporción de valor/área entre sobras y tableros
+- **Pasteles separados por material:** el genérico verde vs azul se reemplazó por dos pasteles independientes (sobras por material + tableros por material) usando la paleta de colores real
+- **Layout final:** 4 tarjetas en grid2: tabla + pastel total + pastel sobras + pastel tableros, con layout flex de 2 columnas (tabla izquierda, pasteles apilados derecha)
+
+### 🔧 Fixes y mejoras — commit `3ca1dc2`
+
+- **Actualizar medidas de paramétricos conserva configuración:** al cambiar Ancho/Fondo/Alto de un paramétrico cargado, ahora se hace merge — solo se actualizan largo/ancho desde la fórmula, conservando `material_id`, cantos y `puede_rotar` que el usuario ya configuró
+- **dotenv** agregado en `index.js`
+- **opcut** ahora usa `py -m opcut` en Windows (compatibilidad multiplataforma)
+
+---
 
 ### Backup DB
 
