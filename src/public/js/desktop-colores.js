@@ -151,7 +151,7 @@ function renderOcCargados() {
     // Foto del mueble
     if (c.foto) {
       const fotoWrap = document.createElement('div');
-      fotoWrap.style.cssText = 'flex-shrink:0';
+      fotoWrap.style.cssText = 'flex-shrink:0;display:flex;align-items:center;min-height:60px';
       const img = document.createElement('img');
       img.src = '/img/muebles/' + c.foto;
       img.style.cssText = 'max-width:120px;max-height:90px;border-radius:6px;border:1px solid var(--line)';
