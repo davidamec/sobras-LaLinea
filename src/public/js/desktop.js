@@ -1563,6 +1563,12 @@ async function cargarCostos() {
   const resto = conValor.slice(9).reduce((a, m) => a + m.total, 0);
   if (resto > 0) datos.push({ label: 'Otros', valor: resto, color: COLOR_OTROS });
   dibujarPastel(g('cos-pie'), g('cos-leyenda'), datos);
+
+  // Pastel Sobras vs Tableros
+  const datosST = [];
+  if (gs > 0) datosST.push({ label: 'Sobras', valor: gs, color: '#34d399' });
+  if (gt > 0) datosST.push({ label: 'Tableros', valor: gt, color: '#60a5fa' });
+  dibujarPastel(g('cos-pie-st'), g('cos-leyenda-st'), datosST);
 }
 
 function dibujarPastel(cont, leyenda, datos) {
@@ -1646,6 +1652,12 @@ async function cargarArea() {
   const resto = conValor.slice(9).reduce((a, m) => a + m.total, 0);
   if (resto > 0) datos.push({ label: 'Otros', valor: resto, color: COLOR_OTROS });
   dibujarPastelArea(g('area-pie'), g('area-leyenda'), datos);
+
+  // Pastel Sobras vs Tableros
+  const datosST = [];
+  if (gs > 0) datosST.push({ label: 'Sobras', valor: gs, color: '#34d399' });
+  if (gt > 0) datosST.push({ label: 'Tableros', valor: gt, color: '#60a5fa' });
+  dibujarPastelArea(g('area-pie-st'), g('area-leyenda-st'), datosST);
 }
 
 function fmtArea(m2) { return m2 < 0.01 ? '<0.01 m²' : m2.toFixed(2) + ' m²'; }
