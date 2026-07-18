@@ -1161,15 +1161,23 @@ function renderMueblesCargados() {
   if (!mueblesCargados.length) { cont.innerHTML = '<p class="muted">Carga muebles desde la lista de arriba para empezar.</p>'; return; }
   mueblesCargados.forEach((c, idx) => {
     const card = document.createElement('details'); card.className = 'mue-cargado'; card.open = mueblesCargados.length <= 2;
+
+    // Boton eliminar fuera del summary (accesibilidad)
+    const delBar = document.createElement('div');
+    delBar.style.cssText = 'display:flex;justify-content:flex-end;margin-bottom:4px';
+    const delCard = document.createElement('button'); delCard.className = 'ghost mini'; delCard.textContent = '✕ Eliminar';
+    delCard.style.cssText = 'color:var(--warn)';
+    delCard.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); mueblesCargados.splice(idx, 1); renderMueblesCargados(); });
+    delBar.appendChild(delCard);
+    card.appendChild(delBar);
+
     // Header del acordeón
     const summary = document.createElement('summary'); summary.className = 'mc-head';
     const t = document.createElement('span'); t.innerHTML = '<b>' + c.nombre + '</b> ×' + c.cantidad + ' — ' + c.piezas.length + ' pza';
-    const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
-    del.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); mueblesCargados.splice(idx, 1); renderMueblesCargados(); });
-    summary.append(t, del); card.appendChild(summary);
+    summary.appendChild(t); card.appendChild(summary);
     // Cuerpo: tabla editable de piezas
     const body = document.createElement('div'); body.className = 'mc-body';
-    const table = document.createElement('table'); table.className = 'mc-table';
+    const table = document.createElement('table'); table.className = 'mc-table tbl-piezas';
     table.innerHTML = '<thead><tr><th>Pieza</th><th style="width:70px">Largo</th><th style="width:70px">Ancho</th><th style="width:60px">Cant</th><th style="width:50px">Rota</th></thead>';
     const tbody = document.createElement('tbody');
     c.piezas.forEach((p, pIdx) => {
@@ -1207,14 +1215,14 @@ function renderMueblesCargados() {
     // Para muebles paramétricos: botón de actualizar medidas
     if (c.paramId) {
       const updWrap = document.createElement('div');
-      updWrap.style.cssText = 'margin-top:8px;padding:8px;border:1px solid var(--line);border-radius:6px;font-size:12px';
+      updWrap.style.cssText = 'margin:8px 0;padding:8px;background:var(--card-2);border-radius:var(--r-sm)';
       updWrap.innerHTML = `
-        <b>🔄 Actualizar medidas</b>
-        <div style="display:flex;gap:6px;margin-top:4px;align-items:end">
-          <div style="flex:1"><label style="font-size:10px;display:block">Ancho</label><input type="number" value="${c.paramAncho}" data-upd-f="ancho" class="par-upd-inp sin-spin"></div>
-          <div style="flex:1"><label style="font-size:10px;display:block">Fondo</label><input type="number" value="${c.paramFondo}" data-upd-f="fondo" class="par-upd-inp sin-spin"></div>
-          <div style="flex:1"><label style="font-size:10px;display:block">Alto</label><input type="number" value="${c.paramAlto}" data-upd-f="alto" class="par-upd-inp sin-spin"></div>
-          <button class="mini" data-upd-idx="${idx}">Actualizar</button>
+        <b>🔄 Actualizar medidas</b><br>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <input type="number" value="${c.paramAncho}" data-upd-f="ancho" class="par-upd-inp sin-spin" placeholder="Ancho" style="flex:1">
+          <input type="number" value="${c.paramFondo}" data-upd-f="fondo" class="par-upd-inp sin-spin" placeholder="Fondo" style="flex:1">
+          <input type="number" value="${c.paramAlto}" data-upd-f="alto" class="par-upd-inp sin-spin" placeholder="Alto" style="flex:1">
+          <button class="ghost mini" data-upd-idx="${idx}">Actualizar</button>
         </div>
       `;
       body.appendChild(updWrap);
