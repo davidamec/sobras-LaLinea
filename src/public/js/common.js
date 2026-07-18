@@ -98,6 +98,11 @@ window.API = {
     return r.json();
   },
   async borrarMueble(id) { return fetch('/api/muebles/' + id, { method: 'DELETE' }); },
+  async subirFotoMueble(id, b64) {
+    const r = await fetch('/api/muebles/' + id + '/foto', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ foto: b64 }) });
+    return r.json();
+  },
 
   // ---- Órdenes de corte ----
   async ordenes() { const r = await fetch('/api/ordenes'); return r.json(); },
@@ -164,6 +169,11 @@ window.API = {
     return r.json();
   },
   async borrarParametrico(id) { return fetch('/api/parametricos/' + id, { method: 'DELETE' }); },
+  async subirFotoParametrico(id, b64) {
+    const r = await fetch('/api/parametricos/' + id + '/foto', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ foto: b64 }) });
+    return r.json();
+  },
   async evaluarParametrico(id, dims) { const r = await fetch('/api/parametricos/' + id + '/evaluar?' + new URLSearchParams(dims)); return r.json(); },
 };
 

@@ -449,6 +449,16 @@
       <h2 id="mue-titulo">Nuevo mueble</h2>
       <label for="mue-nombre">Nombre</label><input id="mue-nombre" placeholder="Ej: Velador, Mesa de centro" autocomplete="off">
       
+      <!-- Foto del mueble -->
+      <div class="mue-foto-box" style="margin-top:8px">
+        <label style="font-size:13px">📷 Foto del mueble (PNG, opcional)</label>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+          <input type="file" id="mue-foto-input" accept="image/png" style="font-size:12px">
+          <img id="mue-foto-prev" style="max-width:80px;max-height:60px;display:none;border-radius:4px" alt="Miniatura">
+          <button class="ghost mini" id="mue-foto-quitar" style="display:none">× Quitar</button>
+        </div>
+      </div>
+      
       <!-- Panel desplegable tipo acordeón para Materiales y Cantos -->
       <details class="mue-acordeon" id="mue-acordeon" style="margin-top:12px">
         <summary id="mue-acordeon-sum" style="cursor:pointer;font-weight:600;padding:4px 0">⚙️ Materiales y Cantos <span class="muted" style="font-weight:400" id="mue-acordeon-chips">— sin configurar</span></summary>
@@ -499,7 +509,7 @@
     <!-- Polyboard: lista de muebles + importación debajo -->
     <div class="card">
       <h2>Muebles guardados</h2>
-      <table><thead><tr><th>Mueble</th><th>Piezas</th><th>Variables</th><th></th></tr></thead>
+      <table><thead><tr><th></th><th>Mueble</th><th>Piezas</th><th>Variables</th><th></th></tr></thead>
         <tbody id="mue-lista"></tbody></table>
     </div>
     <div class="card">
@@ -525,6 +535,16 @@
       <div style="margin-bottom:10px">
         <label for="par-nombre">Nombre del mueble</label>
         <input id="par-nombre" placeholder="Ej: Armario base">
+      
+      <!-- Foto del mueble paramétrico -->
+      <div class="mue-foto-box" style="margin-top:8px">
+        <label style="font-size:13px">📷 Foto del mueble (PNG, opcional)</label>
+        <div style="display:flex;gap:8px;align-items:center;margin-top:4px">
+          <input type="file" id="par-foto-input" accept="image/png" style="font-size:12px">
+          <img id="par-foto-prev" style="max-width:80px;max-height:60px;display:none;border-radius:4px" alt="Miniatura">
+          <button class="ghost mini" id="par-foto-quitar" style="display:none">× Quitar</button>
+        </div>
+      </div>
       </div>
       <div style="margin-bottom:10px">
         <label>Piezas (usa fórmulas con <b>Ancho</b>, <b>Fondo</b>, <b>Alto</b>)</label>
@@ -551,7 +571,7 @@
         <button class="ghost mini hide" id="par-cancelar">Cancelar edición</button>
       </div>
       <h3 style="margin-top:18px">Muebles paramétricos guardados</h3>
-      <table><thead><tr><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
+      <table><thead><tr><th></th><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
         <tbody id="par-lista"></tbody></table>
     </div>
     </div><!-- fin sub-mue-parametricos-view -->

@@ -962,7 +962,9 @@ g('cfg-kerf').addEventListener('change', async () => {
 
 // ===== MUEBLES =====
 let muebleEditId = null;
+  let mueFotoData = null; // foto del mueble en edición (base64 o nombre de archivo)
 let parEditId = null; // mueble paramétrico en edición
+  let parFotoData = null; // foto del paramétrico en edición
 const mueblesCargados = []; // en el optimizador: [{ nombre, cantidad, piezas:[...] }]
 // Paletas a nivel mueble (se guardan en mueble.datos)
 let muePaletaMats = [];   // [{material_id, nombre, color_hex, grosor}]
@@ -1423,9 +1425,16 @@ async function iniciarMuebles() {
 async function cargarMuebles() {
   const muebles = await API.muebles();
   const tb = g('mue-lista'); tb.textContent = '';
-  if (!muebles.length) { tb.innerHTML = '<tr><td colspan="4" class="muted">Aún no hay muebles. Crea el primero.</td></tr>'; return; }
+  if (!muebles.length) { tb.innerHTML = '<tr><td colspan="5" class="muted">Aún no hay muebles. Crea el primero.</td></tr>'; return; }
   muebles.forEach((m) => {
     const tr = document.createElement('tr');
+    // Miniatura
+    const t0 = document.createElement('td');
+    if (m.foto) {
+      const img = document.createElement('img'); img.src = '/img/muebles/' + m.foto;
+      img.style.cssText = 'max-width:40px;max-height:30px;border-radius:3px';
+      t0.appendChild(img);
+    }
     const t1 = document.createElement('td'); t1.textContent = m.nombre;
     const t2 = document.createElement('td'); t2.textContent = m.piezas.length + ' pza';
     // Variables del mueble
@@ -1442,12 +1451,24 @@ async function cargarMuebles() {
     par.addEventListener('click', () => convertirAParametrico(m));
     const del = document.createElement('button'); del.className = 'mini danger'; del.textContent = '×';
     del.addEventListener('click', async () => { await API.borrarMueble(m.id); cargarMuebles(); cargarMueblesOpt(); });
-    t3.append(ed, par, del); tr.append(t1, t2, tV, t3); tb.appendChild(tr);
+    t3.append(ed, par, del); tr.append(t0, t1, t2, tV, t3); tb.appendChild(tr);
   });
 }
 function editarMuebleForm(m) {
   g('mue-nombre').value = m.nombre;
   g('mue-acordeon').open = false;
+  // Foto
+  mueFotoData = null; // resetear antes de cargar
+  if (m.foto) {
+    g('mue-foto-prev').src = '/img/muebles/' + m.foto;
+    g('mue-foto-prev').style.display = 'inline';
+    g('mue-foto-quitar').style.display = 'inline-block';
+    mueFotoData = m.foto; // solo nombre, no data
+  } else {
+    g('mue-foto-prev').style.display = 'none';
+    g('mue-foto-quitar').style.display = 'none';
+    g('mue-foto-input').value = '';
+  }
   const d = (m.datos && typeof m.datos === 'object') ? m.datos : {};
   muePaletaMats = d.materiales || [];
   muePaletaCantos = d.cantos || [];
@@ -1494,8 +1515,12 @@ function editarMuebleForm(m) {
 }
 function resetMuebleForm() {
   muebleEditId = null;
+  mueFotoData = null;
   g('mue-nombre').value = '';
   g('mue-acordeon').open = false;
+  g('mue-foto-prev').style.display = 'none';
+  g('mue-foto-quitar').style.display = 'none';
+  g('mue-foto-input').value = '';
   muePaletaMats = []; muePaletaCantos = [];
   renderPaletaMats(); renderPaletaCantos(); renderChipsResumen();
   const tb = g('mue-piezas'); tb.textContent = ''; filaPiezaEditable(tb);
@@ -1515,8 +1540,33 @@ g('mue-guardar').addEventListener('click', async () => {
   const r = muebleEditId ? await API.editarMueble(muebleEditId, body) : await API.crearMueble(body);
   if (!r) { toast('Error: sin respuesta del servidor'); return; }
   if (r && r.error) { toast('Error: ' + r.error); return; }
+  // Subir foto si hay nueva (base64)
+  if (mueFotoData && mueFotoData.startsWith('data:')) {
+    try { await API.subirFotoMueble(r.id, mueFotoData); } catch (e) { /* ignorar error de foto */ }
+  }
   toast(muebleEditId ? 'Mueble actualizado ✓' : 'Mueble guardado ✓');
   resetMuebleForm(); cargarMuebles(); cargarMueblesOpt();
+});
+
+
+// --- Foto del mueble ---
+g('mue-foto-input').addEventListener('change', (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    g('mue-foto-prev').src = reader.result;
+    g('mue-foto-prev').style.display = 'inline';
+    g('mue-foto-quitar').style.display = 'inline-block';
+    mueFotoData = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+g('mue-foto-quitar').addEventListener('click', () => {
+  mueFotoData = null;
+  g('mue-foto-prev').style.display = 'none';
+  g('mue-foto-quitar').style.display = 'none';
+  g('mue-foto-input').value = '';
 });
 
 // ===== COSTOS (resumen financiero) =====
@@ -2261,7 +2311,9 @@ async function cargarParLista() {
     tb.textContent = '';
     list.forEach((m) => {
       const tr = document.createElement('tr');
-      tr.innerHTML = `<td>${m.nombre}</td><td>${m.piezas ? m.piezas.length : '—'} piezas</td><td>
+      let tdFoto = '<td></td>';
+      if (m.foto) tdFoto = `<td><img src="/img/muebles/${m.foto}" style="max-width:40px;max-height:30px;border-radius:3px"></td>`;
+      tr.innerHTML = `${tdFoto}<td>${m.nombre}</td><td>${m.piezas ? m.piezas.length : '—'} piezas</td><td>
         <button class="ghost mini edit-par" data-id="${m.id}">✏️</button>
         <button class="ghost mini danger del-par" data-id="${m.id}">×</button>
       </td>`;
@@ -2286,6 +2338,18 @@ async function editarPar(id) {
     const m = await API.parametrico(id);
     if (!m) return;
     parEditId = m.id;
+    // Foto
+    parFotoData = null;
+    if (m.foto) {
+      g('par-foto-prev').src = '/img/muebles/' + m.foto;
+      g('par-foto-prev').style.display = 'inline';
+      g('par-foto-quitar').style.display = 'inline-block';
+      parFotoData = m.foto;
+    } else {
+      g('par-foto-prev').style.display = 'none';
+      g('par-foto-quitar').style.display = 'none';
+      g('par-foto-input').value = '';
+    }
     g('par-nombre').value = m.nombre;
     g('par-piezas').textContent = '';
     const vars = m.variables || {};
@@ -2302,6 +2366,10 @@ async function editarPar(id) {
 
 function resetParForm() {
   parEditId = null;
+  parFotoData = null;
+  g('par-foto-prev').style.display = 'none';
+  g('par-foto-quitar').style.display = 'none';
+  g('par-foto-input').value = '';
   g('par-nombre').value = '';
   g('par-piezas').textContent = '';
   g('par-prev-result').textContent = '';
@@ -2522,6 +2590,26 @@ function evaluarLocal(formula, vars) {
   return Math.round(Math.max(0, Number(res) || 0));
 }
 
+// --- Foto del paramétrico ---
+g('par-foto-input').addEventListener('change', (ev) => {
+  const file = ev.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    g('par-foto-prev').src = reader.result;
+    g('par-foto-prev').style.display = 'inline';
+    g('par-foto-quitar').style.display = 'inline-block';
+    parFotoData = reader.result;
+  };
+  reader.readAsDataURL(file);
+});
+g('par-foto-quitar').addEventListener('click', () => {
+  parFotoData = null;
+  g('par-foto-prev').style.display = 'none';
+  g('par-foto-quitar').style.display = 'none';
+  g('par-foto-input').value = '';
+});
+
 g('par-guardar').addEventListener('click', async () => {
   const nombre = g('par-nombre').value.trim();
   if (!nombre) { toast('Ingresa un nombre'); return; }
@@ -2538,6 +2626,10 @@ g('par-guardar').addEventListener('click', async () => {
   const body = { nombre, variables: vars, piezas, datos: null };
   const r = parEditId ? await API.editarParametrico(parEditId, body) : await API.crearParametrico(body);
   if (r && r.error) { toast(r.error); return; }
+  // Subir foto si hay nueva
+  if (parFotoData && parFotoData.startsWith('data:')) {
+    try { await API.subirFotoParametrico(r.id, parFotoData); } catch (e) { /* ignorar */ }
+  }
   toast(parEditId ? 'Mueble paramétrico actualizado ✓' : 'Mueble paramétrico guardado ✓');
   resetParForm(); cargarParLista();
 });

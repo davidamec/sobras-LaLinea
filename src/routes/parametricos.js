@@ -138,6 +138,34 @@ router.delete('/:id', async (req, res) => {
   }
 });
 
+// Subir foto del mueble paramétrico (PNG, max 500KB)
+router.post('/:id/foto', async (req, res) => {
+  try {
+    const b64 = String(req.body.foto || '').replace(/^data:image\/png;base64,/, '');
+    if (!b64) return res.status(400).json({ error: 'No se recibió la imagen' });
+    const buf = Buffer.from(b64, 'base64');
+    if (buf.length > 500 * 1024) return res.status(400).json({ error: 'La imagen no debe superar 500 KB' });
+    if (buf[0] !== 0x89 || buf[1] !== 0x50 || buf[2] !== 0x4E || buf[3] !== 0x47) {
+      return res.status(400).json({ error: 'Solo se aceptan imágenes PNG' });
+    }
+    const fs = require('fs');
+    const path = require('path');
+    const dir = path.join(__dirname, '..', 'public', 'img', 'muebles');
+    fs.mkdirSync(dir, { recursive: true });
+    const filename = `par_${req.params.id}_${Date.now()}.png`;
+    fs.writeFileSync(path.join(dir, filename), buf);
+    const { rows } = await db.query('SELECT foto FROM muebles_parametricos WHERE id=$1', [req.params.id]);
+    if (rows[0] && rows[0].foto) {
+      const oldPath = path.join(dir, rows[0].foto);
+      try { fs.unlinkSync(oldPath); } catch (e) { /* no existía */ }
+    }
+    await db.query('UPDATE muebles_parametricos SET foto=$1 WHERE id=$2', [filename, req.params.id]);
+    res.json({ foto: filename });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // GET /api/parametricos/:id/evaluar?ancho=600&fondo=450&alto=400
 // Evalúa las fórmulas con los valores dados y devuelve las piezas con medidas reales
 router.get('/:id/evaluar', async (req, res) => {
