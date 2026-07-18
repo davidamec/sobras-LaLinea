@@ -1175,8 +1175,22 @@ function renderMueblesCargados() {
     const summary = document.createElement('summary'); summary.className = 'mc-head';
     const t = document.createElement('span'); t.innerHTML = '<b>' + c.nombre + '</b> ×' + c.cantidad + ' — ' + c.piezas.length + ' pza';
     summary.appendChild(t); card.appendChild(summary);
-    // Cuerpo: tabla editable de piezas
+    // Cuerpo: layout flex con foto a la izquierda y tabla a la derecha
     const body = document.createElement('div'); body.className = 'mc-body';
+    const flexRow = document.createElement('div');
+    flexRow.style.cssText = 'display:flex;gap:12px;align-items:flex-start';
+    // Foto del mueble
+    if (c.foto) {
+      const fotoWrap = document.createElement('div');
+      fotoWrap.style.cssText = 'flex-shrink:0';
+      const img = document.createElement('img');
+      img.src = '/img/muebles/' + c.foto;
+      img.style.cssText = 'max-width:120px;max-height:90px;border-radius:6px;border:1px solid var(--line)';
+      fotoWrap.appendChild(img);
+      flexRow.appendChild(fotoWrap);
+    }
+    // Tabla de piezas
+    const tablaWrap = document.createElement('div'); tablaWrap.style.cssText = 'flex:1;min-width:0';
     const table = document.createElement('table'); table.className = 'mc-table tbl-piezas';
     table.innerHTML = '<thead><tr><th>Pieza</th><th style="width:70px">Largo</th><th style="width:70px">Ancho</th><th style="width:60px">Cant</th><th style="width:50px">Rota</th></thead>';
     const tbody = document.createElement('tbody');
@@ -1206,12 +1220,12 @@ function renderMueblesCargados() {
       const val = inp.type === 'checkbox' ? inp.checked : (field === 'cantidad' ? Math.max(1, parseInt(inp.value, 10) || 1) : parseFloat(inp.value) || 0);
       mueblesCargados[mi].piezas[pi][field] = val;
     });
-    table.appendChild(tbody); body.appendChild(table);
+    table.appendChild(tbody); tablaWrap.appendChild(table);
     // Info de corte vs final
     const info = document.createElement('div'); info.className = 'mc-info muted';
     info.style.cssText = 'font-size:11px;margin-top:4px';
     info.textContent = 'Las medidas mostradas ya incluyen el descuento de cantos. Al editar, el valor es la medida de corte.';
-    body.appendChild(info);
+    tablaWrap.appendChild(info);
     // Para muebles paramétricos: botón de actualizar medidas
     if (c.paramId) {
       const updWrap = document.createElement('div');
@@ -1227,6 +1241,9 @@ function renderMueblesCargados() {
       `;
       body.appendChild(updWrap);
     }
+    // Armar flex: foto + tabla
+    flexRow.appendChild(tablaWrap);
+    body.appendChild(flexRow);
     card.appendChild(body);
     // Evento para los botones de actualizar paramétrico (se agrega al card)
     card.addEventListener('click', async (e) => {
@@ -1277,6 +1294,7 @@ g('o-mueble-add').addEventListener('click', () => {
   const cant = Math.max(1, parseInt(g('o-mueble-cant').value || '1', 10));
   mueblesCargados.push({
     nombre: m.nombre + (cant > 1 ? ' ×' + cant : ''), cantidad: cant,
+    foto: m.foto || null,
     piezas: m.piezas.map((p) => {
       const cut = cortePieza(p);
       return {
@@ -1306,10 +1324,12 @@ g('o-par-add').addEventListener('click', async () => {
   const r = await API.evaluarParametrico(id, { ancho, fondo, alto });
   if (r.error) { toast(r.error); return; }
   const nombreMueble = r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')';
+  const parM = (window.PARAMETRICOS || []).find(x => String(x.id) === String(id));
   mueblesCargados.push({
     nombre: '🧮 ' + nombreMueble + (cant > 1 ? ' ×' + cant : ''),
     cantidad: cant,
     paramId: id,
+    foto: parM ? parM.foto : null,
     paramAncho: ancho, paramFondo: fondo, paramAlto: alto,
     piezas: r.piezas.map((p) => ({
       nombre: p.nombre,

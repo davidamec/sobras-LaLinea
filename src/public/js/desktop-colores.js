@@ -61,6 +61,7 @@ g('oc-mueble-add').addEventListener('click', async () => {
     if (!m || !m.piezas) return;
     ocMueblesCargados.push({
       nombre: m.nombre + (cant > 1 ? ' ×' + cant : ''),
+      foto: m.foto || null,
       piezas: m.piezas.map(p => ({
         nombre: p.nombre,
         largo: p.largo_fijo || Number(p.largo),
@@ -88,9 +89,11 @@ g('oc-par-add').addEventListener('click', async () => {
   try {
     const r = await API.evaluarParametrico(id, { ancho, fondo, alto });
     if (r.error) { toast(r.error); return; }
+    const parM = (window._ocParamsCache || {})[id];
     ocMueblesCargados.push({
       nombre: '🧮 ' + r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')' + (cant > 1 ? ' ×' + cant : ''),
       paramId: id,
+      foto: parM ? parM.foto : null,
       vars: { ancho, fondo, alto },
       piezas: (r.piezas || []).map(p => ({
         nombre: p.nombre,
@@ -142,7 +145,21 @@ function renderOcCargados() {
 
     card.appendChild(summary);
 
-    // Tabla de piezas con selector de color
+    // Layout flex: foto + tabla
+    const flexRow = document.createElement('div');
+    flexRow.style.cssText = 'display:flex;gap:12px;align-items:flex-start';
+    // Foto del mueble
+    if (c.foto) {
+      const fotoWrap = document.createElement('div');
+      fotoWrap.style.cssText = 'flex-shrink:0';
+      const img = document.createElement('img');
+      img.src = '/img/muebles/' + c.foto;
+      img.style.cssText = 'max-width:120px;max-height:90px;border-radius:6px;border:1px solid var(--line)';
+      fotoWrap.appendChild(img);
+      flexRow.appendChild(fotoWrap);
+    }
+    // Tabla de piezas
+    const tablaWrap = document.createElement('div'); tablaWrap.style.cssText = 'flex:1;min-width:0';
     const table = document.createElement('table');
     table.innerHTML = '<thead><tr><th>Pieza</th><th style="width:50px">Largo</th><th style="width:50px">Ancho</th><th style="width:42px">Cant</th><th>Color</th><th style="width:38px">Rota</th></tr></thead><tbody></tbody>';
     const tbody = table.querySelector('tbody');
@@ -161,7 +178,9 @@ function renderOcCargados() {
       const sel = tr.querySelector('.oc-color-sel');
       llenarSelectorColor(sel, p.material_id);
     });
-    card.appendChild(table);
+    tablaWrap.appendChild(table);
+    flexRow.appendChild(tablaWrap);
+    card.appendChild(flexRow);
     cont.appendChild(card);
   });
 }
