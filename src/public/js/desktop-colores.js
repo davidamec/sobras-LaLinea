@@ -131,12 +131,12 @@ function renderOcCargados() {
     if (c.paramId) {
       const updDiv = document.createElement('div');
       updDiv.style.cssText = 'margin:8px 0;padding:8px;background:var(--card-2);border-radius:var(--r-sm)';
-      updDiv.innerHTML = '<b>🔄 Actualizar medidas</b><br>' +
+      updDiv.innerHTML = '<b>🔄 Actualizar medidas</b>' +
         '<div style="display:flex;gap:6px;margin-top:4px">' +
-        '<input class="oc-upd-ancho" type="number" value="' + (c.vars?.ancho || '') + '" placeholder="Ancho (frente)" style="flex:1">' +
-        '<input class="oc-upd-fondo" type="number" value="' + (c.vars?.fondo || '') + '" placeholder="Fondo (prof.)" style="flex:1">' +
-        '<input class="oc-upd-alto" type="number" value="' + (c.vars?.alto || '') + '" placeholder="Alto" style="flex:1">' +
-        '<button class="oc-upd-btn ghost mini">Actualizar</button></div>';
+        '<label style="flex:1;display:flex;flex-direction:column;font-size:10px;color:var(--muted);gap:2px">Ancho (frente)<input class="oc-upd-ancho" type="number" value="' + (c.vars?.ancho || '') + '"></label>' +
+        '<label style="flex:1;display:flex;flex-direction:column;font-size:10px;color:var(--muted);gap:2px">Fondo (prof.)<input class="oc-upd-fondo" type="number" value="' + (c.vars?.fondo || '') + '"></label>' +
+        '<label style="flex:1;display:flex;flex-direction:column;font-size:10px;color:var(--muted);gap:2px">Alto<input class="oc-upd-alto" type="number" value="' + (c.vars?.alto || '') + '"></label>' +
+        '<button class="oc-upd-btn ghost mini" style="align-self:flex-end">Actualizar</button></div>';
       card.appendChild(updDiv);
     }
 

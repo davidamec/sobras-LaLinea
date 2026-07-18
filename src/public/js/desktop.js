@@ -1217,12 +1217,12 @@ function renderMueblesCargados() {
       const updWrap = document.createElement('div');
       updWrap.style.cssText = 'margin:8px 0;padding:8px;background:var(--card-2);border-radius:var(--r-sm)';
       updWrap.innerHTML = `
-        <b>🔄 Actualizar medidas</b><br>
+        <b>🔄 Actualizar medidas</b>
         <div style="display:flex;gap:6px;margin-top:4px">
-          <input type="number" value="${c.paramAncho}" data-upd-f="ancho" class="par-upd-inp sin-spin" placeholder="Ancho (frente)" style="flex:1">
-          <input type="number" value="${c.paramFondo}" data-upd-f="fondo" class="par-upd-inp sin-spin" placeholder="Fondo (prof.)" style="flex:1">
-          <input type="number" value="${c.paramAlto}" data-upd-f="alto" class="par-upd-inp sin-spin" placeholder="Alto" style="flex:1">
-          <button class="ghost mini" data-upd-idx="${idx}">Actualizar</button>
+          <label style="flex:1;display:flex;flex-direction:column;font-size:10px;color:var(--muted);gap:2px">Ancho (frente)<input type="number" value="${c.paramAncho}" data-upd-f="ancho" class="par-upd-inp sin-spin"></label>
+          <label style="flex:1;display:flex;flex-direction:column;font-size:10px;color:var(--muted);gap:2px">Fondo (prof.)<input type="number" value="${c.paramFondo}" data-upd-f="fondo" class="par-upd-inp sin-spin"></label>
+          <label style="flex:1;display:flex;flex-direction:column;font-size:10px;color:var(--muted);gap:2px">Alto<input type="number" value="${c.paramAlto}" data-upd-f="alto" class="par-upd-inp sin-spin"></label>
+          <button class="ghost mini" data-upd-idx="${idx}" style="align-self:flex-end">Actualizar</button>
         </div>
       `;
       body.appendChild(updWrap);
