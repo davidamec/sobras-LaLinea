@@ -1432,7 +1432,7 @@ async function cargarMuebles() {
     const t0 = document.createElement('td');
     if (m.foto) {
       const img = document.createElement('img'); img.src = '/img/muebles/' + m.foto;
-      img.style.cssText = 'max-width:64px;max-height:48px;border-radius:4px;display:block';
+      img.style.cssText = 'max-width:96px;max-height:72px;border-radius:4px;display:block;margin:0 auto';
       t0.appendChild(img);
     }
     const t1 = document.createElement('td'); t1.textContent = m.nombre;
@@ -2312,7 +2312,7 @@ async function cargarParLista() {
     list.forEach((m) => {
       const tr = document.createElement('tr');
       let tdFoto = '<td></td>';
-      if (m.foto) tdFoto = `<td><img src="/img/muebles/${m.foto}" style="max-width:64px;max-height:48px;border-radius:4px;display:block"></td>`;
+      if (m.foto) tdFoto = `<td><img src="/img/muebles/${m.foto}" style="max-width:96px;max-height:72px;border-radius:4px;display:block;margin:0 auto"></td>`;
       tr.innerHTML = `${tdFoto}<td>${m.nombre}</td><td>${m.piezas ? m.piezas.length : '—'} piezas</td><td>
         <button class="ghost mini edit-par" data-id="${m.id}">✏️</button>
         <button class="ghost mini danger del-par" data-id="${m.id}">×</button>
