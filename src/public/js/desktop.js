@@ -619,13 +619,19 @@ g('btn-opt').addEventListener('click', async () => {
   if (!material_id) { toast('Elige un material'); return; }
   window.CANTOS_OPT = {}; // nombre de pieza -> cantos, para dibujar los filos en el plan
   const deMuebles = [];
-  mueblesCargados.forEach((c) => c.piezas.forEach((p) => {
-    // Las piezas de mueble ya tienen largo/ancho como medida de CORTE
-    const nombre = c.nombre + '·' + p.nombre;
-    deMuebles.push({ nombre, largo: p.largo, ancho: p.ancho,
-      cantidad: p.cantidad * c.cantidad, puede_rotar: p.puede_rotar !== false });
-    if (p.cantos && p.cantos.length) window.CANTOS_OPT[nombre] = p.cantos;
-  }));
+  mueblesCargados.forEach((c) => {
+    const cantMueble = c.cantidad || 1;
+    const nombreBase = c.nombre.replace(/ ×\d+$/, ''); // quitar " ×N" del nombre mostrado
+    for (let copia = 1; copia <= cantMueble; copia++) {
+      const sufijo = cantMueble > 1 ? ' ' + copia + '/' + cantMueble : '';
+      c.piezas.forEach((p) => {
+        const nombre = nombreBase + sufijo + '·' + p.nombre;
+        deMuebles.push({ nombre, largo: p.largo, ancho: p.ancho,
+          cantidad: p.cantidad, puede_rotar: p.puede_rotar !== false });
+        if (p.cantos && p.cantos.length) window.CANTOS_OPT[nombre] = p.cantos;
+      });
+    }
+  });
   const piezas = [...deMuebles, ...leerPiezas()];
   if (!piezas.length) { toast('Carga un mueble o añade piezas sueltas'); return; }
 
@@ -1303,7 +1309,7 @@ g('o-mueble-add').addEventListener('click', () => {
         ancho: Math.round(cut.ancho),
         largo_final: Number(p.largo),
         ancho_final: Number(p.ancho),
-        cantidad: p.cantidad * cant,
+        cantidad: p.cantidad || 1,
         puede_rotar: p.puede_rotar,
         cantos: p.cantos || [],
       };
@@ -1337,7 +1343,7 @@ g('o-par-add').addEventListener('click', async () => {
       ancho: p.ancho,
       largo_final: p.largo,
       ancho_final: p.ancho,
-      cantidad: p.cantidad * cant,
+      cantidad: p.cantidad || 1,
       puede_rotar: p.puede_rotar,
       cantos: p.cantos || [],
     })),

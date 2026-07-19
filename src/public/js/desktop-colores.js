@@ -61,12 +61,13 @@ g('oc-mueble-add').addEventListener('click', async () => {
     if (!m || !m.piezas) return;
     ocMueblesCargados.push({
       nombre: m.nombre + (cant > 1 ? ' ×' + cant : ''),
+      cantidad: cant,
       foto: m.foto || null,
       piezas: m.piezas.map(p => ({
         nombre: p.nombre,
         largo: p.largo_fijo || Number(p.largo),
         ancho: p.ancho_fijo || Number(p.ancho),
-        cantidad: (p.cantidad || 1) * cant,
+        cantidad: p.cantidad || 1,
         material_id: p.material_id || null,
         puede_rotar: p.puede_rotar !== false,
         cantos: p.cantos || [],
@@ -92,6 +93,7 @@ g('oc-par-add').addEventListener('click', async () => {
     const parM = (window._ocParamsCache || {})[id];
     ocMueblesCargados.push({
       nombre: '🧮 ' + r.nombre + ' (' + ancho + '×' + fondo + '×' + alto + ')' + (cant > 1 ? ' ×' + cant : ''),
+      cantidad: cant,
       paramId: id,
       foto: parM ? parM.foto : null,
       vars: { ancho, fondo, alto },
@@ -99,7 +101,7 @@ g('oc-par-add').addEventListener('click', async () => {
         nombre: p.nombre,
         largo: Number(p.largo),
         ancho: Number(p.ancho),
-        cantidad: (p.cantidad || 1) * cant,
+        cantidad: p.cantidad || 1,
         material_id: p.material_id || null,
         puede_rotar: p.puede_rotar !== false,
         cantos: p.cantos || [],
@@ -304,25 +306,23 @@ g('btn-oc-opt').addEventListener('click', async () => {
 
   // De muebles cargados
   ocMueblesCargados.forEach(c => {
-    c.piezas.forEach(p => {
-      if (!p.material_id) return;
-      if (!grupos[p.material_id]) grupos[p.material_id] = { material_id: p.material_id, piezas: [] };
-      // Ver si ya existe esta pieza para acumular cantidad
-      const existente = grupos[p.material_id].piezas.find(
-        x => x.nombre === p.nombre && x.largo === p.largo && x.ancho === p.ancho && x.puede_rotar === p.puede_rotar
-      );
-      if (existente) {
-        existente.cantidad += p.cantidad;
-      } else {
+    const cantMueble = c.cantidad || 1;
+    const nombreBase = (c.nombre || '').replace(/ ×\d+$/, '').replace(/^🧮 /, '');
+    for (let copia = 1; copia <= cantMueble; copia++) {
+      const sufijo = cantMueble > 1 ? ' ' + copia + '/' + cantMueble : '';
+      c.piezas.forEach(p => {
+        if (!p.material_id) return;
+        if (!grupos[p.material_id]) grupos[p.material_id] = { material_id: p.material_id, piezas: [] };
+        const nombre = nombreBase + sufijo + '·' + p.nombre;
         grupos[p.material_id].piezas.push({
-          nombre: p.nombre,
+          nombre,
           largo: Math.round(p.largo),
           ancho: Math.round(p.ancho),
           cantidad: p.cantidad,
           puede_rotar: p.puede_rotar,
         });
-      }
-    });
+      });
+    }
   });
 
   // De piezas sueltas
