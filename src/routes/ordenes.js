@@ -163,12 +163,16 @@ const coloresSchema = z.object({
     plan: z.any(),
     cantos_piezas: z.any().optional(),
   })).min(1).max(10),
+  muebles: z.array(z.object({
+    nombre: z.string(),
+    foto: z.string().nullable().optional(),
+  })).optional().default([]),
 });
 
 router.post('/colores', async (req, res) => {
   const p = coloresSchema.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: 'Datos inválidos', detalles: p.error.issues });
-  const { nombre, planes } = p.data;
+  const { nombre, planes, muebles } = p.data;
 
   const todosOk = planes.every(pl => pl.plan && pl.plan.ok);
   const avgPct = planes.length ? Math.round(planes.reduce((s, pl) => s + (pl.aprovechamiento_pct || 0), 0) / planes.length) : 0;
@@ -191,6 +195,7 @@ router.post('/colores', async (req, res) => {
       plan: pl.plan,
       cantos_piezas: pl.cantos_piezas || {},
     })),
+    muebles: (muebles || []).map(m => ({ nombre: m.nombre, foto: m.foto || null })),
   };
 
   const client = await db.pool.connect();
@@ -239,6 +244,26 @@ router.get('/:id/imprimir', async (req, res) => {
 
     // Construir secciones de plan y resumen para multi-color
     let planesHtml = '';
+
+    // Seccion de muebles a realizar (con fotos)
+    const muebles = o.datos && o.datos.muebles ? o.datos.muebles : [];
+    if (muebles.length) {
+      let mueblesHtml = '<div style="margin-bottom:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">';
+      mueblesHtml += '<h4 style="margin:0 0 8px;color:#1a1a1a">🪚 Muebles a realizar</h4>';
+      mueblesHtml += '<div style="display:flex;flex-wrap:wrap;gap:16px">';
+      muebles.forEach(m => {
+        mueblesHtml += '<div style="text-align:center;max-width:150px">';
+        if (m.foto) {
+          mueblesHtml += '<img src="/img/muebles/' + m.foto + '" style="max-width:120px;max-height:90px;border-radius:4px;border:1px solid #d1d5db;display:block;margin:0 auto 4px">';
+        } else {
+          mueblesHtml += '<div style="width:120px;height:90px;background:#f3f4f6;border:1px dashed #d1d5db;border-radius:4px;display:flex;align-items:center;justify-content:center;margin:0 auto 4px;color:#9ca3af;font-size:11px">Sin foto</div>';
+        }
+        mueblesHtml += '<span style="font-size:11px;color:#333">' + m.nombre + '</span>';
+        mueblesHtml += '</div>';
+      });
+      mueblesHtml += '</div></div>';
+      planesHtml = mueblesHtml;
+    }
     if (esMulti) {
       // Resumen combinado: tableros/sobras a usar + piezas a cortar
       let todasSobrasHtml = '';

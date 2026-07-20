@@ -450,7 +450,13 @@ async function guardarOrdenColores(resultados) {
   if (!planes.length) { toast('No hay planes para guardar'); return; }
 
   try {
-    const r = await API.guardarOrdenColores({ planes });
+    const r = await API.guardarOrdenColores({
+      planes,
+      muebles: (window.ocMueblesCargados || []).map(m => ({
+        nombre: m.nombre,
+        foto: m.foto || null,
+      })),
+    });
     if (r && r.ok) {
       toast('Orden de corte N°' + r.id + ' guardada (' + planes.length + ' colores) ✓');
     } else {

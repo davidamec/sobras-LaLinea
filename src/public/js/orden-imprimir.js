@@ -28,6 +28,35 @@
     .then(function (orden) {
       if (!orden || !orden.datos) return;
 
+      // Mostrar muebles a realizar (con fotos) en ordenes normales
+      var muebles = orden.datos && orden.datos.muebles ? orden.datos.muebles : [];
+      if (!orden.datos.multi_color && muebles.length) {
+        var mueblesDiv = document.createElement('div');
+        mueblesDiv.style.cssText = 'margin-bottom:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px';
+        var mh = '<h4 style="margin:0 0 8px;color:#1a1a1a">🪚 Muebles a realizar</h4>';
+        mh += '<div style="display:flex;flex-wrap:wrap;gap:16px">';
+        muebles.forEach(function (m) {
+          mh += '<div style="text-align:center;max-width:150px">';
+          if (m.foto) {
+            mh += '<img src="/img/muebles/' + m.foto + '" style="max-width:120px;max-height:90px;border-radius:4px;border:1px solid #d1d5db;display:block;margin:0 auto 4px">';
+          } else {
+            mh += '<div style="width:120px;height:90px;background:#f3f4f6;border:1px dashed #d1d5db;border-radius:4px;display:flex;align-items:center;justify-content:center;margin:0 auto 4px;color:#9ca3af;font-size:11px">Sin foto</div>';
+          }
+          mh += '<span style="font-size:11px;color:#333">' + m.nombre + '</span>';
+          mh += '</div>';
+        });
+        mh += '</div>';
+        mueblesDiv.innerHTML = mh;
+        var firstChild = document.querySelector('.oc-page').firstChild;
+        if (firstChild) {
+          // Insertar despues del header (segundo hijo)
+          var ocHeader = document.querySelector('.oc-header');
+          if (ocHeader && ocHeader.nextSibling) {
+            ocHeader.parentNode.insertBefore(mueblesDiv, ocHeader.nextSibling);
+          }
+        }
+      }
+
       if (orden.datos.multi_color && orden.datos.planes) {
         // Multi-color: dibujar cada plan en su div
         orden.datos.planes.forEach(function (pl, i) {

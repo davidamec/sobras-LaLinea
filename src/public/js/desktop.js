@@ -1977,6 +1977,10 @@ async function guardarOrdenCorte() {
     sobras_ids: sobras_ids,
     piezas: plan.colocaciones.map((c) => ({ nombre: c.pieza, w: c.w, h: c.h, sobra_id: c.sobra_id })),
     cantos_piezas: window.CANTOS_OPT || {},
+    muebles: (window.mueblesCargados || []).map(m => ({
+      nombre: m.nombre,
+      foto: m.foto || null,
+    })),
   }));
 
   try {
