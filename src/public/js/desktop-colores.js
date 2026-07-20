@@ -307,6 +307,7 @@ g('oc-add-pieza').addEventListener('click', () => {
 g('btn-oc-opt').addEventListener('click', async () => {
   // Recolectar piezas por material
   const grupos = {}; // material_id → { material_id, piezas: [] }
+  window.CANTOS_OPT = {}; // Reinicializar para esta optimizacion
 
   // De muebles cargados
   ocMueblesCargados.forEach(c => {
@@ -325,6 +326,7 @@ g('btn-oc-opt').addEventListener('click', async () => {
           cantidad: p.cantidad,
           puede_rotar: p.puede_rotar,
         });
+        if (p.cantos && p.cantos.length) window.CANTOS_OPT[nombre] = p.cantos;
       });
     }
   });
