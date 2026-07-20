@@ -8,7 +8,7 @@ const config = require('../config');
 const router = express.Router();
 
 const piezaSchema = z.object({
-  nombre: z.string().min(1).max(60),
+  nombre: z.string().min(1).max(200),
   largo: z.coerce.number().positive(),
   ancho: z.coerce.number().positive(),
   cantidad: z.coerce.number().int().positive().default(1),
