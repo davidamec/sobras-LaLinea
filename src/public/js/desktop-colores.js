@@ -45,9 +45,13 @@ g('oc-par-mueble').addEventListener('change', () => {
   const m = (window._ocParamsCache || {})[id];
   if (m && m.variables) {
     const v = m.variables;
-    if (!g('oc-par-ancho').value) g('oc-par-ancho').value = (v.ancho || {}).defecto || '';
-    if (!g('oc-par-fondo').value) g('oc-par-fondo').value = (v.fondo || {}).defecto || '';
-    if (!g('oc-par-alto').value) g('oc-par-alto').value = (v.alto || {}).defecto || '';
+    g('oc-par-ancho').value = (v.ancho || {}).defecto || '';
+    g('oc-par-fondo').value = (v.fondo || {}).defecto || '';
+    g('oc-par-alto').value = (v.alto || {}).defecto || '';
+  } else {
+    g('oc-par-ancho').value = '';
+    g('oc-par-fondo').value = '';
+    g('oc-par-alto').value = '';
   }
 });
 
