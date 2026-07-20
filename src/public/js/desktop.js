@@ -1661,6 +1661,18 @@ async function cargarCostos() {
   const resto2 = tabFilas.slice(9).reduce((a, m) => a + m.tab, 0);
   if (resto2 > 0) datosTab.push({ label: 'Otros', valor: resto2, color: COLOR_OTROS });
   dibujarPastel(g('cos-pie-tab'), g('cos-leyenda-tab'), datosTab);
+
+  // Resumen de sobras ya utilizadas (consumidas en cortes)
+  const utilizadas = sobrasRaw.filter((s) => s.estado === 'utilizada');
+  const divUtil = g('cos-utilizadas');
+  if (utilizadas.length) {
+    const costoUtil = utilizadas.reduce((a, s) => a + (Number(s.costo_total) || 0), 0);
+    divUtil.innerHTML = '<hr style="border-color:var(--line);margin:8px 0">' +
+      '<b style="color:var(--warn)">🔸 Ya utilizadas:</b> ' + utilizadas.length + ' sobra(s) — ' +
+      fmtMoneda(Math.round(costoUtil * 100) / 100);
+  } else {
+    divUtil.textContent = '';
+  }
 }
 
 function dibujarPastel(cont, leyenda, datos) {
@@ -1758,6 +1770,18 @@ async function cargarArea() {
   const resto2 = tabFilas.slice(9).reduce((a, m) => a + m.tab, 0);
   if (resto2 > 0) datosTab.push({ label: 'Otros', valor: resto2, color: COLOR_OTROS });
   dibujarPastelArea(g('area-pie-tab'), g('area-leyenda-tab'), datosTab);
+
+  // Resumen de sobras ya utilizadas
+  const utilizadas = sobrasRaw.filter((s) => s.estado === 'utilizada');
+  const divUtil = g('area-utilizadas');
+  if (utilizadas.length) {
+    const areaUtil = utilizadas.reduce((a, s) => a + ((s.largo || 0) * (s.ancho || 0) * (s.cantidad || 0)), 0) / 1_000_000;
+    divUtil.innerHTML = '<hr style="border-color:var(--line);margin:8px 0">' +
+      '<b style="color:var(--warn)">🔸 Ya utilizadas:</b> ' + utilizadas.length + ' sobra(s) — ' +
+      fmtArea(areaUtil);
+  } else {
+    divUtil.textContent = '';
+  }
 }
 
 function fmtArea(m2) { return m2 < 0.01 ? '<0.01 m²' : m2.toFixed(2) + ' m²'; }
