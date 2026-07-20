@@ -701,7 +701,8 @@ g('btn-opt').addEventListener('click', async () => {
     linea('✓ listo en ' + seg() + 's · ' + plan.sobras_usadas.length +
       ' sobra(s) usada(s) · aprovechamiento ' + plan.aprovechamiento_pct + '%', 'ok');
   } else {
-    linea('✗ ' + (plan.error || 'sin solución'), 'err');
+    const matLabel = mat ? (mat.nombre || 'Material #' + material_id) + ' · ' + (mat.color || '') + ' · ' + (mat.grosor || '') + 'mm' : 'Material #' + material_id;
+    linea('✗ ' + matLabel + ': ' + (plan.error || 'sin solución'), 'err');
   }
   dibujarPlan(plan, planDiv);
   // Guardar el plan actual para poder generar orden

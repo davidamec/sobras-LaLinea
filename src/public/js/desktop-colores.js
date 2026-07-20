@@ -365,6 +365,22 @@ g('btn-oc-opt').addEventListener('click', async () => {
       return;
     }
 
+    // Mostrar errores por material/color si alguno fallo (antes de los planes)
+    const fallidos = data.resultados.filter(r => !r.ok);
+    if (fallidos.length) {
+      const errDiv = document.createElement('div');
+      errDiv.style.cssText = 'background:var(--card-2);border:1px solid var(--warn);border-radius:var(--r-sm);padding:10px 14px;margin-bottom:16px;font-size:13px';
+      let errHtml = '<b style="color:var(--warn)">⚠️ Materiales sin solución:</b><ul style="margin:6px 0 0;padding-left:18px">';
+      fallidos.forEach(r => {
+        const matLabel = r.color ? (r.marca || 'Sin marca') + ' · ' + r.color + ' · ' + r.grosor + 'mm' : 'Material #' + r.material_id;
+        const motivo = r.error || 'No se encontró combinación';
+        errHtml += `<li><b>${matLabel}</b> → ${motivo}</li>`;
+      });
+      errHtml += '</ul>';
+      errDiv.innerHTML = errHtml;
+      cont.appendChild(errDiv);
+    }
+
     // Mostrar cada plan por color
     data.resultados.forEach((res, i) => {
       const colorDiv = document.createElement('div');
