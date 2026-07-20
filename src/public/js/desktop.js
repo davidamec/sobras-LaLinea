@@ -1157,9 +1157,13 @@ g('o-par-mueble').addEventListener('change', () => {
   const sel = g('o-par-mueble');
   const o = sel.options[sel.selectedIndex];
   if (o && o.dataset.defAncho) {
-    if (!g('o-par-ancho').value) g('o-par-ancho').value = o.dataset.defAncho;
-    if (!g('o-par-fondo').value) g('o-par-fondo').value = o.dataset.defFondo;
-    if (!g('o-par-alto').value) g('o-par-alto').value = o.dataset.defAlto;
+    g('o-par-ancho').value = o.dataset.defAncho;
+    g('o-par-fondo').value = o.dataset.defFondo;
+    g('o-par-alto').value = o.dataset.defAlto;
+  } else {
+    g('o-par-ancho').value = '';
+    g('o-par-fondo').value = '';
+    g('o-par-alto').value = '';
   }
 });
 function renderMueblesCargados() {
