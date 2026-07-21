@@ -1,12 +1,10 @@
-// Motor de optimización basado en rectpack (Python).
-// Reemplaza a opcut con un enfoque de mejor ajuste para sobras reales:
+// Motor de optimización propio en JavaScript (Best-Fit + MaxRects guillotine).
+// Reemplazó a opcut/Python. Enfoque de mejor ajuste para sobras reales:
 // 1. Piezas pequeñas primero (orden por área ascendente)
 // 2. Para cada pieza, buscar la sobra que mejor se ajuste (menor desperdicio)
 // 3. Colocar la pieza en la posición óptima dentro de la sobra
 // 4. Recalcular los espacios libres tipo MaxRects
 // 5. Repetir hasta colocar todas las piezas o agotar sobras
-
-const { spawn } = require('child_process');
 
 // secuenciaPlan se carga dinámicamente cuando se necesita
 // (evita dependencia circular con db/config)

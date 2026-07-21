@@ -3,11 +3,8 @@
 FROM node:20-slim
 
 RUN apt-get update \
- && apt-get install -y --no-install-recommends \
-      python3 python3-pip python3-dev gcc pkg-config libcairo2 libcairo2-dev \
-      postgresql-client \
- && rm -rf /var/lib/apt/lists/* \
- && pip3 install --no-cache-dir --break-system-packages opcut==0.4.16 rectpack
+ && apt-get install -y --no-install-recommends postgresql-client \
+ && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 

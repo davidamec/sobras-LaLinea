@@ -4,3 +4,4 @@ src/public/uploads/*
 !src/public/uploads/.gitkeep
 *.db
 __pycache__/
+extras/
