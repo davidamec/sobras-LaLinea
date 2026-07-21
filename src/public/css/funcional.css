@@ -184,6 +184,11 @@ svg .corte-num { fill: #fde68a; font-weight: 700; }
 .lbl-chk { display: flex; align-items: center; gap: 8px; }
 .lbl-chk input { width: auto !important; margin: 0; }
 
+/* Ajustes: columnas iguales y tarjetas de la misma altura
+   (anula el grid2 del tema, que es 380px + resto y desalinea las cajas) */
+#sec-aj .grid2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); align-items: stretch; }
+#sec-aj .card { display: flex; flex-direction: column; }
+
 /* Separación uniforme en tarjetas de Ajustes y formularios */
 #sec-aj .card label { display: block; margin-top: 14px; }
 #sec-aj .card label:first-of-type { margin-top: 0; }
@@ -193,6 +198,20 @@ svg .corte-num { fill: #fde68a; font-weight: 700; }
 
 /* Subtítulos de sección con margen uniforme */
 .h3-sep { margin-top: 14px; }
+
+/* Tabla de piezas de muebles paramétricos: columnas proporcionadas, inputs a todo el ancho */
+#tbl-par-piezas { width: 100%; table-layout: fixed; }
+#tbl-par-piezas th, #tbl-par-piezas td { padding: 4px 3px; }
+#tbl-par-piezas th:nth-child(1) { width: 20%; }
+#tbl-par-piezas th:nth-child(2), #tbl-par-piezas th:nth-child(3) { width: 30%; }
+#tbl-par-piezas th:nth-child(4) { width: 72px; }
+#tbl-par-piezas th:nth-child(5) { width: 48px; }
+#tbl-par-piezas th:nth-child(6) { width: 40px; }
+#tbl-par-piezas input { width: 100% !important; box-sizing: border-box; min-width: 0; }
+#tbl-par-piezas input[type="number"] { text-align: center; }
+#tbl-par-piezas input[type="checkbox"] { width: 16px !important; height: 16px; display: block; margin: 0 auto; }
+#tbl-par-piezas td:nth-child(5) { text-align: center; }
+#tbl-par-piezas button.mini { padding: 2px 8px !important; }
 
 /* Sub-pestañas uniformes (Cortes: nuevo/colores/órdenes · Muebles: normales/paramétricos) */
 button.sub { font-size: 13px; padding: 4px 12px; background: transparent; color: var(--muted, #9aa3b2); border: 1px solid var(--line, #2a2f3a); border-radius: 999px; cursor: pointer; }

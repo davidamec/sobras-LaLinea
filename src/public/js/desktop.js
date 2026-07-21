@@ -2318,21 +2318,21 @@ function addParPieza(nombre = '', formL = '', formA = '', cant = '1', rota = tru
   if (materialId != null) tr.dataset.materialId = materialId;
   // Nombre
   const tdN = document.createElement('td');
-  const iN = document.createElement('input'); iN.type = 'text'; iN.value = nombre; iN.placeholder = 'lateral'; iN.style.width = '70px';
+  const iN = document.createElement('input'); iN.type = 'text'; iN.value = nombre; iN.placeholder = 'lateral';
   tdN.appendChild(iN); tr.appendChild(tdN);
   // Fórmula largo
   const tdL = document.createElement('td');
-  const iL = document.createElement('input'); iL.type = 'text'; iL.value = formL; iL.placeholder = 'Fondo+15 o 500'; iL.style.width = '100px';
+  const iL = document.createElement('input'); iL.type = 'text'; iL.value = formL; iL.placeholder = 'Fondo+15 o 500';
   setupFormulaInput(iL);
   tdL.appendChild(iL); tr.appendChild(tdL);
   // Fórmula ancho
   const tdA = document.createElement('td');
-  const iA = document.createElement('input'); iA.type = 'text'; iA.value = formA; iA.placeholder = 'Ancho-30 o 400'; iA.style.width = '100px';
+  const iA = document.createElement('input'); iA.type = 'text'; iA.value = formA; iA.placeholder = 'Ancho-30 o 400';
   setupFormulaInput(iA);
   tdA.appendChild(iA); tr.appendChild(tdA);
   // Cantidad
   const tdC = document.createElement('td');
-  const iC = document.createElement('input'); iC.type = 'number'; iC.value = cant; iC.min = '1'; iC.style.width = '50px';
+  const iC = document.createElement('input'); iC.type = 'number'; iC.value = cant; iC.min = '1';
   tdC.appendChild(iC); tr.appendChild(tdC);
   // Rota
   const tdR = document.createElement('td'); tdR.style.textAlign = 'center';
