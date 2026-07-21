@@ -1,8 +1,10 @@
-// Service worker mínimo: cachea el shell estático para que la PWA abra rápido.
+// Service worker: cachea el shell estático para que la PWA abra rápido.
+// Estáticos: RED PRIMERO (siempre lo más nuevo) con caché de respaldo para offline.
 // Las llamadas a /api y /auth siempre van a la red (datos frescos).
-const CACHE = 'sobras-v1';
+const CACHE = 'sobras-v2';
 const SHELL = [
-  '/css/style.css', '/js/common.js', '/js/mobile.js', '/js/desktop.js',
+  '/css/style.css', '/css/funcional.css', '/js/common.js', '/js/mobile.js',
+  '/js/desktop.js', '/js/desktop-colores.js',
   '/js/login.js', '/manifest.webmanifest',
   '/img/icon-192.png', '/img/icon-512.png',
 ];
@@ -19,9 +21,17 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
-  // Datos y navegación: red primero.
+  // Datos y navegación: red directa.
   if (url.pathname.startsWith('/api') || url.pathname.startsWith('/auth') ||
       url.pathname === '/' || url.pathname === '/login') return;
-  // Estáticos: cache primero.
-  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request)));
+  // Estáticos: red primero; si falla (offline), caché.
+  e.respondWith(
+    fetch(e.request)
+      .then((r) => {
+        const copia = r.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copia));
+        return r;
+      })
+      .catch(() => caches.match(e.request))
+  );
 });
