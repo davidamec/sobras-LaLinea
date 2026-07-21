@@ -454,7 +454,7 @@ async function guardarOrdenColores(resultados) {
   try {
     const r = await API.guardarOrdenColores({
       planes,
-      muebles: (window.ocMueblesCargados || []).map(m => ({
+      muebles: ocMueblesCargados.map(m => ({
         nombre: m.nombre,
         foto: m.foto || null,
       })),

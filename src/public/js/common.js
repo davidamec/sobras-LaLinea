@@ -446,7 +446,21 @@ window.dibujarPlan = function (plan, cont, opts) {
       t.setAttribute('font-size', sz || 11); t.textContent = s; svg.appendChild(t);
     };
     rect('panel', 0, 0, W, H);
-    restos.forEach((r) => rect('resto', r.x * scale, r.y * scale, r.largo * scale, r.ancho * scale));
+    restos.forEach((r) => {
+      const rx = r.x * scale, ry = r.y * scale, rw = r.largo * scale, rh = r.ancho * scale;
+      rect('resto', rx, ry, rw, rh);
+      // Solo en versión imprimible: medida del resto dentro del dibujo
+      if (light && Math.round(r.largo) >= 30 && Math.round(r.ancho) >= 30 && Math.min(rw, rh) > 16 && Math.max(rw, rh) > 54) {
+        const cx = rx + rw / 2, cy = ry + rh / 2;
+        const t = document.createElementNS(NS, 'text');
+        t.setAttribute('x', cx); t.setAttribute('y', cy + 4);
+        t.setAttribute('font-size', 12); t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('fill', '#9ca3af'); t.setAttribute('font-style', 'italic');
+        if (rh > rw) t.setAttribute('transform', 'rotate(90 ' + cx + ' ' + cy + ')');
+        t.textContent = '♻ ' + Math.round(r.largo) + '×' + Math.round(r.ancho);
+        svg.appendChild(t);
+      }
+    });
     piezas.forEach((p) => {
       const x = p.x * scale, y = p.y * scale, w = p.w * scale, h = p.h * scale;
       rect('pieza', x, y, w, h);
@@ -499,8 +513,13 @@ window.dibujarPlan = function (plan, cont, opts) {
       seq.cortes.forEach((c) => {
         const li = document.createElement('li');
         const chip = c.tipo === 'al_hilo' ? '<span class="chip-hilo">al hilo</span>' : '<span class="chip-transv">transversal</span>';
+        // Piezas que quedan listas con este corte (nombre corto, sin prefijo de mueble)
+        var libres = (c.piezas || []).map(function (p) {
+          return String(p).indexOf('·') !== -1 ? String(p).split('·').slice(1).join('·') : p;
+        });
         li.innerHTML = chip + ' · ' + c.herramienta + ' a <b>' + c.cota + ' mm</b>' +
-          (c.recorta === 'desperdicio' ? ' <span class="muted">(desperdicio)</span>' : '');
+          (c.recorta === 'desperdicio' ? ' <span class="muted">(desperdicio)</span>' : '') +
+          (libres.length ? ' <span class="corte-libera">→ ✂ ' + libres.join(', ') + '</span>' : '');
         if (c.avisos && c.avisos.length) {
           const av = document.createElement('div'); av.className = 'corte-aviso'; av.textContent = '⚠ ' + c.avisos.join(' · ');
           li.appendChild(av);

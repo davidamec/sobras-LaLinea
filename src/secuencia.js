@@ -54,7 +54,7 @@ function secuenciaTablero(tablero, opts = {}) {
     return a;
   }
   // region: {x0,y0,x1,y1}. eje 'x' => línea vertical en x=pos; eje 'y' => horizontal en y=pos.
-  function emite(eje, pos, region, cota, recorta, remanente) {
+  function emite(eje, pos, region, cota, recorta, remanente, piezasLib) {
     const tipo = eje === ejeAlHilo ? 'al_hilo' : 'transversal';
     n++;
     const seg = eje === 'x'
@@ -65,25 +65,31 @@ function secuenciaTablero(tablero, opts = {}) {
       herramienta: tipo === 'al_hilo' ? 'guía paralela' : 'tope de ingletes',
       seg: { x1: round(seg.x1), y1: round(seg.y1), x2: round(seg.x2), y2: round(seg.y2) },
       avisos: avisos(tipo, cota, remanente),
+      piezas: piezasLib && piezasLib.length ? piezasLib : undefined,
     });
   }
 
   function recurse(region, piezas) {
     if (!piezas.length) return;
     const bb = bbox(piezas);
-    if (region.x1 - bb.x1 > cfg.kerf + TOL) { emite('x', bb.x1, region, bb.x1 - region.x0, 'desperdicio', region.x1 - bb.x1); region = { ...region, x1: bb.x1 }; }
-    if (region.y1 - bb.y1 > cfg.kerf + TOL) { emite('y', bb.y1, region, bb.y1 - region.y0, 'desperdicio', region.y1 - bb.y1); region = { ...region, y1: bb.y1 }; }
+    // Si la región contiene una sola pieza, los recortes de desperdicio la dejan lista.
+    const unica = piezas.length === 1 ? [piezas[0].pieza] : null;
+    if (region.x1 - bb.x1 > cfg.kerf + TOL) { emite('x', bb.x1, region, bb.x1 - region.x0, 'desperdicio', region.x1 - bb.x1, unica); region = { ...region, x1: bb.x1 }; }
+    if (region.y1 - bb.y1 > cfg.kerf + TOL) { emite('y', bb.y1, region, bb.y1 - region.y0, 'desperdicio', region.y1 - bb.y1, unica); region = { ...region, y1: bb.y1 }; }
     if (piezas.length === 1) return;
     const v = corteVertical(piezas, region.x0, region.x1);
     const h = corteHorizontal(piezas, region.y0, region.y1);
     const alHilo = ejeAlHilo === 'y' ? h : v;
     const elegido = alHilo || (ejeAlHilo === 'y' ? v : h);
+    // Un corte "libera" una pieza cuando uno de sus lados queda con exactamente 1 pieza.
     if (elegido === v) {
-      emite('x', v.c, region, v.c - region.x0, 'pieza', null);
+      const lib = [...(v.izq.length === 1 ? [v.izq[0].pieza] : []), ...(v.der.length === 1 ? [v.der[0].pieza] : [])];
+      emite('x', v.c, region, v.c - region.x0, 'pieza', null, lib);
       recurse({ ...region, x1: v.c }, v.izq);
       recurse({ ...region, x0: v.c }, v.der);
     } else {
-      emite('y', h.c, region, h.c - region.y0, 'pieza', region.y1 - h.c);
+      const lib = [...(h.inf.length === 1 ? [h.inf[0].pieza] : []), ...(h.sup.length === 1 ? [h.sup[0].pieza] : [])];
+      emite('y', h.c, region, h.c - region.y0, 'pieza', region.y1 - h.c, lib);
       recurse({ ...region, y1: h.c }, h.inf);
       recurse({ ...region, y0: h.c }, h.sup);
     }

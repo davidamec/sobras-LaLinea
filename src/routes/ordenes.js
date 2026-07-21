@@ -263,17 +263,46 @@ function contar(items, claveFn) {
   return m;
 }
 
-function seccionMuebles(muebles) {
-  if (!muebles.length) return '';
-  let h = '<div class="oc-box oc-muebles"><h4>🪚 Muebles a realizar</h4><div class="oc-muebles-lista">';
-  muebles.forEach((m) => {
-    h += '<div class="oc-mueble">';
-    h += m.foto
-      ? '<img src="/img/muebles/' + esc(m.foto) + '" alt="">'
-      : '<div class="oc-sin-foto">Sin foto</div>';
-    h += '<span>' + esc(m.nombre) + '</span></div>';
+// Busca la foto de un mueble por el prefijo de las piezas ("Mueble 1/2·pieza").
+// El nombre guardado del mueble puede traer " ×N" al final; el grupo puede traer " i/N".
+function fotoDeMueble(grupo, muebles) {
+  const base = grupo.replace(/\s+\d+\/\d+$/, '');
+  const m = muebles.find((mu) => String(mu.nombre).replace(/\s*×\d+$/, '') === base);
+  return m ? m.foto : null;
+}
+
+// Checklist de piezas agrupadas por mueble, con foto y casillas para tachar.
+function seccionChecklist(planes, muebles, esMulti) {
+  const orden = [];           // orden de aparición de los grupos
+  const grupos = {};          // grupo -> { items: { etiqueta: cantidad } }
+  planes.forEach((pl, i) => {
+    const colorTag = esMulti ? ' <span class="oc-color">🎨 ' + esc(pl.color || 'Color #' + (i + 1)) + '</span>' : '';
+    ((pl.plan || {}).colocaciones || []).forEach((c) => {
+      const idx = String(c.pieza).indexOf('·');
+      const grupo = idx > 0 ? String(c.pieza).slice(0, idx) : '🔹 Piezas sueltas';
+      const nom = idx > 0 ? String(c.pieza).slice(idx + 1) : String(c.pieza);
+      const etiqueta = esc(nom) + ' — ' + Math.round(c.w) + '×' + Math.round(c.h) + ' mm' + colorTag;
+      if (!grupos[grupo]) { grupos[grupo] = {}; orden.push(grupo); }
+      grupos[grupo][etiqueta] = (grupos[grupo][etiqueta] || 0) + 1;
+    });
   });
-  return h + '</div></div>';
+  if (!orden.length) return '';
+
+  let h = '<div class="oc-box oc-checklist"><h4>🪚 Muebles y piezas a cortar</h4>';
+  orden.forEach((grupo) => {
+    const foto = grupo === '🔹 Piezas sueltas' ? null : fotoDeMueble(grupo, muebles);
+    h += '<div class="oc-mueble-card">';
+    h += foto
+      ? '<img src="/img/muebles/' + esc(foto) + '" alt="">'
+      : '<div class="oc-sin-foto">' + (grupo === '🔹 Piezas sueltas' ? '🔹' : 'Sin foto') + '</div>';
+    h += '<div class="oc-mueble-piezas"><h5>' + esc(grupo) + '</h5>';
+    Object.keys(grupos[grupo]).forEach((etiqueta) => {
+      const cant = grupos[grupo][etiqueta];
+      h += '<div class="oc-pieza-row">' + '<span class="oc-chk"></span>'.repeat(cant) + ' ' + etiqueta + (cant > 1 ? ' <span class="oc-color">×' + cant + '</span>' : '') + '</div>';
+    });
+    h += '</div></div>';
+  });
+  return h + '</div>';
 }
 
 // GET /api/ordenes/:id/imprimir — vista imprimible de la orden
@@ -288,7 +317,7 @@ router.get('/:id/imprimir', async (req, res) => {
     const esMulti = !!(o.datos && o.datos.multi_color);
     const muebles = (o.datos && o.datos.muebles) || [];
 
-    let sobrasHtml = '', piezasHtml = '', restosHtml = '', planesHtml = '';
+    let sobrasHtml = '', restosHtml = '', planesHtml = '';
 
     planes.forEach((pl, i) => {
       const plan = pl.plan || {};
@@ -309,13 +338,6 @@ router.get('/:id/imprimir', async (req, res) => {
         sobrasHtml += '<div>' + etiqueta + '• <b>' + esc(codigo) + '</b> — ' + Math.round(su.largo) + ' × ' + Math.round(su.ancho) + ' mm</div>';
       });
 
-      // Piezas a cortar (agrupadas)
-      const piezas = contar(plan.colocaciones || [], (c) => c.pieza + '|' + Math.round(c.w) + '×' + Math.round(c.h));
-      Object.keys(piezas).forEach((key) => {
-        const [nombre, dims] = key.split('|');
-        piezasHtml += '<div>' + etiqueta + '• ' + esc(nombre) + ' — ' + dims + ' mm ×' + piezas[key] + '</div>';
-      });
-
       // Restos aprovechables (>= 30mm por lado)
       const restos = contar(
         (plan.restos || []).filter((r) => Math.round(r.largo) >= 30 && Math.round(r.ancho) >= 30),
@@ -326,12 +348,10 @@ router.get('/:id/imprimir', async (req, res) => {
       });
     });
 
-    const resumenHtml = (sobrasHtml || piezasHtml)
-      ? '<div class="oc-box">'
-        + (sobrasHtml ? '<h4>📦 Tableros / Sobras a usar</h4>' + sobrasHtml : '')
-        + (piezasHtml ? '<h4 class="oc-h4-sep">🔹 Piezas a cortar</h4>' + piezasHtml : '')
-        + '</div>'
+    const sobrasBox = sobrasHtml
+      ? '<div class="oc-box"><h4>📦 Tableros / Sobras a usar</h4>' + sobrasHtml + '</div>'
       : '';
+    const checklistHtml = seccionChecklist(planes, muebles, esMulti);
     const restosBox = restosHtml
       ? '<div class="oc-box oc-restos"><h4>🔸 Sobras resultantes del corte</h4>' + restosHtml + '</div>'
       : '';
@@ -353,8 +373,8 @@ router.get('/:id/imprimir', async (req, res) => {
     <div><b>Sobras usadas:</b> ${o.sobras_usadas}</div>
     <div><b>Estado:</b> ${o.estado === 'completado' ? '✓ Completado' : '⏳ Pendiente'}</div>
   </div>
-  ${seccionMuebles(muebles)}
-  ${resumenHtml}
+  ${sobrasBox}
+  ${checklistHtml}
   ${planesHtml}
   ${restosBox}
   <div class="oc-footer">Generado el ${fecha} · Sobras La Línea</div>

@@ -89,6 +89,7 @@ svg .corte-num { fill: #fde68a; font-weight: 700; }
 .cortes-panel h4 { margin: 10px 0 4px; font-size: 13px; }
 .cortes-panel ol { margin: 0; padding-left: 20px; }
 .cortes-panel li { margin: 2px 0; }
+.corte-libera { color: #34d399; font-weight: 600; }
 .corte-aviso { color: #f87171; font-size: 12px; }
 .reglajes { background: #11151c; border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
 .reglajes b { color: #f59e0b; }
