@@ -386,10 +386,10 @@ g('btn-oc-opt').addEventListener('click', async () => {
     // Mostrar cada plan por color
     data.resultados.forEach((res, i) => {
       const colorDiv = document.createElement('div');
-      colorDiv.style.cssText = 'margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r-sm);padding:10px';
+      colorDiv.className = 'color-bloque';
 
       const label = document.createElement('div');
-      label.style.cssText = 'font-weight:600;margin-bottom:8px;font-size:14px';
+      label.className = 'titulo';
       label.textContent = (res.color || 'Color #' + (i + 1)) + ' · ' + (res.grosor || '') + 'mm' +
         (res.marca ? ' · ' + res.marca : '');
       colorDiv.appendChild(label);

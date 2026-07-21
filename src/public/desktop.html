@@ -28,9 +28,9 @@
   <!-- OPTIMIZAR -->
   <div id="sec-opt">
     <div style="display:flex;gap:8px;margin-bottom:12px" id="sub-opt-tabs">
-      <button id="sub-opt-nuevo" class="active" style="font-size:13px;padding:4px 12px">Nuevo corte</button>
-      <button id="sub-opt-colores" style="font-size:13px;padding:4px 12px">🎨 Corte en Colores</button>
-      <button id="sub-opt-ordenes" style="font-size:13px;padding:4px 12px">Órdenes de corte</button>
+      <button id="sub-opt-nuevo" class="sub active">Nuevo corte</button>
+      <button id="sub-opt-colores" class="sub">🎨 Corte en Colores</button>
+      <button id="sub-opt-ordenes" class="sub">Órdenes de corte</button>
     </div>
     <div id="sub-opt-nuevo-view">
       <div class="card">
@@ -47,7 +47,7 @@
           </div>
         </details>
 
-        <h3 style="margin-top:14px">Muebles</h3>
+        <h3 class="h3-sep">Muebles</h3>
         <div class="row" style="gap:6px;align-items:end">
           <div style="flex:1"><select id="o-mueble"></select></div>
           <div style="flex:0 0 60px"><input id="o-mueble-cant" type="number" value="1" min="1" placeholder="Cant" title="Cantidad"></div>
@@ -65,7 +65,7 @@
         </div>
         <div id="muebles-cargados" style="margin-top:8px"></div>
 
-        <h3 style="margin-top:14px">Piezas sueltas</h3>
+        <h3 class="h3-sep">Piezas sueltas</h3>
         <table class="tbl-piezas"><thead><tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant</th><th>Rota</th><th></th></tr></thead>
           <tbody id="piezas"></tbody></table>
         <button class="ghost mini" style="margin-top:8px" id="add-pieza">+ Añadir pieza</button>
@@ -99,7 +99,7 @@
         </div>
         <div id="oc-muebles-cargados" style="margin-top:8px"></div>
         
-        <h3 style="margin-top:14px">Piezas sueltas multi-color</h3>
+        <h3 class="h3-sep">Piezas sueltas multi-color</h3>
         <table class="tbl-piezas"><thead><tr><th>Nombre</th><th>Largo</th><th>Ancho</th><th>Cant</th><th>Color</th><th>Rota</th><th></th></tr></thead>
           <tbody id="oc-piezas"></tbody></table>
         <button class="ghost mini" style="margin-top:8px" id="oc-add-pieza">+ Añadir pieza</button>
@@ -235,7 +235,7 @@
           <h2>Sesión de ingreso</h2>
           <p class="muted">Inicia una sesión para ingresar tablas en lote. El sistema cuenta las etiquetas y te avisa cuándo se llena cada hoja. La sesión queda guardada para retomarla o reimprimirla.</p>
           <button style="width:100%" id="sesion-nueva">+ Nueva sesión</button>
-          <h3 style="margin-top:16px">Sesiones registradas</h3>
+          <h3 class="h3-sep">Sesiones registradas</h3>
           <table><thead><tr><th>Sesión</th><th>Etiq.</th><th>Estado</th><th></th></tr></thead>
             <tbody id="sesion-lista"></tbody></table>
         </div>
@@ -393,7 +393,7 @@
             <select id="m-grosor"><option>3</option><option>6</option><option>12</option><option>15</option><option>18</option><option>25</option><option>36</option></select></div>
         </div>
         <label for="m-precio">Precio por m² ($)</label><input id="m-precio" type="number" inputmode="decimal" placeholder="Ej: 12.50">
-        <h3 style="margin-top:12px">Medidas estándar del tablero</h3>
+        <h3 class="h3-sep">Medidas estándar del tablero</h3>
         <div class="row">
           <div><label for="m-largo">Largo (mm) (BETA)</label><input id="m-largo" type="number" placeholder="2440"></div>
           <div><label for="m-ancho">Ancho (mm)</label><input id="m-ancho" type="number" placeholder="2150"></div>
@@ -486,7 +486,7 @@
         </div>
       </details>
 
-      <h3 style="margin-top:14px">📐 Piezas (despiece)</h3>
+      <h3 class="h3-sep">📐 Piezas (despiece)</h3>
       <!-- Leyenda SIEMPRE visible -->
       <div id="mue-leyenda" style="font-size:12px;margin-bottom:6px;display:flex;flex-wrap:wrap;gap:8px;align-items:center">
         <span class="muted">Leyenda:</span>
@@ -572,7 +572,7 @@
         <button id="par-guardar">Guardar mueble paramétrico</button>
         <button class="ghost mini hide" id="par-cancelar">Cancelar edición</button>
       </div>
-      <h3 style="margin-top:18px">Muebles paramétricos guardados</h3>
+      <h3 class="h3-sep">Muebles paramétricos guardados</h3>
       <table><thead><tr><th></th><th>Mueble</th><th>Piezas</th><th></th></tr></thead>
         <tbody id="par-lista"></tbody></table>
     </div>
@@ -586,27 +586,27 @@
         <h2>Ajustes globales</h2>
         <label for="cfg-kerf">Ancho de sierra (mm)</label>
         <input id="cfg-kerf" type="number" min="0" step="0.1" value="4">
-        <p class="muted" style="margin-top:8px">El grosor de la hoja (kerf). Se usa en la optimización, la lista de corte y el cálculo de la medida útil tras el refilado. Se guarda automáticamente al cambiarlo.</p>
+        <p class="muted">El grosor de la hoja (kerf). Se usa en la optimización, la lista de corte y el cálculo de la medida útil tras el refilado. Se guarda automáticamente al cambiarlo.</p>
       </div>
       <div class="card">
         <h2>Optimización</h2>
-        <label style="display:flex;align-items:center;gap:8px"><input type="checkbox" id="cfg-recorte" style="width:auto;margin:0">Recortar sobras candidatas</label>
-        <p class="muted" style="margin:6px 0 10px">Apagado, el optimizador considera <b>todas</b> las sobras (menor desperdicio, recomendado). Actívalo solo si con inventarios muy grandes notas lentitud.</p>
+        <label class="lbl-chk"><input type="checkbox" id="cfg-recorte">Recortar sobras candidatas</label>
+        <p class="muted">Apagado, el optimizador considera <b>todas</b> las sobras (menor desperdicio, recomendado). Actívalo solo si con inventarios muy grandes notas lentitud.</p>
         <div id="cfg-recorte-box" class="hide">
           <label for="cfg-recorte-max">Máximo de sobras candidatas (por pieza)</label>
           <input id="cfg-recorte-max" type="number" min="1" step="1" value="60">
-          <p class="muted" style="margin-top:6px">Cuántas sobras (las de mejor ajuste) ve el optimizador por cada pieza cuando el recorte está activo. Menos = más rápido pero puede desperdiciar un poco más.</p>
+          <p class="muted">Cuántas sobras (las de mejor ajuste) ve el optimizador por cada pieza cuando el recorte está activo. Menos = más rápido pero puede desperdiciar un poco más.</p>
         </div>
-        <label for="cfg-timeout" style="margin-top:12px">Tiempo máximo de cálculo (s)</label>
+        <label for="cfg-timeout">Tiempo máximo de cálculo (s)</label>
         <input id="cfg-timeout" type="number" min="5" max="300" step="1" value="30">
-        <p class="muted" style="margin-top:6px">Si un cálculo se pasa de este tiempo, se detiene y avisa. Debe ser menor que el timeout de tu nginx (por defecto 60s).</p>
-        <label for="cfg-estrategia" style="margin-top:14px">Estrategia de optimización</label>
-        <select id="cfg-estrategia" style="width:100%">
+        <p class="muted">Si un cálculo se pasa de este tiempo, se detiene y avisa. Debe ser menor que el timeout de tu nginx (por defecto 60s).</p>
+        <label for="cfg-estrategia">Estrategia de optimización</label>
+        <select id="cfg-estrategia">
           <option value="compacto">📦 Compacto — Gastar sobras chicas primero (recomendado)</option>
           <option value="expandido">📐 Expandido — Usar sobras grandes primero, preservar chicas</option>
           <option value="mixto">🔀 Mixto — Probar ambas y elegir la mejor</option>
         </select>
-        <p class="muted" style="margin-top:6px">Compacto intenta usar las sobras más pequeñas primero para no desperdiciar. Expandido distribuye en las más grandes preservando las chicas para usos futuros. Mixto prueba las dos estrategias.</p>
+        <p class="muted">Compacto intenta usar las sobras más pequeñas primero para no desperdiciar. Expandido distribuye en las más grandes preservando las chicas para usos futuros. Mixto prueba las dos estrategias.</p>
       </div>
       <div class="card">
         <h2>Etiquetas — vista previa A4</h2>
@@ -622,7 +622,7 @@
         </div>
         <label for="cfg-etiq-hoja">Etiquetas a probar (por hoja en la sesión)</label>
         <input id="cfg-etiq-hoja" type="number" min="1" max="500" step="1" value="36">
-        <p class="muted" style="margin:8px 0">Hoja A4 (210×297 mm) con esa cantidad de etiquetas a ese tamaño. Si alguna se sale del borde rojo, no entra en una sola hoja. Ajusta tú las medidas hasta que entren.</p>
+        <p class="muted" style="margin-bottom:8px">Hoja A4 (210×297 mm) con esa cantidad de etiquetas a ese tamaño. Si alguna se sale del borde rojo, no entra en una sola hoja. Ajusta tú las medidas hasta que entren.</p>
         <div id="preview-hoja"></div>
       </div>
     </div>

@@ -152,3 +152,49 @@ svg .corte-num { fill: #fde68a; font-weight: 700; }
 .mue-cargado td { padding: 2px 4px; }
 .mue-cargado select { padding: 1px 3px !important; font-size: 11px !important; height: auto !important; }
 .mue-cargado input[type="checkbox"] { width: 14px !important; height: 14px !important; }
+
+/* ==== UNIFICACIÓN DE ESTILOS (cajas, modales, estados, ajustes) ==== */
+
+/* Caja de resumen (órdenes, restos, resúmenes multi-color) */
+.box-res { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line, #2a2f3a); border-radius: var(--r-sm, 8px); font-size: 13px; }
+.box-res h4 { margin: 8px 0 4px; font-size: 13px; }
+.box-res h4:first-child { margin-top: 0; }
+.box-res.abajo { margin: 16px 0 0; }
+
+/* Etiqueta de color en listas multi-color */
+.chip-color { color: var(--muted, #9aa3b2); }
+
+/* Estados de órdenes */
+.est-ok { color: #34d399; font-weight: 600; }
+.est-pend { color: #f59e0b; font-weight: 600; }
+
+/* Bloque de plan por color */
+.color-bloque { margin-bottom: 16px; border: 1px solid var(--line, #2a2f3a); border-radius: var(--r-sm, 8px); padding: 10px; }
+.color-bloque > .titulo { font-weight: 600; margin-bottom: 8px; font-size: 14px; }
+
+/* Modal genérico */
+.modal-overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.6); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+.modal-box { background: #181c25; border: 1px solid #2a2f3a; border-radius: 10px; padding: 20px; max-width: 500px; width: 90%; }
+.modal-box h3 { margin: 0 0 12px; }
+.modal-box .modal-scroll { max-height: 300px; overflow-y: auto; }
+.modal-box .modal-acciones { margin-top: 12px; display: flex; gap: 8px; }
+.modal-box label.fila-chk { display: flex; align-items: center; gap: 8px; padding: 4px 0; cursor: pointer; }
+
+/* Checkbox con texto en línea (ajustes y formularios) */
+.lbl-chk { display: flex; align-items: center; gap: 8px; }
+.lbl-chk input { width: auto !important; margin: 0; }
+
+/* Separación uniforme en tarjetas de Ajustes y formularios */
+#sec-aj .card label { display: block; margin-top: 14px; }
+#sec-aj .card label:first-of-type { margin-top: 0; }
+#sec-aj .card label.lbl-chk { display: flex; }
+#sec-aj .card p.muted { margin: 6px 0 0; font-size: 13px; }
+#sec-aj .card select { width: 100%; }
+
+/* Subtítulos de sección con margen uniforme */
+.h3-sep { margin-top: 14px; }
+
+/* Sub-pestañas uniformes (Cortes: nuevo/colores/órdenes · Muebles: normales/paramétricos) */
+button.sub { font-size: 13px; padding: 4px 12px; background: transparent; color: var(--muted, #9aa3b2); border: 1px solid var(--line, #2a2f3a); border-radius: 999px; cursor: pointer; }
+button.sub:hover { color: var(--text, #e6e8ec); border-color: var(--muted, #9aa3b2); }
+button.sub.active { background: var(--accent, #60a5fa); color: #000; border-color: var(--accent, #60a5fa); font-weight: 600; }

@@ -2011,7 +2011,7 @@ async function cargarOrdenes() {
     let html = '<table><thead><tr><th>N°</th><th>Fecha</th><th>Material</th><th>Aprov.</th><th>Sobras</th><th>Estado</th><th></th></tr></thead><tbody>';
     ords.forEach((o) => {
       const fecha = new Date(o.created_at).toLocaleDateString('es-EC');
-      const est = o.estado === 'completado' ? '<span style="color:#34d399">✓ Completado</span>' : '<span style="color:#f59e0b">⏳ Pendiente</span>';
+      const est = o.estado === 'completado' ? '<span class="est-ok">✓ Completado</span>' : '<span class="est-pend">⏳ Pendiente</span>';
       html += '<tr>' +
         '<td>' + o.id + '</td>' +
         '<td>' + fecha + '</td>' +
@@ -2074,7 +2074,7 @@ function verOrdenColores(orden) {
 
   // Resumen combinado: tableros + piezas
   const resumenDiv = document.createElement('div');
-  resumenDiv.style.cssText = 'margin-bottom:16px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:13px';
+  resumenDiv.className = 'box-res';
   let sobrasHtml = '';
   let piezasHtml = '';
 
@@ -2087,7 +2087,7 @@ function verOrdenColores(orden) {
     (plan.sobras_usadas || []).forEach((su) => {
       const info = sobrasInfo[su.sobra_id] || {};
       const codigo = info.codigo || su.sobra_id;
-      sobrasHtml += '<div><span style="color:var(--muted)">🎨 ' + colorLabel + '</span> • <b>' + codigo + '</b> — ' + Math.round(su.largo) + ' × ' + Math.round(su.ancho) + ' mm</div>';
+      sobrasHtml += '<div><span class="chip-color">🎨 ' + colorLabel + '</span> • <b>' + codigo + '</b> — ' + Math.round(su.largo) + ' × ' + Math.round(su.ancho) + ' mm</div>';
     });
 
     // Piezas
@@ -2098,23 +2098,23 @@ function verOrdenColores(orden) {
     });
     Object.keys(piezasUnicas).forEach((key) => {
       const parts = key.split('|');
-      piezasHtml += '<div><span style="color:var(--muted)">🎨 ' + colorLabel + '</span> • ' + parts[0] + ' — ' + parts[1] + ' mm ×' + piezasUnicas[key] + '</div>';
+      piezasHtml += '<div><span class="chip-color">🎨 ' + colorLabel + '</span> • ' + parts[0] + ' — ' + parts[1] + ' mm ×' + piezasUnicas[key] + '</div>';
     });
   });
 
   if (sobrasHtml || piezasHtml) {
     resumenDiv.innerHTML =
-      (sobrasHtml ? '<h4 style="margin:0 0 4px">📦 Tableros / Sobras a usar</h4>' + sobrasHtml : '') +
-      (piezasHtml ? '<h4 style="margin:8px 0 4px">🔹 Piezas a cortar</h4>' + piezasHtml : '');
+      (sobrasHtml ? '<h4>📦 Tableros / Sobras a usar</h4>' + sobrasHtml : '') +
+      (piezasHtml ? '<h4>🔹 Piezas a cortar</h4>' + piezasHtml : '');
     cont.appendChild(resumenDiv);
   }
 
   // Planes SVG por color
   planes.forEach((pl, i) => {
     const colorDiv = document.createElement('div');
-    colorDiv.style.cssText = 'margin-bottom:16px;border:1px solid var(--line);border-radius:var(--r-sm);padding:10px';
+    colorDiv.className = 'color-bloque';
     const label = document.createElement('div');
-    label.style.cssText = 'font-weight:600;margin-bottom:8px;font-size:14px';
+    label.className = 'titulo';
     label.textContent = (pl.color || 'Color #' + (i + 1)) + ' · ' + (pl.grosor || '') + 'mm' +
       (pl.marca ? ' · ' + pl.marca : '');
     colorDiv.appendChild(label);
@@ -2137,14 +2137,14 @@ function verOrdenColores(orden) {
       restosUnicos[key] = (restosUnicos[key] || 0) + 1;
     });
     Object.keys(restosUnicos).forEach((key) => {
-      restosHtml += '<div><span style="color:var(--muted)">🎨 ' + colorLabel + '</span> • ' + key + ' mm ×' + restosUnicos[key] + '</div>';
+      restosHtml += '<div><span class="chip-color">🎨 ' + colorLabel + '</span> • ' + key + ' mm ×' + restosUnicos[key] + '</div>';
     });
   });
 
   if (restosHtml) {
     const restosDiv = document.createElement('div');
-    restosDiv.style.cssText = 'margin-top:16px;padding:10px 14px;border:1px solid var(--line);border-radius:var(--r-sm);font-size:13px';
-    restosDiv.innerHTML = '<h4 style="margin:0 0 4px">🔸 Sobras resultantes del corte</h4>' + restosHtml;
+    restosDiv.className = 'box-res abajo';
+    restosDiv.innerHTML = '<h4>🔸 Sobras resultantes del corte</h4>' + restosHtml;
     cont.appendChild(restosDiv);
   }
 
@@ -2159,25 +2159,25 @@ async function mostrarChecklist(ordenId) {
   if (!plan || !plan.sobras_usadas) return toast('Datos incompletos');
 
   const sobrasInfo = plan.sobras_info || {};
-  let html = '<div style="max-height:300px;overflow-y:auto">';
+  let html = '<div class="modal-scroll">';
   plan.sobras_usadas.forEach((su) => {
     const info = sobrasInfo[su.sobra_id] || {};
     const codigo = info.codigo || su.sobra_id;
     const medida = Math.round(su.largo || 0) + ' × ' + Math.round(su.ancho || 0);
-    html += '<label style="display:flex;align-items:center;gap:8px;padding:4px 0;cursor:pointer">' +
+    html += '<label class="fila-chk">' +
       '<input type="checkbox" class="chk-sobra" value="' + parseInt(String(su.sobra_id).replace(/^S/, ''), 10) + '" checked>' +
       '<b>' + codigo + '</b> — ' + medida + ' mm</label>';
   });
   html += '</div>';
-  html += '<div style="margin-top:10px">' +
-    '<button id="btn-confirmar-corte" style="margin-right:8px">Confirmar corte realizado</button>' +
+  html += '<div class="modal-acciones">' +
+    '<button id="btn-confirmar-corte">Confirmar corte realizado</button>' +
     '<button id="btn-cancelar-chk" class="ghost">Cancelar</button></div>';
 
   const overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:9999';
+  overlay.className = 'modal-overlay';
   const modal = document.createElement('div');
-  modal.style.cssText = 'background:#181c25;border:1px solid #2a2f3a;border-radius:10px;padding:20px;max-width:500px;width:90%';
-  modal.innerHTML = '<h3 style="margin:0 0 12px">✅ Confirmar corte — Orden N°' + ordenId + '</h3>' +
+  modal.className = 'modal-box';
+  modal.innerHTML = '<h3>✅ Confirmar corte — Orden N°' + ordenId + '</h3>' +
     '<p class="muted" style="margin-bottom:10px">Marca las sobras que <b>sí</b> se usaron en este corte:</p>' +
     html;
   overlay.appendChild(modal);
