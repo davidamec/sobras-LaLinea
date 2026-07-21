@@ -87,6 +87,18 @@ router.post('/:id/confirmar', async (req, res) => {
       [req.params.id]
     );
 
+    // Sobras de ESTA orden (normal o multi-color)
+    const { rows: ordRows } = await client.query('SELECT datos FROM ordenes_corte WHERE id=$1', [req.params.id]);
+    let sobrasOrden = [];
+    if (ordRows.length && ordRows[0].datos) {
+      const d = ordRows[0].datos;
+      if (d.multi_color && d.planes) {
+        sobrasOrden = [...new Set(d.planes.flatMap(pl => pl.sobras_ids || []))];
+      } else if (d.sobras_ids) {
+        sobrasOrden = d.sobras_ids;
+      }
+    }
+
     // Sobras confirmadas → utilizada
     if (sobras_confirmadas.length) {
       await client.query(
@@ -95,11 +107,14 @@ router.post('/:id/confirmar', async (req, res) => {
       );
     }
 
-    // Sobras NO confirmadas (las que estaban reservadas para esta orden) → disponibles
-    await client.query(
-      `UPDATE sobras SET estado='disponible' WHERE estado='reservada' AND id NOT IN (SELECT unnest($1::int[]))`,
-      [sobras_confirmadas]
-    );
+    // Sobras de esta orden NO confirmadas → disponibles (solo las de esta orden)
+    const noConfirmadas = sobrasOrden.filter(id => !sobras_confirmadas.includes(id));
+    if (noConfirmadas.length) {
+      await client.query(
+        `UPDATE sobras SET estado='disponible' WHERE estado='reservada' AND id = ANY($1::int[])`,
+        [noConfirmadas]
+      );
+    }
 
     await client.query('COMMIT');
     res.json({ ok: true });
@@ -228,7 +243,38 @@ router.post('/colores', async (req, res) => {
   }
 });
 
-module.exports = router;
+// ---------- Vista imprimible ----------
+
+// Escapar HTML (nombres de materiales, piezas, muebles pueden traer < & ")
+const esc = (s) => String(s == null ? '' : s)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+// Normaliza la orden a una lista de planes (1 para normal, N para multi-color)
+function planesDeOrden(datos) {
+  if (datos && datos.multi_color && datos.planes) return datos.planes;
+  if (datos && datos.plan) return [{ plan: datos.plan, cantos_piezas: datos.cantos_piezas }];
+  return [];
+}
+
+// Agrupa items iguales y devuelve { clave: cantidad }
+function contar(items, claveFn) {
+  const m = {};
+  items.forEach((it) => { const k = claveFn(it); m[k] = (m[k] || 0) + 1; });
+  return m;
+}
+
+function seccionMuebles(muebles) {
+  if (!muebles.length) return '';
+  let h = '<div class="oc-box oc-muebles"><h4>🪚 Muebles a realizar</h4><div class="oc-muebles-lista">';
+  muebles.forEach((m) => {
+    h += '<div class="oc-mueble">';
+    h += m.foto
+      ? '<img src="/img/muebles/' + esc(m.foto) + '" alt="">'
+      : '<div class="oc-sin-foto">Sin foto</div>';
+    h += '<span>' + esc(m.nombre) + '</span></div>';
+  });
+  return h + '</div></div>';
+}
 
 // GET /api/ordenes/:id/imprimir — vista imprimible de la orden
 router.get('/:id/imprimir', async (req, res) => {
@@ -238,115 +284,79 @@ router.get('/:id/imprimir', async (req, res) => {
     const o = rows[0];
     const fecha = new Date(o.created_at).toLocaleDateString('es-EC', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
-    const esMulti = o.datos && o.datos.multi_color && o.datos.planes;
-    const planesJson = esMulti ? JSON.stringify(o.datos.planes).replace(/</g, '\\u003c').replace(/-->/g, '--\\>') : 'null';
-    const planJson = !esMulti ? JSON.stringify(o.datos).replace(/</g, '\\u003c').replace(/-->/g, '--\\>') : 'null';
+    const planes = planesDeOrden(o.datos);
+    const esMulti = !!(o.datos && o.datos.multi_color);
+    const muebles = (o.datos && o.datos.muebles) || [];
 
-    // Construir secciones de plan y resumen para multi-color
-    let planesHtml = '';
+    let sobrasHtml = '', piezasHtml = '', restosHtml = '', planesHtml = '';
 
-    // Seccion de muebles a realizar (con fotos)
-    const muebles = o.datos && o.datos.muebles ? o.datos.muebles : [];
-    if (muebles.length) {
-      let mueblesHtml = '<div style="margin-bottom:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">';
-      mueblesHtml += '<h4 style="margin:0 0 8px;color:#1a1a1a">🪚 Muebles a realizar</h4>';
-      mueblesHtml += '<div style="display:flex;flex-wrap:wrap;gap:16px">';
-      muebles.forEach(m => {
-        mueblesHtml += '<div style="text-align:center;max-width:150px">';
-        if (m.foto) {
-          mueblesHtml += '<img src="/img/muebles/' + m.foto + '" style="max-width:120px;max-height:90px;border-radius:4px;border:1px solid #d1d5db;display:block;margin:0 auto 4px">';
-        } else {
-          mueblesHtml += '<div style="width:120px;height:90px;background:#f3f4f6;border:1px dashed #d1d5db;border-radius:4px;display:flex;align-items:center;justify-content:center;margin:0 auto 4px;color:#9ca3af;font-size:11px">Sin foto</div>';
-        }
-        mueblesHtml += '<span style="font-size:11px;color:#333">' + m.nombre + '</span>';
-        mueblesHtml += '</div>';
-      });
-      mueblesHtml += '</div></div>';
-      planesHtml = mueblesHtml;
-    }
-    if (esMulti) {
-      // Resumen combinado: tableros/sobras a usar + piezas a cortar
-      let todasSobrasHtml = '';
-      let todasPiezasHtml = '';
-      let todosRestosHtml = '';
+    planes.forEach((pl, i) => {
+      const plan = pl.plan || {};
+      const etiqueta = esMulti
+        ? '<span class="oc-color">🎨 ' + esc(pl.color || 'Color #' + (i + 1)) + '</span> '
+        : '';
 
-      o.datos.planes.forEach((pl, i) => {
-        const plan = pl.plan || {};
-        const colorLabel = pl.color || 'Color #' + (i+1);
+      // Bloque del plan (SVG lo dibuja el cliente)
+      const titulo = esMulti
+        ? '<h3>🎨 ' + esc(pl.color || 'Color #' + (i + 1)) + ' · ' + esc(pl.grosor || '') + 'mm' + (pl.marca ? ' · ' + esc(pl.marca) : '') + '</h3>'
+        : '';
+      planesHtml += '<div class="oc-plan-bloque">' + titulo + '<div id="oc-plan-' + i + '"></div></div>';
 
-        // Seccion de plan SVG
-        planesHtml += `
-  <div style="margin-bottom:20px;padding:12px;border:2px solid #ccc;border-radius:6px;page-break-inside:avoid">
-    <h3 style="margin:0 0 8px;font-size:15px">🎨 ${colorLabel} · ${pl.grosor || ''}mm${pl.marca ? ' · ' + pl.marca : ''}</h3>
-    <div id="oc-plan-${i}"></div>
-  </div>`;
-
-        // Tableros/sobras usadas
-        const sobrasInfo = plan.sobras_info || {};
-        (plan.sobras_usadas || []).forEach((su) => {
-          const info = sobrasInfo[su.sobra_id] || {};
-          const codigo = info.codigo || su.sobra_id;
-          todasSobrasHtml += '<div><span style="color:#666">🎨 ' + colorLabel + '</span> • <b>' + codigo + '</b> — ' + Math.round(su.largo) + ' × ' + Math.round(su.ancho) + ' mm</div>';
-        });
-
-        // Piezas
-        const piezasUnicas = {};
-        (plan.colocaciones || []).forEach((c) => {
-          const key = c.pieza + '|' + Math.round(c.w) + '×' + Math.round(c.h);
-          piezasUnicas[key] = (piezasUnicas[key] || 0) + 1;
-        });
-        Object.keys(piezasUnicas).forEach((key) => {
-          const parts = key.split('|');
-          todasPiezasHtml += '<div><span style="color:#666">🎨 ' + colorLabel + '</span> • ' + parts[0] + ' — ' + parts[1] + ' mm ×' + piezasUnicas[key] + '</div>';
-        });
-
-        // Restos
-        const restosFiltrados = (plan.restos || []).filter((r) => Math.round(r.largo) >= 30 && Math.round(r.ancho) >= 30);
-        const restosUnicos = {};
-        restosFiltrados.forEach((r) => {
-          const key = Math.round(r.largo) + '×' + Math.round(r.ancho);
-          restosUnicos[key] = (restosUnicos[key] || 0) + 1;
-        });
-        Object.keys(restosUnicos).forEach((key) => {
-          todosRestosHtml += '<div><span style="color:#666">🎨 ' + colorLabel + '</span> • ' + key + ' mm ×' + restosUnicos[key] + '</div>';
-        });
+      // Tableros/sobras a usar
+      const sobrasInfo = plan.sobras_info || {};
+      (plan.sobras_usadas || []).forEach((su) => {
+        const codigo = (sobrasInfo[su.sobra_id] || {}).codigo || su.sobra_id;
+        sobrasHtml += '<div>' + etiqueta + '• <b>' + esc(codigo) + '</b> — ' + Math.round(su.largo) + ' × ' + Math.round(su.ancho) + ' mm</div>';
       });
 
-      // Armar HTML del resumen y restos inline
-      const resumenHtml = todasSobrasHtml || todasPiezasHtml ? `
-  <div style="margin-bottom:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">
-    ${todasSobrasHtml ? '<h4 style="margin:0 0 4px;color:#1a1a1a">📦 Tableros / Sobras a usar</h4>' + todasSobrasHtml : ''}
-    ${todasPiezasHtml ? '<h4 style="margin:8px 0 4px;color:#1a1a1a">🔹 Piezas a cortar</h4>' + todasPiezasHtml : ''}
-  </div>` : '';
+      // Piezas a cortar (agrupadas)
+      const piezas = contar(plan.colocaciones || [], (c) => c.pieza + '|' + Math.round(c.w) + '×' + Math.round(c.h));
+      Object.keys(piezas).forEach((key) => {
+        const [nombre, dims] = key.split('|');
+        piezasHtml += '<div>' + etiqueta + '• ' + esc(nombre) + ' — ' + dims + ' mm ×' + piezas[key] + '</div>';
+      });
 
-      const restosHtml = todosRestosHtml ? `
-  <div style="margin-top:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px">
-    <h4 style="margin:0 0 4px;color:#1a1a1a">🔸 Sobras resultantes del corte</h4>${todosRestosHtml}
-  </div>` : '';
+      // Restos aprovechables (>= 30mm por lado)
+      const restos = contar(
+        (plan.restos || []).filter((r) => Math.round(r.largo) >= 30 && Math.round(r.ancho) >= 30),
+        (r) => Math.round(r.largo) + '×' + Math.round(r.ancho)
+      );
+      Object.keys(restos).forEach((key) => {
+        restosHtml += '<div>' + etiqueta + '• ' + key + ' mm ×' + restos[key] + '</div>';
+      });
+    });
 
-      planesHtml = resumenHtml + planesHtml + restosHtml;
-    }
+    const resumenHtml = (sobrasHtml || piezasHtml)
+      ? '<div class="oc-box">'
+        + (sobrasHtml ? '<h4>📦 Tableros / Sobras a usar</h4>' + sobrasHtml : '')
+        + (piezasHtml ? '<h4 class="oc-h4-sep">🔹 Piezas a cortar</h4>' + piezasHtml : '')
+        + '</div>'
+      : '';
+    const restosBox = restosHtml
+      ? '<div class="oc-box oc-restos"><h4>🔸 Sobras resultantes del corte</h4>' + restosHtml + '</div>'
+      : '';
 
     res.send(`<!DOCTYPE html><html lang="es"><head>
 <meta charset="utf-8"><title>Orden de Corte N°${o.id}</title>
 <link rel="stylesheet" href="/css/funcional.css">
 <link rel="stylesheet" href="/css/orden-imprimir.css">
 </head><body>
-<div class="oc-barra"><button id="btn-imprimir">🖨️ Imprimir</button><button id="btn-pdf" class="oc-pdf">📄 Guardar PDF</button><button id="btn-cerrar">✕ Cerrar</button></div>
+<div class="oc-barra"><button id="btn-imprimir">🖨️ Imprimir / PDF</button><button id="btn-cerrar">✕ Cerrar</button></div>
 <div class="oc-page">
   <div class="oc-header">
     <h1>📋 ORDEN DE CORTE N°${o.id}</h1>
     <div class="oc-sub">Sobras · La Línea — ${fecha}</div>
   </div>
   <div class="oc-meta">
-    <div><b>Material:</b> ${o.nombre_material}</div>
+    <div><b>Material:</b> ${esc(o.nombre_material)}</div>
     <div><b>Aprovechamiento:</b> ${o.aprovechamiento_pct}%</div>
     <div><b>Sobras usadas:</b> ${o.sobras_usadas}</div>
     <div><b>Estado:</b> ${o.estado === 'completado' ? '✓ Completado' : '⏳ Pendiente'}</div>
   </div>
-  ${!esMulti ? '<div id="oc-resumen" style="display:none;margin-bottom:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"><div id="oc-sobras-usadas"></div><div id="oc-piezas" style="margin-top:8px"></div></div>' : ''}
-  ${esMulti ? planesHtml : '<div id="oc-plan"></div>'}
-  ${!esMulti ? '<div id="oc-restos-wrap" style="display:none;margin-top:16px;padding:10px 14px;border:1px solid #d1d5db;border-radius:6px;font-size:13px"><div id="oc-restos"></div></div>' : ''}
+  ${seccionMuebles(muebles)}
+  ${resumenHtml}
+  ${planesHtml}
+  ${restosBox}
   <div class="oc-footer">Generado el ${fecha} · Sobras La Línea</div>
 </div>
 <script src="/js/common.js"></script>
@@ -357,3 +367,5 @@ router.get('/:id/imprimir', async (req, res) => {
     res.status(500).send('Error al generar vista de impresión');
   }
 });
+
+module.exports = router;
