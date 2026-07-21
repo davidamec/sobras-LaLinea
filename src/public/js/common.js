@@ -403,7 +403,7 @@ window.dibujarPlan = function (plan, cont, opts) {
     const info = plan.sobras_info && plan.sobras_info[sob.sobra_id];
     if (info) {
       const infoDiv = document.createElement('div');
-      infoDiv.style.cssText = 'font-size:12px;margin:4px 0 8px;color:#b0b8c4;line-height:1.6';
+      infoDiv.style.cssText = 'font-size:12px;margin:4px 0 8px;color:' + (light ? '#374151' : '#b0b8c4') + ';line-height:1.6';
       let html = '';
       if (info.por_refilar) {
         html += '📦 <b>' + (info.codigo || sob.sobra_id) + '</b>' +
@@ -449,13 +449,15 @@ window.dibujarPlan = function (plan, cont, opts) {
     restos.forEach((r) => {
       const rx = r.x * scale, ry = r.y * scale, rw = r.largo * scale, rh = r.ancho * scale;
       rect('resto', rx, ry, rw, rh);
-      // Solo en versión imprimible: medida del resto dentro del dibujo
-      if (light && Math.round(r.largo) >= 30 && Math.round(r.ancho) >= 30 && Math.min(rw, rh) > 16 && Math.max(rw, rh) > 54) {
+      // Solo en versión imprimible: medida del sobrante dentro del dibujo
+      // (también en tiras angostas: el texto va a lo largo de la tira)
+      if (light && Math.round(r.largo) >= 10 && Math.round(r.ancho) >= 10 && Math.min(rw, rh) >= 10 && Math.max(rw, rh) >= 50) {
         const cx = rx + rw / 2, cy = ry + rh / 2;
         const t = document.createElementNS(NS, 'text');
         t.setAttribute('x', cx); t.setAttribute('y', cy + 4);
-        t.setAttribute('font-size', 12); t.setAttribute('text-anchor', 'middle');
-        t.setAttribute('fill', '#9ca3af'); t.setAttribute('font-style', 'italic');
+        t.setAttribute('font-size', Math.min(rw, rh) < 18 ? 10 : 12);
+        t.setAttribute('text-anchor', 'middle');
+        t.setAttribute('fill', '#6b7280'); t.setAttribute('font-style', 'italic');
         if (rh > rw) t.setAttribute('transform', 'rotate(90 ' + cx + ' ' + cy + ')');
         t.textContent = '♻ ' + Math.round(r.largo) + '×' + Math.round(r.ancho);
         svg.appendChild(t);
@@ -505,6 +507,25 @@ window.dibujarPlan = function (plan, cont, opts) {
       });
     }
     block.appendChild(svg);
+
+    // Solo en versión imprimible: a qué mueble pertenece cada pieza del dibujo
+    if (light) {
+      const deMueble = {};
+      piezas.forEach((p) => {
+        const s = String(p.pieza), i = s.indexOf('·');
+        if (i > 0) deMueble[s.slice(i + 1) + '|' + s.slice(0, i)] = true;
+      });
+      const keys = Object.keys(deMueble);
+      if (keys.length) {
+        const md = document.createElement('div');
+        md.className = 'pieza-mueble';
+        md.innerHTML = keys.map((k) => {
+          const [pieza, mueble] = k.split('|');
+          return '🔹 <b>' + pieza + '</b> → ' + mueble;
+        }).join('<br>');
+        block.appendChild(md);
+      }
+    }
 
     // Lista de pasos de este tablero.
     if (seq && seq.cortes.length) {
