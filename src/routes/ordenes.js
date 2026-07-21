@@ -263,12 +263,25 @@ function contar(items, claveFn) {
   return m;
 }
 
-// Busca la foto de un mueble por el prefijo de las piezas ("Mueble 1/2·pieza").
-// El nombre guardado del mueble puede traer " ×N" al final; el grupo puede traer " i/N".
-function fotoDeMueble(grupo, muebles) {
-  const base = grupo.replace(/\s+\d+\/\d+$/, '');
-  const m = muebles.find((mu) => String(mu.nombre).replace(/\s*×\d+$/, '') === base);
-  return m ? m.foto : null;
+// Normaliza un nombre de mueble para comparar: quita emoji 🧮, " ×N", " i/N",
+// las medidas "(600×450×400)" y espacios extra.
+function normNombreMueble(s) {
+  return String(s || '')
+    .replace(/^🧮\s*/, '')
+    .replace(/\s+\d+\/\d+$/, '')
+    .replace(/\s*×\d+$/, '')
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/\s*×\d+$/, '')
+    .trim().toLowerCase();
+}
+
+// Busca el mueble cuyo nombre corresponde al prefijo de las piezas ("Mueble 1/2·pieza").
+function muebleDeGrupo(grupo, muebles) {
+  const g = normNombreMueble(grupo);
+  return muebles.find((mu) => {
+    const n = normNombreMueble(mu.nombre);
+    return n && (n === g || g.startsWith(n) || n.startsWith(g));
+  }) || null;
 }
 
 // Checklist de piezas agrupadas por mueble, con foto y casillas para tachar.
@@ -289,8 +302,11 @@ function seccionChecklist(planes, muebles, esMulti) {
   if (!orden.length) return '';
 
   let h = '<div class="oc-box oc-checklist"><h4>🪚 Muebles y piezas a cortar</h4>';
+  const usados = new Set();
   orden.forEach((grupo) => {
-    const foto = grupo === '🔹 Piezas sueltas' ? null : fotoDeMueble(grupo, muebles);
+    const mue = grupo === '🔹 Piezas sueltas' ? null : muebleDeGrupo(grupo, muebles);
+    if (mue) usados.add(mue);
+    const foto = mue ? mue.foto : null;
     h += '<div class="oc-mueble-card">';
     h += foto
       ? '<img src="/img/muebles/' + esc(foto) + '" alt="">'
@@ -301,6 +317,11 @@ function seccionChecklist(planes, muebles, esMulti) {
       h += '<div class="oc-pieza-row">' + '<span class="oc-chk"></span>'.repeat(cant) + ' ' + etiqueta + (cant > 1 ? ' <span class="oc-color">×' + cant + '</span>' : '') + '</div>';
     });
     h += '</div></div>';
+  });
+  // Red de seguridad: muebles guardados que no emparejaron con ningún grupo
+  muebles.filter((m) => !usados.has(m) && m.foto).forEach((m) => {
+    h += '<div class="oc-mueble-card"><img src="/img/muebles/' + esc(m.foto) + '" alt="">'
+      + '<div class="oc-mueble-piezas"><h5>' + esc(m.nombre) + '</h5></div></div>';
   });
   return h + '</div>';
 }
