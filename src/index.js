@@ -72,7 +72,10 @@ app.use(session({
 
 // Rate limit: estricto en login, suave en API.
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
-const apiLimiter = rateLimit({ windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false });
+const apiLimiter = rateLimit({
+  windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false,
+  handler: (req, res) => res.status(429).json({ error: 'Demasiadas peticiones, espera un momento' }),
+});
 
 // Estáticos públicos (css, js, manifest, sw, íconos). El login NO requiere sesión.
 app.use('/css', express.static(path.join(PUBLIC, 'css')));

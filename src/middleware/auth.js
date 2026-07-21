@@ -2,7 +2,8 @@
 function requireAuth(req, res, next) {
   if (req.session && req.session.userId) return next();
   // API -> 401 JSON; navegación -> redirige al login.
-  if (req.path.startsWith('/api') || req.xhr) {
+  // OJO: req.path viene SIN el prefijo de montaje (app.use('/api',...)), usar originalUrl.
+  if (req.originalUrl.startsWith('/api') || req.xhr) {
     return res.status(401).json({ error: 'No autenticado' });
   }
   return res.redirect('/login');
