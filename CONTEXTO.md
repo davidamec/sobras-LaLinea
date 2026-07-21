@@ -8,7 +8,7 @@ Optimizador de cortes de melamina 2D guillotine. El usuario ingresa sobras (reta
 
 - **Backend:** Node.js 20 + Express
 - **DB:** PostgreSQL (contenedor compartido `servicios-postgres-n8n-1`)
-- **Motor corte:** opcut 0.4.16 (Python/C, invocado por CLI desde Node.js vía spawn)
+- **Motor corte:** Motor JS propio `rectpack-engine.js` (best-fit + MaxRects guillotine)
 - **Frontend:** HTML/CSS/JS vanilla, vista móvil + escritorio separadas
 - **Seguridad:** helmet + CSP + rate-limit + zod + bcrypt + express-session
 - **Deploy:** Docker Compose → Nginx → `sobras.electrodrone.net:3600`
@@ -21,7 +21,8 @@ sobras/
 ├── src/
 │   ├── index.js              ← Express + helmet + sesiones + rate-limit (puerto 3600)
 │   ├── db.js                 ← Pool pg + SET TIME ZONE America/Guayaquil
-│   ├── opcut.js              ← Puente Node→opcut (forward_greedy)
+│   ├── opcut.js              ← Puente Node→opcut (legacy, reemplazado por rectpack-engine.js)
+│   ├── rectpack-engine.js     ← Motor JS propio: best-fit + MaxRects + guillotine
 │   ├── config.js             ← Config global cacheada (kerf=4, recorte, timeout=60s, etiquetas)
 │   ├── costos.js             ← Cálculo de costos/m², medidas útiles post-refilado, códigos SPA0001
 │   ├── secuencia.js          ← Reconstrucción RIP-FIRST: cortes al hilo + transversales + reglajes
@@ -36,7 +37,8 @@ sobras/
 │   │   ├── marcas.js         ← Catálogo: precios por proveedor/lugar (marca_precios)
 │   │   ├── colores.js        ← Lista de colores del catálogo
 │   │   ├── muebles.js        ← Muebles con despiece + importación Polyboard (xlsx/csv)
-│   │   ├── optimizar.js      ← Endpoint POST que orquesta toda la optimización
+│   │   ├── optimizar.js      ← Endpoint POST de optimización single-color
+│   │   ├── optimizar-colores.js ← Endpoint POST de optimización multi-color
 │   │   ├── etiquetas.js      ← Impresión de etiquetas A4/A5 con layout configurable
 │   │   ├── sesiones.js       ← Ingreso en lote de sobras con conteo de etiquetas
 │   │   └── config.js         ← Endpoints CRUD de configuración global
@@ -44,10 +46,11 @@ sobras/
 │       ├── desktop.html / mobile.html / login.html
 │       ├── js/
 │       │   ├── common.js     ← API client, helpers compartidos
-│       │   ├── desktop.js    ← Lógica completa de la vista escritorio (1126 líneas)
+│       │   ├── desktop.js    ← Lógica completa de la vista escritorio
+│       │   ├── desktop-colores.js ← Lógica de Corte en Colores
 │       │   ├── mobile.js     ← Vista móvil adaptada
 │       │   ├── etiquetas-print.js ← Ventana de impresión de etiquetas
-│       │   └── login.js      ← Lógica de login
+│       │   ├── orden-imprimir.js ← Vista de impresión de órdenes
 │       ├── css/              ← base.css, tema.css, funcional.css, etiquetas.css, print.css
 │       └── img/              ← logos, favicon
 ├── db/
@@ -264,7 +267,84 @@ Permite optimizar muebles donde distintas piezas son de distintos materiales/col
 - **CSS impresión:** Usar selectores `[id^="oc-plan-"]` para cubrir divs multi-color (`oc-plan-0`, `oc-plan-1`, etc.)
 - **Cantos y colores en SVG:** `dibujarPlan(plan, div, { light: true })` genera SVG con clase `.svg-light`
 
-_Última actualización: 2026-07-18 por ClawX_
+_Última actualización: 2026-07-21 por ClawX_
+
+---
+
+## 📝 Sesión 2026-07-18 — UI: Fotos en muebles cargados + Labels + Mueble de origen
+
+### 🖼️ Miniaturas más grandes en listas de muebles
+- 40×30px → 64×48px → 96×72px centrada con `margin:0 auto`
+
+### 🏷️ Labels fijos en panel de actualización paramétricos
+- Reemplazados placeholders por `<label>` fijos arriba de cada input
+- "Ancho (frente)", "Fondo (prof.)", "Alto"
+- Aplicado en Nuevo corte y Corte en colores
+
+### 🖼️ Foto del mueble a la izquierda de la tabla
+- Layout flex: foto (120×90px) a la izquierda, tabla de piezas a la derecha
+- Foto centrada verticalmente con `align-items:center`
+- Se guarda `foto` en `mueblesCargados` y `ocMueblesCargados`
+- Si no hay foto, no se muestra nada
+
+### 🔧 Unificar UI entre Nuevo corte y Corte en colores
+- Botón eliminar fuera del `<summary>` en ambos modos (accesibilidad)
+- Panel de actualización idéntico visualmente
+- Tablas `.tbl-piezas` compactas en ambos
+- Eliminar ya no usa botón "×" suelto sino "✕ Eliminar"
+
+### Verificación: kerf en nuevo motor
+- El kerf (ancho de sierra) está correctamente integrado en `rectpack-engine.js`
+- Se suma a `pw+kerf, ph+kerf` al buscar/colocar espacio
+- Flujo: Cliente → endpoint → rectpack-engine.optimizar(sobras, piezas, kerf, estrategia)
+
+---
+
+## 📝 Sesión 2026-07-19 — Piezas con mueble de origen + Resumen utilizadas
+
+### 🏷️ Identificación de mueble en piezas del corte
+- Las piezas ahora incluyen el nombre del mueble: `Escritorio 1/2·Lateral`
+- Cada copia del mueble se expande por separado con sufijo `1/N`, `2/N`
+- Si solo hay 1 copia, no se muestra sufijo: `Escritorio·Lateral`
+- Piezas sueltas mantienen su nombre original
+- Se quitó la multiplicación `p.cantidad * cant` al cargar muebles (ahora se itera por copia)
+- Aplicado en Nuevo corte y Corte en colores
+
+### 📊 Resumen de sobras utilizadas en Costos y Área
+- Las sobras con estado `'utilizada'` ya se excluían del cálculo (✅ correcto)
+- Nueva sección: "🔸 Ya utilizadas: N sobra(s) — $X.XX" en Costos
+- Nueva sección: "🔸 Ya utilizadas: N sobra(s) — X.XX m²" en Área
+
+### 🐛 Fix: medidas paramétricas no se actualizaban
+- En Corte en colores: `if (!g('oc-par-ancho').value)` → solo cambiaba si vacío
+- En Nuevo corte: mismo bug con `if (!g('o-par-ancho').value)`
+- Fix: siempre reemplazar valores al seleccionar otro paramétrico
+
+### 🐛 Fix: Error 400 al optimizar (límite de nombre)
+- El schema zod tenía `nombre: z.string().max(60)`
+- Con el nuevo formato `Escritorio 1/3·Lateral Izquierdo Superior` se excedía
+- Subido a `max(200)` en ambos endpoints (optimizar.js y optimizar-colores.js)
+
+### 🎨 Mensajes de error específicos al optimizar
+- En vez de "Sin resultados" genérico, ahora muestra tarjeta por material:
+  - "⚠️ Materiales sin solución: Sin marca · Blanco · 18mm → La pieza X no cabe..."
+- Los planes exitosos se muestran debajo de las advertencias
+
+---
+
+## 📝 Sesión 2026-07-20 — Fotos en impresión + Filos en colores
+
+### 🖼️ Sección "Muebles a realizar" en impresión de órdenes
+- Fotos de cada mueble (120×90px) con nombre debajo, o placeholder "Sin foto"
+- Renderizado en servidor para multi-color, en JS para órdenes normales
+- `guardarOrdenCorte()` y `guardarOrdenColores()` incluyen `muebles` en `datos`
+- Schema de colores actualizado para aceptar `muebles: []`
+- ⚠️ Solo funciona en órdenes nuevas (las viejas no tienen `muebles` guardado)
+
+### 🐛 Fix: filos (cantos) no aparecían en Corte en colores
+- Faltaba `window.CANTOS_OPT[nombre] = p.cantos` al recolectar piezas en colores
+- También faltaba `window.CANTOS_OPT = {}` al inicio de la optimización
+- `dibujarCantosPieza()` buscaba en `CANTOS_OPT` y no encontraba nada
 
 ---
 
