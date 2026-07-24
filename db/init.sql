@@ -139,11 +139,11 @@ CREATE TABLE IF NOT EXISTS tableros (
   largo       numeric NOT NULL,
   ancho       numeric NOT NULL,
   cantidad    integer NOT NULL DEFAULT 1,
-  estado      text NOT NULL DEFAULT 'disponible',  -- disponible | bloqueada
+  estado      text NOT NULL DEFAULT 'disponible',  -- disponible | reservada | bloqueada | utilizada
   ubicacion   text,
   notas       text,
   created_at  timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT chk_tab_estado CHECK (estado IN ('disponible','bloqueada'))
+  CONSTRAINT chk_tab_estado CHECK (estado IN ('disponible','reservada','bloqueada','utilizada'))
 );
 CREATE INDEX IF NOT EXISTS idx_tableros_material ON tableros (material_id);
 

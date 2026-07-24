@@ -402,7 +402,9 @@ async function cargarTableros() {
     const tdcod = document.createElement('td'); tdcod.textContent = t.codigo;
     const td1 = document.createElement('td'); td1.textContent = Math.round(t.largo) + '×' + Math.round(t.ancho);
     const td2 = document.createElement('td'); td2.textContent = t.material_nombre;
-    const td3 = document.createElement('td'); td3.textContent = '×' + t.cantidad + (t.estado === 'bloqueada' ? ' 🔒' : '');
+    const marcaEstado = { bloqueada: ' 🔒', reservada: ' ⏳', utilizada: ' ✅' }[t.estado] || '';
+    const td3 = document.createElement('td'); td3.textContent = '×' + t.cantidad + marcaEstado;
+    if (marcaEstado) td3.title = t.estado;
     const td4 = document.createElement('td'); td4.textContent = fmtMoneda(t.costo_total);
     const td5 = document.createElement('td'); td5.style.whiteSpace = 'nowrap';
     const ed = document.createElement('button'); ed.className = 'mini ghost'; ed.textContent = '✎';
@@ -429,8 +431,8 @@ async function cargarTablerosOpt() {
   const mid = g('o-material').value;
   const lista = g('o-tableros-lista');
   if (!mid) { lista.innerHTML = '<p class="muted">Selecciona un material para ver los tableros disponibles.</p>'; return; }
-  const tableros = await API.tableros({ material_id: mid });
-  if (!tableros.length) { lista.innerHTML = '<p class="muted">No hay tableros registrados para este material. Se usarán hojas estándar.</p>'; return; }
+  const tableros = await API.tableros({ material_id: mid, estado: 'disponible' });
+  if (!tableros.length) { lista.innerHTML = '<p class="muted">No hay tableros disponibles para este material. Se usarán hojas estándar.</p>'; return; }
   lista.textContent = '';
   tableros.forEach((t) => {
     const row = document.createElement('label');
@@ -1971,10 +1973,14 @@ async function guardarOrdenCorte() {
   const { plan, material_id, mat } = window.planActual || {};
   if (!plan || !plan.ok) return;
 
-  const sobras_ids = plan.sobras_usadas.map((s) => parseInt(String(s.sobra_id).replace(/^S/, ''), 10));
+  const idsUsados = plan.sobras_usadas.map((s) => parseInt(String(s.sobra_id).replace(/^S/, ''), 10));
+  const esTableros = plan.modo === 'tableros';
+  const sobras_ids = esTableros ? [] : idsUsados;
+  const tableros_ids = esTableros ? idsUsados : [];
   const datos = JSON.parse(JSON.stringify({
     plan: plan,
     sobras_ids: sobras_ids,
+    tableros_ids: tableros_ids,
     piezas: plan.colocaciones.map((c) => ({ nombre: c.pieza, w: c.w, h: c.h, sobra_id: c.sobra_id })),
     cantos_piezas: window.CANTOS_OPT || {},
     muebles: mueblesCargados.map(m => ({
@@ -1990,6 +1996,7 @@ async function guardarOrdenCorte() {
       aprovechamiento_pct: plan.aprovechamiento_pct,
       sobras_usadas: plan.sobras_usadas.length,
       sobras_ids,
+      tableros_ids,
       datos,
     });
     if (r && r.ok) {
@@ -2185,8 +2192,9 @@ async function mostrarChecklist(ordenId) {
 
   document.getElementById('btn-confirmar-corte').addEventListener('click', async () => {
     const confirmadas = [...document.querySelectorAll('.chk-sobra:checked')].map((c) => parseInt(c.value));
-    if (!confirmadas.length) { toast('Debes marcar al menos una sobra'); return; }
-    const r = await API.confirmarOrden(ordenId, confirmadas);
+    if (!confirmadas.length) { toast('Debes marcar al menos una sobra o tablero'); return; }
+    const esTableros = plan.modo === 'tableros';
+    const r = await API.confirmarOrden(ordenId, esTableros ? [] : confirmadas, esTableros ? confirmadas : []);
     if (r && r.ok) {
       toast('Corte confirmado ✓');
       overlay.remove();

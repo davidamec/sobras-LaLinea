@@ -437,17 +437,22 @@ async function guardarOrdenColores(resultados) {
   // Guardar una sola orden con todos los colores
   const planes = resultados
     .filter(r => r.ok)
-    .map(r => ({
+    .map(r => {
+      const ids = (r.sobras_usadas || []).map((s) => parseInt(String(s.sobra_id).replace(/^S/, ''), 10));
+      const esTableros = r.modo === 'tableros';
+      return {
       material_id: r.material_id,
       color: r.color || '',
       grosor: r.grosor || 0,
       marca: r.marca || '',
       aprovechamiento_pct: r.aprovechamiento_pct || 0,
       sobras_usadas: (r.sobras_usadas || []).length,
-      sobras_ids: (r.sobras_usadas || []).map((s) => parseInt(String(s.sobra_id).replace(/^S/, ''), 10)),
+      sobras_ids: esTableros ? [] : ids,
+      tableros_ids: esTableros ? ids : [],
       plan: r,
       cantos_piezas: window.CANTOS_OPT || {},
-    }));
+    };
+    });
 
   if (!planes.length) { toast('No hay planes para guardar'); return; }
 

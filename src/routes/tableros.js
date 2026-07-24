@@ -10,7 +10,7 @@ const tableroSchema = z.object({
   largo: z.coerce.number().positive().nullish(),
   ancho: z.coerce.number().positive().nullish(),
   cantidad: z.coerce.number().int().positive().default(1),
-  estado: z.enum(['disponible', 'bloqueada']).default('disponible'),
+  estado: z.enum(['disponible', 'bloqueada', 'reservada', 'utilizada']).default('disponible'),
   ubicacion: z.string().max(120).nullish(),
   notas: z.string().max(500).nullish(),
 });

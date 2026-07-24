@@ -52,7 +52,7 @@ router.post('/', async (req, res) => {
     if (usar_tableros) {
       // Usar tableros del material
       const { rows: tableros } = await db.query(
-        'SELECT * FROM tableros WHERE material_id = $1', [materialId]
+        `SELECT * FROM tableros WHERE material_id = $1 AND estado='disponible'`, [materialId]
       );
 
       if (!tableros.length) {
@@ -62,7 +62,7 @@ router.post('/', async (req, res) => {
           grosor: mat.grosor,
           marca: mat.nombre_marca,
           ok: false,
-          error: 'No hay tableros de este material'
+          error: 'No hay tableros disponibles de este material'
         });
         continue;
       }

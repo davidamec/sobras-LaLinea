@@ -37,10 +37,10 @@ router.post('/', async (req, res) => {
   if (tableros_ids && tableros_ids.length) {
     // === MODO TABLEROS: usar solo los tableros seleccionados como hojas ===
     const { rows: tableros } = await db.query(
-      'SELECT * FROM tableros WHERE id = ANY($1::int[]) AND material_id = $2',
+      `SELECT * FROM tableros WHERE id = ANY($1::int[]) AND material_id = $2 AND estado='disponible'`,
       [tableros_ids, material_id]
     );
-    if (!tableros.length) return res.status(400).json({ ok: false, error: 'Ningún tablero seleccionado coincide con el material.' });
+    if (!tableros.length) return res.status(400).json({ ok: false, error: 'Ningún tablero seleccionado está disponible para este material.' });
 
     const sobrasMap = {};
     const sobrasParaOpcut = tableros.map((t) => {

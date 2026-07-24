@@ -32,14 +32,30 @@ const guardarSchema = z.object({
   aprovechamiento_pct: z.number(),
   sobras_usadas: z.number(),
   sobras_ids: z.array(z.number()),
+  tableros_ids: z.array(z.number()).optional().default([]),
   datos: z.any(),
 });
+
+// Extrae { sobras, tableros } (arrays de IDs) del campo datos de una orden.
+function idsDeOrden(datos) {
+  let sobras = [], tableros = [];
+  if (datos) {
+    if (datos.multi_color && datos.planes) {
+      sobras = [...new Set(datos.planes.flatMap(pl => pl.sobras_ids || []))];
+      tableros = [...new Set(datos.planes.flatMap(pl => pl.tableros_ids || []))];
+    } else {
+      sobras = datos.sobras_ids || [];
+      tableros = datos.tableros_ids || [];
+    }
+  }
+  return { sobras, tableros };
+}
 
 // POST /api/ordenes — guardar una nueva orden
 router.post('/', async (req, res) => {
   const p = guardarSchema.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });
-  const { material_id, nombre_material, aprovechamiento_pct, sobras_usadas, sobras_ids, datos } = p.data;
+  const { material_id, nombre_material, aprovechamiento_pct, sobras_usadas, sobras_ids, tableros_ids, datos } = p.data;
 
   const client = await db.pool.connect();
   try {
@@ -61,6 +77,14 @@ router.post('/', async (req, res) => {
       );
     }
 
+    // Marcar tableros como reservados
+    if (tableros_ids.length) {
+      await client.query(
+        `UPDATE tableros SET estado='reservada' WHERE id = ANY($1::int[]) AND estado='disponible'`,
+        [tableros_ids]
+      );
+    }
+
     await client.query('COMMIT');
     res.json({ id: ordenId, ok: true });
   } catch (e) {
@@ -75,6 +99,7 @@ router.post('/', async (req, res) => {
 // POST /api/ordenes/:id/confirmar — confirmar corte realizado
 router.post('/:id/confirmar', async (req, res) => {
   const { sobras_confirmadas } = req.body; // array de IDs de sobras que SÍ se usaron
+  const tableros_confirmados = Array.isArray(req.body.tableros_confirmados) ? req.body.tableros_confirmados : [];
   if (!Array.isArray(sobras_confirmadas)) return res.status(400).json({ error: 'sobras_confirmadas requerido' });
 
   const client = await db.pool.connect();
@@ -87,17 +112,10 @@ router.post('/:id/confirmar', async (req, res) => {
       [req.params.id]
     );
 
-    // Sobras de ESTA orden (normal o multi-color)
+    // Sobras y tableros de ESTA orden (normal o multi-color)
     const { rows: ordRows } = await client.query('SELECT datos FROM ordenes_corte WHERE id=$1', [req.params.id]);
-    let sobrasOrden = [];
-    if (ordRows.length && ordRows[0].datos) {
-      const d = ordRows[0].datos;
-      if (d.multi_color && d.planes) {
-        sobrasOrden = [...new Set(d.planes.flatMap(pl => pl.sobras_ids || []))];
-      } else if (d.sobras_ids) {
-        sobrasOrden = d.sobras_ids;
-      }
-    }
+    const { sobras: sobrasOrden, tableros: tablerosOrden } =
+      idsDeOrden(ordRows.length ? ordRows[0].datos : null);
 
     // Sobras confirmadas → utilizada
     if (sobras_confirmadas.length) {
@@ -113,6 +131,23 @@ router.post('/:id/confirmar', async (req, res) => {
       await client.query(
         `UPDATE sobras SET estado='disponible' WHERE estado='reservada' AND id = ANY($1::int[])`,
         [noConfirmadas]
+      );
+    }
+
+    // Tableros confirmados → utilizada
+    if (tableros_confirmados.length) {
+      await client.query(
+        `UPDATE tableros SET estado='utilizada' WHERE id = ANY($1::int[])`,
+        [tableros_confirmados]
+      );
+    }
+
+    // Tableros de esta orden NO confirmados → disponibles
+    const tabNoConfirmados = tablerosOrden.filter(id => !tableros_confirmados.includes(id));
+    if (tabNoConfirmados.length) {
+      await client.query(
+        `UPDATE tableros SET estado='disponible' WHERE estado='reservada' AND id = ANY($1::int[])`,
+        [tabNoConfirmados]
       );
     }
 
@@ -133,23 +168,21 @@ router.post('/:id/cancelar', async (req, res) => {
   try {
     await client.query('BEGIN');
 
-    // Liberar sobras reservadas de esta orden
+    // Liberar sobras y tableros reservados de esta orden
     const { rows } = await client.query('SELECT datos FROM ordenes_corte WHERE id=$1', [req.params.id]);
-    let sobrasIds = [];
-    if (rows.length && rows[0].datos) {
-      const d = rows[0].datos;
-      if (d.multi_color && d.planes) {
-        // Multi-color: recolectar sobras_ids de cada plan
-        sobrasIds = [...new Set(d.planes.flatMap(pl => pl.sobras_ids || []))];
-      } else if (d.sobras_ids) {
-        sobrasIds = d.sobras_ids;
-      }
-    }
+    const { sobras: sobrasIds, tableros: tablerosIds } =
+      idsDeOrden(rows.length ? rows[0].datos : null);
 
     if (sobrasIds.length) {
       await client.query(
         `UPDATE sobras SET estado='disponible' WHERE estado='reservada' AND id = ANY($1::int[])`,
         [sobrasIds]
+      );
+    }
+    if (tablerosIds.length) {
+      await client.query(
+        `UPDATE tableros SET estado='disponible' WHERE estado='reservada' AND id = ANY($1::int[])`,
+        [tablerosIds]
       );
     }
 
@@ -175,6 +208,7 @@ const coloresSchema = z.object({
     aprovechamiento_pct: z.coerce.number().optional().default(0),
     sobras_usadas: z.number().int().optional().default(0),
     sobras_ids: z.array(z.number().int()).optional().default([]),
+    tableros_ids: z.array(z.number().int()).optional().default([]),
     plan: z.any(),
     cantos_piezas: z.any().optional(),
   })).min(1).max(10),
@@ -193,6 +227,7 @@ router.post('/colores', async (req, res) => {
   const avgPct = planes.length ? Math.round(planes.reduce((s, pl) => s + (pl.aprovechamiento_pct || 0), 0) / planes.length) : 0;
   const totalSobras = planes.reduce((s, pl) => s + (pl.sobras_usadas || 0), 0);
   const allSobrasIds = [...new Set(planes.flatMap(pl => pl.sobras_ids || []))];
+  const allTablerosIds = [...new Set(planes.flatMap(pl => pl.tableros_ids || []))];
 
   // Nombre: lista de colores
   const nombreMat = nombre || planes.map(pl => pl.color + ' ' + pl.grosor + 'mm').join(', ');
@@ -207,6 +242,7 @@ router.post('/colores', async (req, res) => {
       aprovechamiento_pct: pl.aprovechamiento_pct,
       sobras_usadas: pl.sobras_usadas,
       sobras_ids: pl.sobras_ids || [],
+      tableros_ids: pl.tableros_ids || [],
       plan: pl.plan,
       cantos_piezas: pl.cantos_piezas || {},
     })),
@@ -229,6 +265,14 @@ router.post('/colores', async (req, res) => {
       await client.query(
         `UPDATE sobras SET estado='reservada' WHERE id = ANY($1::int[]) AND estado='disponible'`,
         [allSobrasIds]
+      );
+    }
+
+    // Marcar todos los tableros como reservados
+    if (allTablerosIds.length) {
+      await client.query(
+        `UPDATE tableros SET estado='reservada' WHERE id = ANY($1::int[]) AND estado='disponible'`,
+        [allTablerosIds]
       );
     }
 

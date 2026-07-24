@@ -117,9 +117,10 @@ window.API = {
       headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(d) });
     return r.json();
   },
-  async confirmarOrden(id, sobras_confirmadas) {
+  async confirmarOrden(id, sobras_confirmadas, tableros_confirmados) {
     const r = await fetch('/api/ordenes/' + id + '/confirmar', { method: 'POST',
-      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sobras_confirmadas }) });
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sobras_confirmadas, tableros_confirmados: tableros_confirmados || [] }) });
     return r.json();
   },
   async cancelarOrden(id) {
