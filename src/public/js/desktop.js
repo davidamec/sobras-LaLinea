@@ -2162,18 +2162,32 @@ async function mostrarChecklist(ordenId) {
   const orden = await API.orden(ordenId);
   if (!orden) return toast('Orden no encontrada');
   const datos = orden.datos;
-  const plan = datos.plan;
-  if (!plan || !plan.sobras_usadas) return toast('Datos incompletos');
 
-  const sobrasInfo = plan.sobras_info || {};
+  // Normalizar a lista de planes: orden normal (datos.plan) o multi-color (datos.planes)
+  let planes = [];
+  if (datos && datos.multi_color && datos.planes) {
+    planes = datos.planes.map((pl) => ({ plan: pl.plan, color: pl.color || '' }));
+  } else if (datos && datos.plan) {
+    planes = [{ plan: datos.plan, color: '' }];
+  }
+  planes = planes.filter((p) => p.plan && p.plan.sobras_usadas);
+  if (!planes.length) return toast('Datos incompletos');
+
   let html = '<div class="modal-scroll">';
-  plan.sobras_usadas.forEach((su) => {
-    const info = sobrasInfo[su.sobra_id] || {};
-    const codigo = info.codigo || su.sobra_id;
-    const medida = Math.round(su.largo || 0) + ' × ' + Math.round(su.ancho || 0);
-    html += '<label class="fila-chk">' +
-      '<input type="checkbox" class="chk-sobra" value="' + parseInt(String(su.sobra_id).replace(/^S/, ''), 10) + '" checked>' +
-      '<b>' + codigo + '</b> — ' + medida + ' mm</label>';
+  planes.forEach((p) => {
+    const plan = p.plan;
+    const esTableros = plan.modo === 'tableros';
+    const sobrasInfo = plan.sobras_info || {};
+    if (p.color) html += '<div class="muted" style="margin:6px 0 2px"><b>🎨 ' + p.color + '</b></div>';
+    plan.sobras_usadas.forEach((su) => {
+      const info = sobrasInfo[su.sobra_id] || {};
+      const codigo = info.codigo || su.sobra_id;
+      const medida = Math.round(su.largo || 0) + ' × ' + Math.round(su.ancho || 0);
+      html += '<label class="fila-chk">' +
+        '<input type="checkbox" class="chk-sobra" data-tipo="' + (esTableros ? 'tablero' : 'sobra') + '"' +
+        ' value="' + parseInt(String(su.sobra_id).replace(/^S/, ''), 10) + '" checked>' +
+        (esTableros ? '🪵 ' : '') + '<b>' + codigo + '</b> — ' + medida + ' mm</label>';
+    });
   });
   html += '</div>';
   html += '<div class="modal-acciones">' +
@@ -2185,16 +2199,17 @@ async function mostrarChecklist(ordenId) {
   const modal = document.createElement('div');
   modal.className = 'modal-box';
   modal.innerHTML = '<h3>✅ Confirmar corte — Orden N°' + ordenId + '</h3>' +
-    '<p class="muted" style="margin-bottom:10px">Marca las sobras que <b>sí</b> se usaron en este corte:</p>' +
+    '<p class="muted" style="margin-bottom:10px">Marca las sobras/tableros que <b>sí</b> se usaron en este corte:</p>' +
     html;
   overlay.appendChild(modal);
   document.body.appendChild(overlay);
 
   document.getElementById('btn-confirmar-corte').addEventListener('click', async () => {
-    const confirmadas = [...document.querySelectorAll('.chk-sobra:checked')].map((c) => parseInt(c.value));
-    if (!confirmadas.length) { toast('Debes marcar al menos una sobra o tablero'); return; }
-    const esTableros = plan.modo === 'tableros';
-    const r = await API.confirmarOrden(ordenId, esTableros ? [] : confirmadas, esTableros ? confirmadas : []);
+    const checks = [...document.querySelectorAll('.chk-sobra:checked')];
+    if (!checks.length) { toast('Debes marcar al menos una sobra o tablero'); return; }
+    const sobrasConf = checks.filter((c) => c.dataset.tipo !== 'tablero').map((c) => parseInt(c.value));
+    const tablerosConf = checks.filter((c) => c.dataset.tipo === 'tablero').map((c) => parseInt(c.value));
+    const r = await API.confirmarOrden(ordenId, sobrasConf, tablerosConf);
     if (r && r.ok) {
       toast('Corte confirmado ✓');
       overlay.remove();
