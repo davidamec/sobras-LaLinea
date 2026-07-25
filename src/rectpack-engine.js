@@ -327,6 +327,17 @@ async function optimizar(sobras, piezas, kerf = KERF_DEFECTO, estrategia = 'comp
     }
   }
 
+  // Expandir sobras por cantidad: una fila con cantidad ×N son N hojas reales.
+  // Cada copia recibe un id "12#2" (parseInt lo reduce al id real 12 en el resto del sistema).
+  const sobrasExp = [];
+  for (const s of sobras) {
+    const n = Math.max(1, parseInt(s.cantidad || 1, 10));
+    for (let i = 0; i < n; i++) {
+      sobrasExp.push({ ...s, id: n === 1 ? s.id : `${s.id}#${i + 1}`, cantidad: 1 });
+    }
+  }
+  sobras = sobrasExp;
+
   const totalPiezas = ordenarPiezas(piezas).length;
 
   // Definir estrategias de orden de sobras
