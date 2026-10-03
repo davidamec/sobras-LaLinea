@@ -217,3 +217,57 @@ svg .corte-num { fill: #fde68a; font-weight: 700; }
 button.sub { font-size: 13px; padding: 4px 12px; background: transparent; color: var(--muted, #9aa3b2); border: 1px solid var(--line, #2a2f3a); border-radius: 999px; cursor: pointer; }
 button.sub:hover { color: var(--text, #e6e8ec); border-color: var(--muted, #9aa3b2); }
 button.sub.active { background: var(--accent, #60a5fa); color: #000; border-color: var(--accent, #60a5fa); font-weight: 600; }
+
+/* ===== Proyectos: costos por trabajo, clientes y catálogo de herrajes/eléctricos ===== */
+textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line, #2a2f3a); border-radius: var(--r-sm, 8px);
+  font-size: 15px; background: #0f1311; color: var(--ink, #e6e8ec); font-family: inherit; resize: vertical; }
+textarea:focus { outline: none; border-color: var(--accent, #60a5fa); box-shadow: 0 0 0 3px var(--accent-soft, rgba(96,165,250,.15)); }
+textarea::placeholder { color: var(--faint, #6d7a72); }
+.pro-subtabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
+.pro-layout { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 22px; align-items: start; }
+@media (max-width: 900px) { .pro-layout { grid-template-columns: 1fr; } }
+.pro-fecha { flex: 0 0 180px !important; }
+.pro-sec { margin-top: 24px; }
+.pro-inline { display: flex; gap: 8px; align-items: center; }
+.pro-inline > select, .pro-inline > input { flex: 1; min-width: 0; }
+.pro-inline > button { flex: 0 0 auto; white-space: nowrap; }
+.pro-inline > input.pro-cant { flex: 0 0 90px; }
+.pro-barra { margin-bottom: 12px; }
+.pro-items { font-size: 13px; margin-bottom: 8px; }
+.pro-items td { padding: 6px 4px; vertical-align: middle; }
+.pro-items input { padding: 6px 8px; font-size: 14px; }
+.pro-items input.pro-cant-linea { width: 76px; }
+.pro-items input.pro-precio-linea { width: 110px; }
+.pro-num { text-align: right !important; white-space: nowrap; font-family: var(--mono, monospace); }
+.pro-nowrap { white-space: nowrap; }
+.pro-acc { white-space: nowrap; text-align: right; }
+.pro-acc button + button { margin-left: 4px; }
+.pro-aviso { color: var(--warn, #f59e0b); font-size: 12px; }
+.pro-clic { cursor: pointer; text-decoration: underline; text-decoration-color: var(--accent-line, #2a2f3a); text-underline-offset: 3px; }
+tr.pro-sel { background: var(--accent-soft, rgba(96,165,250,.12)); }
+.pro-foto-mini { width: 36px; height: 36px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line, #2a2f3a);
+  background: #fff; display: flex; align-items: center; justify-content: center; }
+span.pro-foto-mini { background: var(--card-2, #1d231e); color: var(--faint, #6d7a72); font-size: 11px; }
+.pro-foto-box { display: flex; gap: 12px; align-items: center; }
+.pro-foto-box img { width: 96px; height: 96px; object-fit: contain; border-radius: 8px; border: 1px solid var(--line, #2a2f3a); background: #fff; }
+.pro-foto-box input[type=file] { font-size: 12px; padding: 6px; }
+.pro-foto-box button { margin-top: 6px; }
+.pro-mo { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 600px) { .pro-mo { grid-template-columns: 1fr; } }
+.pro-mo-calc { margin: 6px 0 0; font-size: 13px; color: var(--muted, #9aa3b2); font-family: var(--mono, monospace); }
+.pro-resumen { position: sticky; top: 76px; background: var(--card-2, #1d231e); border: 1px solid var(--line, #2a2f3a);
+  border-radius: var(--r-sm, 8px); padding: 14px; }
+.pro-resumen td { padding: 6px 2px; font-size: 13px; }
+.pro-total { display: flex; justify-content: space-between; align-items: baseline; margin-top: 10px; padding-top: 10px;
+  border-top: 1px solid var(--line, #2a2f3a); font-weight: 700; }
+.pro-total b { font-size: 22px; color: var(--accent, #60a5fa); font-family: var(--mono, monospace); }
+.pro-resumen .pro-aviso { margin: 10px 0 0; }
+.pro-resumen .form-acciones > button { white-space: nowrap; padding-left: 12px; padding-right: 12px; }
+.pro-resumen .form-acciones > button.ghost { flex: 0 0 auto; }
+.pro-btn-full { width: 100%; margin-top: 8px; }
+.cli-detalle { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line, #2a2f3a); }
+.cli-detalle > button { margin-top: 10px; }
+.cli-dato { margin-bottom: 10px; font-size: 14px; }
+.cli-dato b { display: block; font-size: 11px; color: var(--muted, #9aa3b2); text-transform: uppercase; letter-spacing: .06em; }
+.cli-dato div { white-space: pre-wrap; }
+.modal-box textarea { font-size: 14px; }

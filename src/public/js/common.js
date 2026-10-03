@@ -176,6 +176,61 @@ window.API = {
     return r.json();
   },
   async evaluarParametrico(id, dims) { const r = await fetch('/api/parametricos/' + id + '/evaluar?' + new URLSearchParams(dims)); return r.json(); },
+
+  // ---- Proyectos: clientes, catálogo de herrajes/eléctricos y costos por trabajo ----
+  async clientes() { const r = await fetch('/api/clientes'); return r.json(); },
+  async cliente(id) { const r = await fetch('/api/clientes/' + id); return r.json(); },
+  async crearCliente(c) {
+    const r = await fetch('/api/clientes', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
+    return r.json();
+  },
+  async editarCliente(id, c) {
+    const r = await fetch('/api/clientes/' + id, { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c) });
+    return r.json();
+  },
+  async borrarCliente(id) { const r = await fetch('/api/clientes/' + id, { method: 'DELETE' }); return r.json(); },
+
+  async insumos(tipo) { const r = await fetch('/api/insumos' + (tipo ? ('?tipo=' + tipo) : '')); return r.json(); },
+  async crearInsumo(i) {
+    const r = await fetch('/api/insumos', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(i) });
+    return r.json();
+  },
+  async editarInsumo(id, i) {
+    const r = await fetch('/api/insumos/' + id, { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(i) });
+    return r.json();
+  },
+  async borrarInsumo(id) { const r = await fetch('/api/insumos/' + id, { method: 'DELETE' }); return r.json(); },
+  async subirFotoInsumo(id, b64) {
+    const r = await fetch('/api/insumos/' + id + '/foto', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ foto: b64 }) });
+    return r.json();
+  },
+  async quitarFotoInsumo(id) { const r = await fetch('/api/insumos/' + id + '/foto', { method: 'DELETE' }); return r.json(); },
+
+  async proyectos(params = {}) {
+    const q = new URLSearchParams(params).toString();
+    const r = await fetch('/api/proyectos' + (q ? ('?' + q) : '')); return r.json();
+  },
+  async proyecto(id) { const r = await fetch('/api/proyectos/' + id); return r.json(); },
+  async crearProyecto(p) {
+    const r = await fetch('/api/proyectos', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+    return r.json();
+  },
+  async editarProyecto(id, p) {
+    const r = await fetch('/api/proyectos/' + id, { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p) });
+    return r.json();
+  },
+  async borrarProyecto(id) { const r = await fetch('/api/proyectos/' + id, { method: 'DELETE' }); return r.json(); },
+  async actualizarPreciosProyecto(id) {
+    const r = await fetch('/api/proyectos/' + id + '/actualizar-precios', { method: 'POST' });
+    return r.json();
+  },
 };
 
 // Carga el ancho de sierra global al iniciar (lo usan refilado, optimizador y lista de corte).

@@ -58,4 +58,49 @@ function codigoPieza(prefijo, id, color) {
   return prefijo + abreviaColor(color) + String(id).padStart(4, '0');
 }
 
-module.exports = { mapaMateriales, nombreMaterial, costoArea, utilRefilado, abreviaColor, codigoPieza };
+// ===== Proyectos (pestaña Proyectos) =====
+// Total de un proyecto = Polyboard (tableros+cantos) + herrajes + eléctricos + estructuras
+// + días × tarifa (construcción e instalación) + transporte.
+// p trae las columnas de proyectos y las sumas de sus líneas (suma_herrajes, etc.).
+function totalesProyecto(p) {
+  const n = (x) => Number(x) || 0;
+  const r2 = (x) => Math.round(x * 100) / 100;
+  const t = {
+    polyboard: r2(n(p.costo_polyboard)),
+    herrajes: r2(n(p.suma_herrajes)),
+    electricos: r2(n(p.suma_electricos)),
+    estructuras: r2(n(p.suma_estructuras)),
+    construccion: r2(n(p.dias_construccion) * n(p.tarifa_dia)),
+    instalacion: r2(n(p.dias_instalacion) * n(p.tarifa_dia)),
+    transporte: r2(n(p.transporte)),
+  };
+  t.total = r2(Object.values(t).reduce((a, b) => a + b, 0));
+  return t;
+}
+
+// Proyectos (con nombre del cliente) + totales. where/params filtran (ej: 'WHERE p.id=$1').
+async function proyectosConTotales(where = '', params = []) {
+  const { rows } = await db.query(
+    `SELECT p.id, p.cliente_id, c.nombre AS cliente_nombre, p.nombre,
+            to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.notas, p.costo_polyboard,
+            p.dias_construccion, p.dias_instalacion, p.tarifa_dia, p.transporte,
+            p.created_at, p.updated_at,
+            COALESCE(s.herrajes, 0) AS suma_herrajes,
+            COALESCE(s.electricos, 0) AS suma_electricos,
+            COALESCE(s.estructuras, 0) AS suma_estructuras
+       FROM proyectos p
+       JOIN clientes c ON c.id = p.cliente_id
+       LEFT JOIN (
+         SELECT proyecto_id,
+                SUM(cantidad * precio_unit) FILTER (WHERE tipo = 'herraje') AS herrajes,
+                SUM(cantidad * precio_unit) FILTER (WHERE tipo = 'electrico') AS electricos,
+                SUM(cantidad * precio_unit) FILTER (WHERE tipo = 'estructura') AS estructuras
+           FROM proyecto_items GROUP BY proyecto_id
+       ) s ON s.proyecto_id = p.id
+      ${where}
+      ORDER BY p.fecha DESC, p.id DESC`, params);
+  return rows.map((p) => ({ ...p, totales: totalesProyecto(p) }));
+}
+
+module.exports = { mapaMateriales, nombreMaterial, costoArea, utilRefilado, abreviaColor, codigoPieza,
+  totalesProyecto, proyectosConTotales };

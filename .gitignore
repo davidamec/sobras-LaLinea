@@ -5,3 +5,4 @@ src/public/uploads/*
 *.db
 __pycache__/
 extras/
+src/public/img/insumos/

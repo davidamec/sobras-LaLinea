@@ -17,6 +17,7 @@ const schema = z.object({
   hoja_orientacion: z.enum(['vertical', 'horizontal']).optional(),
   hoja_tamano: z.enum(['A4', 'A5']).optional(),
   estrategia_opt: z.enum(['compacto', 'expandido', 'mixto']).optional(),
+  tarifa_dia: z.coerce.number().min(0).max(100000).optional(),
 });
 
 router.put('/', async (req, res) => {

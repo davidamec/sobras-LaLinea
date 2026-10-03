@@ -22,6 +22,7 @@
     <button id="tab-mat">Material</button>
     <button id="tab-mar">Marcas</button>
     <button id="tab-mue">Muebles</button>
+    <button id="tab-pro">Proyectos</button>
     <button id="tab-aj">Ajustes</button>
   </div>
 
@@ -579,6 +580,174 @@
     </div><!-- fin sub-mue-parametricos-view -->
   </div>
 
+  <!-- PROYECTOS (costos de insumos por trabajo, clientes y catálogo) -->
+  <div id="sec-pro" class="hide">
+    <div class="pro-subtabs">
+      <button id="sub-pro-proyectos" class="sub active">📋 Proyectos</button>
+      <button id="sub-pro-clientes" class="sub">👤 Clientes</button>
+      <button id="sub-pro-herrajes" class="sub">🔩 Herrajes</button>
+      <button id="sub-pro-electricos" class="sub">💡 Eléctricos</button>
+    </div>
+
+    <!-- Proyectos: editor + lista -->
+    <div id="sub-pro-proyectos-view">
+      <div class="card hide" id="pro-editor">
+        <h2 id="pro-titulo">Nuevo proyecto</h2>
+        <div class="pro-layout">
+          <div>
+            <div class="row">
+              <div><label for="pro-nombre">Proyecto</label><input id="pro-nombre" placeholder="Ej: Cocina, Closet dormitorio" autocomplete="off"></div>
+              <div class="pro-fecha"><label for="pro-fecha">Fecha</label><input id="pro-fecha" type="date"></div>
+            </div>
+            <label for="pro-cliente">Cliente</label>
+            <div class="pro-inline">
+              <select id="pro-cliente"></select>
+              <button class="ghost mini" id="pro-cliente-nuevo" type="button">+ Nuevo cliente</button>
+            </div>
+            <label for="pro-notas">Notas</label>
+            <textarea id="pro-notas" rows="2" placeholder="Opcional"></textarea>
+
+            <h3 class="pro-sec">1 · Tableros y cantos (Polyboard)</h3>
+            <input id="pro-polyboard" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Total que da Polyboard ($)">
+
+            <h3 class="pro-sec">2 · Herrajes</h3>
+            <table class="pro-items"><thead><tr><th></th><th>Herraje</th><th>Cant.</th><th class="pro-num">Precio</th><th class="pro-num">Subtotal</th><th></th></tr></thead>
+              <tbody id="pro-herrajes"></tbody></table>
+            <div class="pro-inline">
+              <select id="pro-add-herraje" aria-label="Herraje del catálogo"></select>
+              <input id="pro-add-herraje-cant" class="pro-cant" type="number" min="0" step="any" value="1" aria-label="Cantidad">
+              <button class="ghost mini" id="pro-add-herraje-btn" type="button">+ Agregar</button>
+            </div>
+
+            <h3 class="pro-sec">3 · Accesorios eléctricos</h3>
+            <table class="pro-items"><thead><tr><th></th><th>Accesorio</th><th>Cant.</th><th class="pro-num">Precio</th><th class="pro-num">Subtotal</th><th></th></tr></thead>
+              <tbody id="pro-electricos"></tbody></table>
+            <div class="pro-inline">
+              <select id="pro-add-electrico" aria-label="Accesorio eléctrico del catálogo"></select>
+              <input id="pro-add-electrico-cant" class="pro-cant" type="number" min="0" step="any" value="1" aria-label="Cantidad">
+              <button class="ghost mini" id="pro-add-electrico-btn" type="button">+ Agregar</button>
+            </div>
+
+            <h3 class="pro-sec">4 · Estructuras metálicas</h3>
+            <table class="pro-items"><thead><tr><th>Descripción</th><th>Cant.</th><th>Precio unit. ($)</th><th class="pro-num">Subtotal</th><th></th></tr></thead>
+              <tbody id="pro-estructuras"></tbody></table>
+            <button class="ghost mini" id="pro-add-estructura" type="button">+ Agregar estructura</button>
+
+            <div class="pro-mo">
+              <div>
+                <h3 class="pro-sec">5 · Mano de obra construcción</h3>
+                <label for="pro-dias-cons">Días de trabajo (mínimo medio día)</label>
+                <input id="pro-dias-cons" type="number" min="0.5" step="0.5" value="0.5">
+                <p class="pro-mo-calc" id="pro-mo-cons"></p>
+              </div>
+              <div>
+                <h3 class="pro-sec">6 · Mano de obra instalación</h3>
+                <label for="pro-dias-inst">Días de trabajo (0 si no hay instalación)</label>
+                <input id="pro-dias-inst" type="number" min="0" step="0.5" value="0">
+                <p class="pro-mo-calc" id="pro-mo-inst"></p>
+              </div>
+            </div>
+
+            <h3 class="pro-sec">7 · Transporte</h3>
+            <input id="pro-transporte" type="number" min="0" step="0.01" inputmode="decimal" placeholder="$">
+          </div>
+
+          <div class="pro-resumen">
+            <h3>Resumen de costos</h3>
+            <table><tbody id="pro-resumen"></tbody></table>
+            <div class="pro-total"><span>TOTAL</span><b id="pro-total">$0.00</b></div>
+            <p class="pro-aviso hide" id="pro-aviso-precios"></p>
+            <div class="form-acciones">
+              <button id="pro-guardar" type="button">Guardar proyecto</button>
+              <button class="ghost" id="pro-cerrar" type="button">Cerrar</button>
+            </div>
+            <button class="ghost mini pro-btn-full hide" id="pro-actualizar-precios" type="button">↻ Actualizar precios del catálogo</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Proyectos</h2>
+        <div class="pro-inline pro-barra">
+          <input id="pro-buscar" placeholder="Buscar por proyecto o cliente" autocomplete="off">
+          <button id="pro-nuevo" type="button">+ Nuevo proyecto</button>
+        </div>
+        <table><thead><tr><th>Fecha</th><th>Proyecto</th><th>Cliente</th><th class="pro-num">Total</th><th></th></tr></thead>
+          <tbody id="pro-lista"></tbody></table>
+        <p class="muted" id="pro-lista-pie"></p>
+      </div>
+    </div>
+
+    <!-- Clientes: ficha + historial de trabajos -->
+    <div id="sub-pro-clientes-view" class="hide">
+      <div class="grid2">
+        <div class="card">
+          <h2 id="cli-titulo">Nuevo cliente</h2>
+          <label for="cli-nombre">Nombre</label><input id="cli-nombre" placeholder="Ej: Sra. Pérez" autocomplete="off">
+          <label for="cli-telefono">Teléfono</label><input id="cli-telefono" type="tel" placeholder="Opcional">
+          <label for="cli-direccion">Dirección</label><input id="cli-direccion" placeholder="Opcional">
+          <label for="cli-facturacion">Datos de facturación</label>
+          <textarea id="cli-facturacion" rows="4" placeholder="Texto libre: razón social, RUC/cédula, dirección, correo…"></textarea>
+          <label for="cli-notas">Notas</label><textarea id="cli-notas" rows="2" placeholder="Opcional"></textarea>
+          <div class="form-acciones">
+            <button id="cli-guardar" type="button">Agregar cliente</button>
+            <button class="ghost hide" id="cli-cancelar" type="button">Cancelar edición</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Clientes</h2>
+          <input id="cli-buscar" class="pro-barra" placeholder="Buscar por nombre o teléfono" autocomplete="off">
+          <table><thead><tr><th>Cliente</th><th>Teléfono</th><th class="pro-num">Trabajos</th><th class="pro-num">Total acumulado</th><th></th></tr></thead>
+            <tbody id="cli-lista"></tbody></table>
+          <p class="muted">Toca un cliente para ver su historial de trabajos.</p>
+          <div id="cli-detalle" class="cli-detalle hide">
+            <h3 id="cli-detalle-tit"></h3>
+            <div id="cli-detalle-datos"></div>
+            <table><thead><tr><th>Fecha</th><th>Trabajo</th><th class="pro-num">Total</th><th></th></tr></thead>
+              <tbody id="cli-trabajos"></tbody></table>
+            <button class="ghost mini" id="cli-nuevo-trabajo" type="button">+ Nuevo trabajo para este cliente</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Catálogo de herrajes / eléctricos (misma vista, cambia el tipo) -->
+    <div id="sub-pro-catalogo-view" class="hide">
+      <div class="grid2">
+        <div class="card">
+          <h2 id="ins-titulo">Nuevo herraje</h2>
+          <label for="ins-foto-input">📷 Foto (opcional)</label>
+          <div class="pro-foto-box">
+            <img id="ins-foto-prev" class="hide" alt="Foto">
+            <div>
+              <input type="file" id="ins-foto-input" accept="image/*">
+              <button class="ghost mini hide" id="ins-foto-quitar" type="button">× Quitar foto</button>
+            </div>
+          </div>
+          <label for="ins-nombre">Nombre</label><input id="ins-nombre" autocomplete="off">
+          <label for="ins-marca">Marca</label><input id="ins-marca" list="ins-marcas" placeholder="Opcional" autocomplete="off">
+          <datalist id="ins-marcas"></datalist>
+          <div class="row">
+            <div><label for="ins-unidad">Unidad</label>
+              <select id="ins-unidad"><option>unidad</option><option>par</option><option>juego</option><option>metro</option><option>caja</option><option>rollo</option><option>kit</option></select></div>
+            <div><label for="ins-precio">Precio de referencia ($)</label><input id="ins-precio" type="number" min="0" step="0.01" inputmode="decimal"></div>
+          </div>
+          <div class="form-acciones">
+            <button id="ins-guardar" type="button">Agregar</button>
+            <button class="ghost hide" id="ins-cancelar" type="button">Cancelar edición</button>
+          </div>
+          <p class="muted">Es una lista de precios, no inventario. Si cambias un precio aquí, los proyectos ya guardados conservan el precio con el que se armaron.</p>
+        </div>
+        <div class="card">
+          <h2 id="ins-lista-tit">Herrajes</h2>
+          <input id="ins-buscar" class="pro-barra" placeholder="Buscar por nombre o marca" autocomplete="off">
+          <table><thead><tr><th></th><th>Nombre</th><th>Marca</th><th>Unidad</th><th class="pro-num">Precio</th><th>Actualizado</th><th></th></tr></thead>
+            <tbody id="ins-lista"></tbody></table>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- AJUSTES -->
   <div id="sec-aj" class="hide">
     <div class="grid2">
@@ -609,6 +778,12 @@
         <p class="muted">Compacto intenta usar las sobras más pequeñas primero para no desperdiciar. Expandido distribuye en las más grandes preservando las chicas para usos futuros. Mixto prueba las dos estrategias.</p>
       </div>
       <div class="card">
+        <h2>Proyectos</h2>
+        <label for="cfg-tarifa-dia">Tarifa por día de mano de obra ($)</label>
+        <input id="cfg-tarifa-dia" type="number" min="0" step="0.5" value="25">
+        <p class="muted">Costo de un día de trabajo, para construcción e instalación (días × tarifa). Los proyectos nuevos toman esta tarifa; los ya guardados conservan la suya hasta que uses «Actualizar precios del catálogo» en el proyecto.</p>
+      </div>
+      <div class="card">
         <h2>Etiquetas — vista previa A4</h2>
         <div class="row">
           <div><label for="cfg-etiq-ancho">Ancho (mm)</label><input id="cfg-etiq-ancho" type="number" min="5" max="300" step="1" value="40"></div>
@@ -632,5 +807,6 @@
 <script src="/js/common.js"></script>
 <script src="/js/desktop.js"></script>
 <script src="/js/desktop-colores.js"></script>
+<script src="/js/desktop-proyectos.js"></script>
 </body>
 </html>

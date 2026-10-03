@@ -22,6 +22,9 @@ const tablerosRoutes = require('./routes/tableros');
 const etiquetasRoutes = require('./routes/etiquetas');
 const configRoutes = require('./routes/config');
 const parametricosRoutes = require('./routes/parametricos');
+const clientesRoutes = require('./routes/clientes');
+const insumosRoutes = require('./routes/insumos');
+const proyectosRoutes = require('./routes/proyectos');
 const config = require('./config');
 
 const app = express();
@@ -99,6 +102,9 @@ app.use('/api/muebles', mueblesRoutes);
 app.use('/api/ordenes', ordenesRoutes);
 app.use('/api/sesiones', sesionesRoutes);
 app.use('/api/parametricos', parametricosRoutes);
+app.use('/api/clientes', clientesRoutes);
+app.use('/api/insumos', insumosRoutes);
+app.use('/api/proyectos', proyectosRoutes);
 app.use('/api/config', configRoutes);
 
 // Página imprimible de etiquetas (requiere sesión).

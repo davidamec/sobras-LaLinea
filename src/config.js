@@ -4,7 +4,7 @@ const db = require('./db');
 
 const cache = { kerf_mm: 4, recorte_activo: false, recorte_max: 60, timeout_s: 30,
   etiquetas_por_hoja: 36, etiqueta_ancho_mm: 40, etiqueta_alto_mm: 30, hoja_orientacion: 'vertical', hoja_tamano: 'A4',
-  estrategia_opt: 'compacto' };
+  estrategia_opt: 'compacto', tarifa_dia: 25 };
 
 // Carga la config desde la base al arrancar (y tras cada cambio).
 async function load() {
@@ -21,6 +21,7 @@ async function load() {
       else if (r.clave === 'hoja_orientacion') { if (r.valor === 'horizontal' || r.valor === 'vertical') cache.hoja_orientacion = r.valor; }
       else if (r.clave === 'hoja_tamano') { if (r.valor === 'A4' || r.valor === 'A5') cache.hoja_tamano = r.valor; }
       else if (r.clave === 'estrategia_opt') { if (r.valor === 'compacto' || r.valor === 'expandido' || r.valor === 'mixto') cache.estrategia_opt = r.valor; }
+      else if (r.clave === 'tarifa_dia') { const n = Number(r.valor); if (n >= 0) cache.tarifa_dia = n; }
     }
   } catch (e) {
     // La tabla puede no existir aún (antes de migrar): se usan los valores por defecto.
@@ -34,6 +35,7 @@ function getTimeoutMs() { return cache.timeout_s * 1000; }
 function getEtiquetasPorHoja() { return cache.etiquetas_por_hoja; }
 function getEtiquetaDims() { return { ancho: cache.etiqueta_ancho_mm, alto: cache.etiqueta_alto_mm, orientacion: cache.hoja_orientacion, tamano: cache.hoja_tamano }; }
 function getEstrategiaOpt() { return cache.estrategia_opt; }
+function getTarifaDia() { return cache.tarifa_dia; }
 function all() { return { ...cache }; }
 
 // Actualiza una o varias claves. updates = { kerf_mm?, recorte_activo?, recorte_max? }
@@ -49,6 +51,7 @@ async function set(updates) {
   if (updates.hoja_orientacion != null) filas.push(['hoja_orientacion', updates.hoja_orientacion === 'horizontal' ? 'horizontal' : 'vertical']);
   if (updates.hoja_tamano != null) filas.push(['hoja_tamano', updates.hoja_tamano === 'A5' ? 'A5' : 'A4']);
   if (updates.estrategia_opt != null) filas.push(['estrategia_opt', updates.estrategia_opt]);
+  if (updates.tarifa_dia != null) filas.push(['tarifa_dia', String(Number(updates.tarifa_dia))]);
   for (const [k, v] of filas) {
     await db.query(
       `INSERT INTO config (clave, valor) VALUES ($1, $2)
@@ -58,4 +61,4 @@ async function set(updates) {
   return all();
 }
 
-module.exports = { load, getKerf, getRecorte, getTimeoutMs, getEtiquetasPorHoja, getEtiquetaDims, getEstrategiaOpt, all, set };
+module.exports = { load, getKerf, getRecorte, getTimeoutMs, getEtiquetasPorHoja, getEtiquetaDims, getEstrategiaOpt, getTarifaDia, all, set };
