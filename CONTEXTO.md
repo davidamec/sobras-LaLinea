@@ -1,7 +1,7 @@
 # CONTEXTO.md — Proyecto Sobras (La Línea)
 
 > Archivo único de contexto: qué es, cómo funciona, cómo se despliega.
-> Actualizado: 2026-07-21.
+> Actualizado: 2026-10-03.
 
 ## 🪚 ¿Qué es?
 
@@ -31,7 +31,7 @@ sobras/
 │   ├── routes/
 │   │   ├── auth.js            login/logout bcrypt
 │   │   ├── sobras.js          CRUD sobras + refilado 4 lados + estados (disponible/reservada/utilizada/bloqueada)
-│   │   ├── tableros.js        inventario de tableros completos
+│   │   ├── tableros.js        inventario de tableros completos + estados (disponible/reservada/utilizada/bloqueada)
 │   │   ├── materiales.js      marca + color + grosor + veta + precio/m²
 │   │   ├── marcas.js          proveedores y precios (marca_precios)
 │   │   ├── colores.js         catálogo de colores
@@ -50,7 +50,7 @@ sobras/
 │       │        mobile.js · etiquetas-print.js · orden-imprimir.js (solo dibuja SVGs; el HTML lo genera el servidor)
 │       └── css/ style.css (tema, DEL USUARIO — NO TOCAR) · funcional.css (estilos de Claude)
 │                orden-imprimir.css (impresión, tema claro) · etiquetas.css · print.css
-├── db/  init.sql + migrations/ (001–018, idempotentes; correr con scripts/migrar.sh)
+├── db/  init.sql + migrations/ (001–019, idempotentes; correr con scripts/migrar.sh)
 ├── scripts/  hash-password.js · migrar.sh
 ├── extras/   archivos personales sueltos (ignorado por git)
 ├── docker-compose.yml (producción) · docker-compose.dev.yml (dev local)
@@ -61,11 +61,12 @@ sobras/
 ## 🧠 Lógica de negocio (resumen)
 
 - **Sobras:** medida bruta + refilado por 4 lados → `largo_util`/`ancho_util`. Código `S`+2 letras color+ID (SPA0001). Costo = área × precio/m². Estados: disponible → reservada (al guardar orden) → utilizada (al confirmar) / disponible (al cancelar).
+- **Tableros:** mismos estados que las sobras (migración 019). Reservada al guardar orden → utilizada al confirmar / disponible al cancelar. Los optimizadores solo usan tableros `disponible`.
 - **Materiales:** si tienen veta, las piezas no rotan.
 - **Muebles:** despiece con 4 cantos por pieza (filo + mm); `cortePieza()` resta cantos para la medida real. Importación Polyboard por posición de columnas. Foto PNG en `public/img/muebles/` (volumen Docker).
 - **Paramétricos:** piezas con fórmulas (`Fondo+15`, `Ancho/2-3`) evaluadas server-side en `/api/parametricos/:id/evaluar`.
-- **Optimización:** grupos por material → `rectpack-engine.optimizar(sobras, piezas, kerf, estrategia)`. Estrategias: compacto (gastar chicas), expandido (preservar chicas), mixto. Luego `secuenciaPlan()` reconstruye cortes RIP-FIRST con cotas, avisos de seguridad y qué pieza libera cada corte (`c.piezas`).
-- **Órdenes:** normal (`datos.plan`) o multi-color (`datos.multi_color:true, datos.planes[]`). Cada plan lleva `sobras_ids`. La vista imprimible (`GET /api/ordenes/:id/imprimir`) la genera el SERVIDOR: sobras a usar → checklist de piezas por mueble con foto y casillas → planos SVG (dibujados por el cliente con `dibujarPlan(plan, div, {light:true})`) → restos. Confirmar/cancelar solo toca las sobras de ESA orden.
+- **Optimización:** grupos por material → `rectpack-engine.optimizar(sobras, piezas, kerf, estrategia)`. Sobras/tableros con `cantidad` ×N se expanden en copias `id#1`, `id#2`… (cada copia es una hoja); el resto del sistema las mapea al id real. Estrategias: compacto (gastar chicas), expandido (preservar chicas), mixto. Luego `secuenciaPlan()` reconstruye cortes RIP-FIRST con cotas, avisos de seguridad y qué pieza libera cada corte (`c.piezas`).
+- **Órdenes:** normal (`datos.plan`) o multi-color (`datos.multi_color:true, datos.planes[]`). Cada plan lleva `sobras_ids` y `tableros_ids` por separado (según `plan.modo`). Órdenes creadas ANTES de la migración 019 guardaban IDs de tableros dentro de `sobras_ids` → cancelarlas y regenerarlas. La vista imprimible (`GET /api/ordenes/:id/imprimir`) la genera el SERVIDOR: sobras a usar → checklist de piezas por mueble con foto y casillas → planos SVG (dibujados por el cliente con `dibujarPlan(plan, div, {light:true})`) → restos. Confirmar/cancelar solo toca las sobras/tableros de ESA orden. El modal de confirmar (`mostrarChecklist` en desktop.js) soporta `datos.plan` y `datos.planes` y envía sobras y tableros por separado.
 - **Nombres de piezas:** `Mueble 1/2·Pieza` (copia i/N). Los prefijos se usan para agrupar el checklist y buscar la foto (emparejamiento normalizado: sin 🧮, sin `(medidas)`, sin `×N`).
 - **Cantos en SVG:** `window.CANTOS_OPT[nombrePieza] = cantos` antes de dibujar.
 
