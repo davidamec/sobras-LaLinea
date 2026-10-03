@@ -1,8 +1,10 @@
-// Proyectos: costo de insumos de cada trabajo de un cliente.
+// Proyectos: costo de insumos de cada trabajo de un cliente, ganancia por rubro e IVA.
 //   Polyboard (tableros+cantos, un solo valor) + herrajes + eléctricos (del catálogo)
 //   + estructuras metálicas (líneas libres) + días de construcción/instalación × tarifa + transporte.
+//   Fórmula de totales en costos.totalesProyecto (costos sin IVA → + ganancia por rubro → + IVA).
 // Precios congelados: al agregar un herraje/eléctrico se copia su precio del catálogo y ya no
-// cambia aunque cambie el catálogo (salvo con "actualizar precios"). Igual con la tarifa por día.
+// cambia aunque cambie el catálogo (salvo con "actualizar precios"). Igual con la tarifa por día y el IVA.
+// El % de ganancia por rubro se toma de Proyectos → Ajustes al crear y luego se edita en el proyecto.
 const express = require('express');
 const { z } = require('zod');
 const db = require('../db');
@@ -35,6 +37,9 @@ const proyectoSchema = z.object({
   dias_construccion: dias(0.5),
   dias_instalacion: dias(0),
   transporte: z.coerce.number().min(0).default(0),
+  polyboard_con_iva: z.boolean().default(true),
+  estructuras_con_iva: z.boolean().default(true),
+  ganancia_pct: z.object(Object.fromEntries(config.RUBROS.map((k) => [k, z.coerce.number().min(0).max(1000)]))).nullish(),
   items: z.array(itemSchema).max(500).default([]),
 });
 
@@ -46,6 +51,7 @@ const MSG = {
   dias_construccion: 'Construcción: mínimo medio día, en pasos de 0.5',
   dias_instalacion: 'Instalación: en pasos de medio día (0, 0.5, 1…)',
   transporte: 'El transporte no puede ser negativo',
+  ganancia_pct: 'Revisa los % de ganancia (0 o más)',
   items: 'Revisa las cantidades y precios de las líneas',
 };
 const msgInvalido = (err) => MSG[err.issues[0] && err.issues[0].path[0]] || 'Datos inválidos';
@@ -113,19 +119,24 @@ async function guardar(req, res, id) {
     const r = await resolverItems(client, id, d.items);
     if (r.error) { await client.query('ROLLBACK'); return res.status(400).json({ error: r.error }); }
     const campos = [d.cliente_id, d.nombre, d.fecha || null, (d.notas || '').trim() || null,
-      d.costo_polyboard, d.dias_construccion, d.dias_instalacion, d.transporte];
+      d.costo_polyboard, d.dias_construccion, d.dias_instalacion, d.transporte,
+      d.polyboard_con_iva, d.estructuras_con_iva];
     if (id) {
+      // Sin ganancia_pct en el cuerpo, se conservan los % del proyecto.
       const { rowCount } = await client.query(
         `UPDATE proyectos SET cliente_id=$1, nombre=$2, fecha=COALESCE($3::date, fecha), notas=$4,
-           costo_polyboard=$5, dias_construccion=$6, dias_instalacion=$7, transporte=$8, updated_at=now()
-         WHERE id=$9`, [...campos, id]);
+           costo_polyboard=$5, dias_construccion=$6, dias_instalacion=$7, transporte=$8,
+           polyboard_con_iva=$9, estructuras_con_iva=$10, ganancia_pct=COALESCE($11::jsonb, ganancia_pct),
+           updated_at=now()
+         WHERE id=$12`, [...campos, d.ganancia_pct ? JSON.stringify(d.ganancia_pct) : null, id]);
       if (!rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Proyecto no encontrado' }); }
     } else {
+      // Tarifa e IVA se congelan con los valores de Ajustes; la ganancia, la enviada o la de Ajustes.
       const { rows } = await client.query(
         `INSERT INTO proyectos (cliente_id, nombre, fecha, notas, costo_polyboard, dias_construccion,
-           dias_instalacion, transporte, tarifa_dia)
-         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7,$8,$9) RETURNING id`,
-        [...campos, config.getTarifaDia()]);
+           dias_instalacion, transporte, polyboard_con_iva, estructuras_con_iva, ganancia_pct, tarifa_dia, iva_pct)
+         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        [...campos, JSON.stringify(d.ganancia_pct || config.getGananciaPct()), config.getTarifaDia(), config.getIvaPct()]);
       proyectoId = rows[0].id;
     }
     // Las líneas que siguen conservan su id (y su precio congelado); las quitadas se borran.
@@ -172,10 +183,12 @@ router.get('/:id', ah(async (req, res) => {
 router.post('/', ah((req, res) => guardar(req, res, null)));
 router.put('/:id', ah((req, res) => guardar(req, res, Number(req.params.id))));
 
-// Trae al proyecto los precios actuales del catálogo y la tarifa por día de Ajustes.
+// Trae al proyecto los precios actuales del catálogo, la tarifa por día y el IVA de Ajustes.
+// Los % de ganancia NO se tocan: son decisión de cada proyecto.
 router.post('/:id/actualizar-precios', ah(async (req, res) => {
   const { rowCount } = await db.query(
-    'UPDATE proyectos SET tarifa_dia=$2, updated_at=now() WHERE id=$1', [req.params.id, config.getTarifaDia()]);
+    'UPDATE proyectos SET tarifa_dia=$2, iva_pct=$3, updated_at=now() WHERE id=$1',
+    [req.params.id, config.getTarifaDia(), config.getIvaPct()]);
   if (!rowCount) return res.status(404).json({ error: 'Proyecto no encontrado' });
   await db.query(
     `UPDATE proyecto_items it SET descripcion=i.nombre, marca=i.marca, unidad=i.unidad, precio_unit=i.precio

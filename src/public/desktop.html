@@ -587,6 +587,7 @@
       <button id="sub-pro-clientes" class="sub">👤 Clientes</button>
       <button id="sub-pro-herrajes" class="sub">🔩 Herrajes</button>
       <button id="sub-pro-electricos" class="sub">💡 Eléctricos</button>
+      <button id="sub-pro-ajustes" class="sub">⚙️ Ajustes</button>
     </div>
 
     <!-- Proyectos: editor + lista -->
@@ -609,9 +610,13 @@
 
             <h3 class="pro-sec">1 · Tableros y cantos (Polyboard)</h3>
             <input id="pro-polyboard" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Total que da Polyboard ($)">
+            <div class="pro-iva-linea">
+              <label class="lbl-chk"><input type="checkbox" id="pro-poly-iva" checked>Incluye IVA (como sale de Polyboard)</label>
+              <span class="pro-mo-calc" id="pro-poly-hint"></span>
+            </div>
 
             <h3 class="pro-sec">2 · Herrajes</h3>
-            <table class="pro-items"><thead><tr><th></th><th>Herraje</th><th>Cant.</th><th class="pro-num">Precio</th><th class="pro-num">Subtotal</th><th></th></tr></thead>
+            <table class="pro-items"><thead><tr><th></th><th>Herraje</th><th>Cant.</th><th class="pro-num">Precio s/IVA</th><th class="pro-num">Subtotal</th><th></th></tr></thead>
               <tbody id="pro-herrajes"></tbody></table>
             <div class="pro-inline">
               <select id="pro-add-herraje" aria-label="Herraje del catálogo"></select>
@@ -620,7 +625,7 @@
             </div>
 
             <h3 class="pro-sec">3 · Accesorios eléctricos</h3>
-            <table class="pro-items"><thead><tr><th></th><th>Accesorio</th><th>Cant.</th><th class="pro-num">Precio</th><th class="pro-num">Subtotal</th><th></th></tr></thead>
+            <table class="pro-items"><thead><tr><th></th><th>Accesorio</th><th>Cant.</th><th class="pro-num">Precio s/IVA</th><th class="pro-num">Subtotal</th><th></th></tr></thead>
               <tbody id="pro-electricos"></tbody></table>
             <div class="pro-inline">
               <select id="pro-add-electrico" aria-label="Accesorio eléctrico del catálogo"></select>
@@ -629,6 +634,10 @@
             </div>
 
             <h3 class="pro-sec">4 · Estructuras metálicas</h3>
+            <div class="pro-iva-linea">
+              <label class="lbl-chk"><input type="checkbox" id="pro-est-iva" checked>Los precios de estructuras incluyen IVA</label>
+              <span class="pro-mo-calc" id="pro-est-hint"></span>
+            </div>
             <table class="pro-items"><thead><tr><th>Descripción</th><th>Cant.</th><th>Precio unit. ($)</th><th class="pro-num">Subtotal</th><th></th></tr></thead>
               <tbody id="pro-estructuras"></tbody></table>
             <button class="ghost mini" id="pro-add-estructura" type="button">+ Agregar estructura</button>
@@ -650,12 +659,22 @@
 
             <h3 class="pro-sec">7 · Transporte</h3>
             <input id="pro-transporte" type="number" min="0" step="0.01" inputmode="decimal" placeholder="$">
+
+            <h3 class="pro-sec">8 · Ganancia por rubro</h3>
+            <table class="pro-items"><thead><tr><th>Rubro</th><th class="pro-num">Costo s/IVA</th><th>% ganancia</th><th class="pro-num">Ganancia</th></tr></thead>
+              <tbody id="pro-ganancia"></tbody></table>
+            <div class="pro-inline pro-aplicar">
+              <span class="muted">Aplicar el mismo % a todos los rubros:</span>
+              <input id="pro-pct-todos" class="pro-cant" type="number" min="0" step="1" value="30" aria-label="% para todos">
+              <button class="ghost mini" id="pro-pct-todos-btn" type="button">Aplicar</button>
+            </div>
           </div>
 
           <div class="pro-resumen">
-            <h3>Resumen de costos</h3>
+            <h3>Resumen</h3>
             <table><tbody id="pro-resumen"></tbody></table>
-            <div class="pro-total"><span>TOTAL</span><b id="pro-total">$0.00</b></div>
+            <div class="pro-total"><span>TOTAL CON IVA</span><b id="pro-total">$0.00</b></div>
+            <div class="pro-indicadores" id="pro-indicadores"></div>
             <p class="pro-aviso hide" id="pro-aviso-precios"></p>
             <div class="form-acciones">
               <button id="pro-guardar" type="button">Guardar proyecto</button>
@@ -672,7 +691,7 @@
           <input id="pro-buscar" placeholder="Buscar por proyecto o cliente" autocomplete="off">
           <button id="pro-nuevo" type="button">+ Nuevo proyecto</button>
         </div>
-        <table><thead><tr><th>Fecha</th><th>Proyecto</th><th>Cliente</th><th class="pro-num">Total</th><th></th></tr></thead>
+        <table><thead><tr><th>Fecha</th><th>Proyecto</th><th>Cliente</th><th class="pro-num">Costo</th><th class="pro-num">Ganancia</th><th class="pro-num">Total c/IVA</th><th></th></tr></thead>
           <tbody id="pro-lista"></tbody></table>
         <p class="muted" id="pro-lista-pie"></p>
       </div>
@@ -697,13 +716,13 @@
         <div class="card">
           <h2>Clientes</h2>
           <input id="cli-buscar" class="pro-barra" placeholder="Buscar por nombre o teléfono" autocomplete="off">
-          <table><thead><tr><th>Cliente</th><th>Teléfono</th><th class="pro-num">Trabajos</th><th class="pro-num">Total acumulado</th><th></th></tr></thead>
+          <table><thead><tr><th>Cliente</th><th>Teléfono</th><th class="pro-num">Trabajos</th><th class="pro-num">Ganancia</th><th class="pro-num">Total c/IVA</th><th></th></tr></thead>
             <tbody id="cli-lista"></tbody></table>
           <p class="muted">Toca un cliente para ver su historial de trabajos.</p>
           <div id="cli-detalle" class="cli-detalle hide">
             <h3 id="cli-detalle-tit"></h3>
             <div id="cli-detalle-datos"></div>
-            <table><thead><tr><th>Fecha</th><th>Trabajo</th><th class="pro-num">Total</th><th></th></tr></thead>
+            <table><thead><tr><th>Fecha</th><th>Trabajo</th><th class="pro-num">Ganancia</th><th class="pro-num">Total c/IVA</th><th></th></tr></thead>
               <tbody id="cli-trabajos"></tbody></table>
             <button class="ghost mini" id="cli-nuevo-trabajo" type="button">+ Nuevo trabajo para este cliente</button>
           </div>
@@ -732,19 +751,48 @@
               <select id="ins-unidad"><option>unidad</option><option>par</option><option>juego</option><option>metro</option><option>caja</option><option>rollo</option><option>kit</option></select></div>
             <div><label for="ins-precio">Precio de referencia ($)</label><input id="ins-precio" type="number" min="0" step="0.01" inputmode="decimal"></div>
           </div>
+          <label class="lbl-chk pro-chk"><input type="checkbox" id="ins-con-iva" checked>El precio que escribo incluye IVA (como en la factura)</label>
+          <p class="pro-mo-calc" id="ins-precio-hint"></p>
           <div class="form-acciones">
             <button id="ins-guardar" type="button">Agregar</button>
             <button class="ghost hide" id="ins-cancelar" type="button">Cancelar edición</button>
           </div>
-          <p class="muted">Es una lista de precios, no inventario. Si cambias un precio aquí, los proyectos ya guardados conservan el precio con el que se armaron.</p>
+          <p class="muted">Es una lista de precios, no inventario. Los precios se guardan <b>sin IVA</b>. Si cambias un precio aquí, los proyectos ya guardados conservan el precio con el que se armaron.</p>
         </div>
         <div class="card">
           <h2 id="ins-lista-tit">Herrajes</h2>
           <input id="ins-buscar" class="pro-barra" placeholder="Buscar por nombre o marca" autocomplete="off">
-          <table><thead><tr><th></th><th>Nombre</th><th>Marca</th><th>Unidad</th><th class="pro-num">Precio</th><th>Actualizado</th><th></th></tr></thead>
+          <table><thead><tr><th></th><th>Nombre</th><th>Marca</th><th>Unidad</th><th class="pro-num">Precio s/IVA</th><th>Actualizado</th><th></th></tr></thead>
             <tbody id="ins-lista"></tbody></table>
         </div>
       </div>
+    </div>
+
+    <!-- Ajustes de Proyectos: valores que se copian a cada proyecto nuevo -->
+    <div id="sub-pro-ajustes-view" class="hide">
+      <div class="grid2">
+        <div class="card">
+          <h2>Mano de obra e IVA</h2>
+          <label for="pro-aj-tarifa">Tarifa por día de mano de obra ($)</label>
+          <input id="pro-aj-tarifa" type="number" min="0" step="0.5">
+          <p class="muted">Costo de un día de trabajo, para construcción e instalación (días × tarifa).</p>
+          <label for="pro-aj-iva">IVA (%)</label>
+          <input id="pro-aj-iva" type="number" min="0" max="100" step="0.5">
+          <p class="muted">Se usa para quitar el IVA de Polyboard, del catálogo y de las estructuras metálicas, y para sumar el IVA al precio final.</p>
+        </div>
+        <div class="card">
+          <h2>Ganancia por defecto (por rubro)</h2>
+          <table class="pro-items"><thead><tr><th>Rubro</th><th>% ganancia</th></tr></thead>
+            <tbody id="pro-aj-ganancia"></tbody></table>
+          <div class="pro-inline pro-aplicar">
+            <span class="muted">Aplicar el mismo % a todos:</span>
+            <input id="pro-aj-todos" class="pro-cant" type="number" min="0" step="1" value="30" aria-label="% para todos">
+            <button class="ghost mini" id="pro-aj-todos-btn" type="button">Aplicar</button>
+          </div>
+          <p class="muted">Ganancia = costo sin IVA × %. Ejemplo: 30% sobre un costo de $100 da $130 sin IVA (+ IVA al final).</p>
+        </div>
+      </div>
+      <p class="muted">Estos valores se copian a cada proyecto nuevo al crearlo; en el proyecto puedes cambiarlos según el cliente. Los proyectos ya guardados conservan los suyos. Se guardan automáticamente al cambiarlos.</p>
     </div>
   </div>
 
@@ -776,12 +824,6 @@
           <option value="mixto">🔀 Mixto — Probar ambas y elegir la mejor</option>
         </select>
         <p class="muted">Compacto intenta usar las sobras más pequeñas primero para no desperdiciar. Expandido distribuye en las más grandes preservando las chicas para usos futuros. Mixto prueba las dos estrategias.</p>
-      </div>
-      <div class="card">
-        <h2>Proyectos</h2>
-        <label for="cfg-tarifa-dia">Tarifa por día de mano de obra ($)</label>
-        <input id="cfg-tarifa-dia" type="number" min="0" step="0.5" value="25">
-        <p class="muted">Costo de un día de trabajo, para construcción e instalación (días × tarifa). Los proyectos nuevos toman esta tarifa; los ya guardados conservan la suya hasta que uses «Actualizar precios del catálogo» en el proyecto.</p>
       </div>
       <div class="card">
         <h2>Etiquetas — vista previa A4</h2>

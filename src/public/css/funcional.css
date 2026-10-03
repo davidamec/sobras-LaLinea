@@ -271,3 +271,13 @@ span.pro-foto-mini { background: var(--card-2, #1d231e); color: var(--faint, #6d
 .cli-dato b { display: block; font-size: 11px; color: var(--muted, #9aa3b2); text-transform: uppercase; letter-spacing: .06em; }
 .cli-dato div { white-space: pre-wrap; }
 .modal-box textarea { font-size: 14px; }
+/* Proyectos: IVA y ganancia por rubro */
+.pro-iva-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin: 8px 0; }
+.pro-iva-linea .lbl-chk { margin: 0; font-size: 13px; }
+.pro-iva-linea .pro-mo-calc { margin: 0; }
+.pro-chk { margin-top: 12px !important; font-size: 13px; }
+.pro-aplicar { margin-top: 6px; }
+.pro-aplicar > span { flex: 0 1 auto !important; }
+.pro-indicadores { margin-top: 10px; font-size: 12px; color: var(--muted, #9aa3b2); }
+.pro-indicadores div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
+.pro-indicadores b { color: var(--ink, #e6e8ec); font-family: var(--mono, monospace); font-weight: 600; text-align: right; }

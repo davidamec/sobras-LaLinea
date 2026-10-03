@@ -2,9 +2,13 @@
 // Claves: kerf_mm (ancho de sierra), recorte_activo (bool), recorte_max (nº sobras candidatas).
 const db = require('./db');
 
+// Rubros de costo de un proyecto (pestaña Proyectos), cada uno con su % de ganancia.
+const RUBROS = ['polyboard', 'herrajes', 'electricos', 'estructuras', 'construccion', 'instalacion', 'transporte'];
+const gananciaDefecto = () => Object.fromEntries(RUBROS.map((k) => [k, 30]));
+
 const cache = { kerf_mm: 4, recorte_activo: false, recorte_max: 60, timeout_s: 30,
   etiquetas_por_hoja: 36, etiqueta_ancho_mm: 40, etiqueta_alto_mm: 30, hoja_orientacion: 'vertical', hoja_tamano: 'A4',
-  estrategia_opt: 'compacto', tarifa_dia: 25 };
+  estrategia_opt: 'compacto', tarifa_dia: 25, iva_pct: 15, ganancia_pct: gananciaDefecto() };
 
 // Carga la config desde la base al arrancar (y tras cada cambio).
 async function load() {
@@ -22,6 +26,15 @@ async function load() {
       else if (r.clave === 'hoja_tamano') { if (r.valor === 'A4' || r.valor === 'A5') cache.hoja_tamano = r.valor; }
       else if (r.clave === 'estrategia_opt') { if (r.valor === 'compacto' || r.valor === 'expandido' || r.valor === 'mixto') cache.estrategia_opt = r.valor; }
       else if (r.clave === 'tarifa_dia') { const n = Number(r.valor); if (n >= 0) cache.tarifa_dia = n; }
+      else if (r.clave === 'iva_pct') { const n = Number(r.valor); if (n >= 0 && n <= 100) cache.iva_pct = n; }
+      else if (r.clave === 'ganancia_pct') {
+        try {
+          const o = JSON.parse(r.valor);
+          const g = gananciaDefecto();
+          RUBROS.forEach((k) => { const n = Number(o[k]); if (n >= 0) g[k] = n; });
+          cache.ganancia_pct = g;
+        } catch (e) { /* JSON inválido: se queda el valor por defecto */ }
+      }
     }
   } catch (e) {
     // La tabla puede no existir aún (antes de migrar): se usan los valores por defecto.
@@ -36,7 +49,9 @@ function getEtiquetasPorHoja() { return cache.etiquetas_por_hoja; }
 function getEtiquetaDims() { return { ancho: cache.etiqueta_ancho_mm, alto: cache.etiqueta_alto_mm, orientacion: cache.hoja_orientacion, tamano: cache.hoja_tamano }; }
 function getEstrategiaOpt() { return cache.estrategia_opt; }
 function getTarifaDia() { return cache.tarifa_dia; }
-function all() { return { ...cache }; }
+function getIvaPct() { return cache.iva_pct; }
+function getGananciaPct() { return { ...cache.ganancia_pct }; }
+function all() { return { ...cache, ganancia_pct: getGananciaPct() }; }
 
 // Actualiza una o varias claves. updates = { kerf_mm?, recorte_activo?, recorte_max? }
 async function set(updates) {
@@ -52,6 +67,9 @@ async function set(updates) {
   if (updates.hoja_tamano != null) filas.push(['hoja_tamano', updates.hoja_tamano === 'A5' ? 'A5' : 'A4']);
   if (updates.estrategia_opt != null) filas.push(['estrategia_opt', updates.estrategia_opt]);
   if (updates.tarifa_dia != null) filas.push(['tarifa_dia', String(Number(updates.tarifa_dia))]);
+  if (updates.iva_pct != null) filas.push(['iva_pct', String(Number(updates.iva_pct))]);
+  // Se puede mandar solo algunos rubros: se mezclan con los actuales.
+  if (updates.ganancia_pct != null) filas.push(['ganancia_pct', JSON.stringify({ ...cache.ganancia_pct, ...updates.ganancia_pct })]);
   for (const [k, v] of filas) {
     await db.query(
       `INSERT INTO config (clave, valor) VALUES ($1, $2)
@@ -61,4 +79,5 @@ async function set(updates) {
   return all();
 }
 
-module.exports = { load, getKerf, getRecorte, getTimeoutMs, getEtiquetasPorHoja, getEtiquetaDims, getEstrategiaOpt, getTarifaDia, all, set };
+module.exports = { RUBROS, load, getKerf, getRecorte, getTimeoutMs, getEtiquetasPorHoja, getEtiquetaDims, getEstrategiaOpt,
+  getTarifaDia, getIvaPct, getGananciaPct, all, set };

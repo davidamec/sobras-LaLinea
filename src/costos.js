@@ -59,23 +59,39 @@ function codigoPieza(prefijo, id, color) {
 }
 
 // ===== Proyectos (pestaña Proyectos) =====
-// Total de un proyecto = Polyboard (tableros+cantos) + herrajes + eléctricos + estructuras
-// + días × tarifa (construcción e instalación) + transporte.
+// Costos SIN IVA por rubro (el IVA de compras vuelve como crédito tributario):
+//   Polyboard (tableros+cantos) y estructuras pueden venir con IVA → se dividen para (1 + IVA).
+//   Herrajes/eléctricos ya se guardan sin IVA en el catálogo. Mano de obra = días × tarifa.
+// Ganancia por rubro = costo × % del rubro. Subtotal = costo + ganancia. IVA sobre el subtotal.
 // p trae las columnas de proyectos y las sumas de sus líneas (suma_herrajes, etc.).
+// El editor (desktop-proyectos.js → proTotales) replica esta fórmula en vivo.
 function totalesProyecto(p) {
   const n = (x) => Number(x) || 0;
   const r2 = (x) => Math.round(x * 100) / 100;
-  const t = {
-    polyboard: r2(n(p.costo_polyboard)),
+  const sinIva = (v, conIva) => (conIva ? n(v) / (1 + n(p.iva_pct) / 100) : n(v));
+  const pct = p.ganancia_pct || {};
+  const costos = {
+    polyboard: r2(sinIva(p.costo_polyboard, p.polyboard_con_iva)),
     herrajes: r2(n(p.suma_herrajes)),
     electricos: r2(n(p.suma_electricos)),
-    estructuras: r2(n(p.suma_estructuras)),
+    estructuras: r2(sinIva(p.suma_estructuras, p.estructuras_con_iva)),
     construccion: r2(n(p.dias_construccion) * n(p.tarifa_dia)),
     instalacion: r2(n(p.dias_instalacion) * n(p.tarifa_dia)),
     transporte: r2(n(p.transporte)),
   };
-  t.total = r2(Object.values(t).reduce((a, b) => a + b, 0));
-  return t;
+  const ganancias = {};
+  config.RUBROS.forEach((k) => { ganancias[k] = r2(costos[k] * n(pct[k]) / 100); });
+  const suma = (o) => r2(Object.values(o).reduce((a, b) => a + b, 0));
+  const costo = suma(costos);
+  const ganancia = suma(ganancias);
+  const subtotal = r2(costo + ganancia);
+  const iva = r2(subtotal * n(p.iva_pct) / 100);
+  return {
+    costos, ganancias, costo, ganancia, subtotal, iva,
+    total: r2(subtotal + iva),                                     // precio al cliente, con IVA
+    margen_pct: subtotal > 0 ? r2(ganancia / subtotal * 100) : 0,  // % real de ganancia sobre el precio sin IVA
+    mano_obra: r2(costos.construccion + costos.instalacion),
+  };
 }
 
 // Proyectos (con nombre del cliente) + totales. where/params filtran (ej: 'WHERE p.id=$1').
@@ -84,6 +100,7 @@ async function proyectosConTotales(where = '', params = []) {
     `SELECT p.id, p.cliente_id, c.nombre AS cliente_nombre, p.nombre,
             to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.notas, p.costo_polyboard,
             p.dias_construccion, p.dias_instalacion, p.tarifa_dia, p.transporte,
+            p.polyboard_con_iva, p.estructuras_con_iva, p.iva_pct, p.ganancia_pct,
             p.created_at, p.updated_at,
             COALESCE(s.herrajes, 0) AS suma_herrajes,
             COALESCE(s.electricos, 0) AS suma_electricos,

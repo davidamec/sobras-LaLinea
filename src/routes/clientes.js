@@ -19,18 +19,19 @@ const clienteSchema = z.object({
 
 const limpio = (v) => (v && v.trim() ? v.trim() : null);
 
-// Lista de clientes con nº de trabajos y total acumulado.
+// Lista de clientes con nº de trabajos, total acumulado (con IVA) y ganancia acumulada.
 router.get('/', ah(async (req, res) => {
   const { rows } = await db.query('SELECT * FROM clientes ORDER BY nombre');
   const proyectos = await proyectosConTotales();
   const acc = {};
   for (const p of proyectos) {
-    const a = acc[p.cliente_id] || (acc[p.cliente_id] = { trabajos: 0, total: 0 });
-    a.trabajos += 1; a.total += p.totales.total;
+    const a = acc[p.cliente_id] || (acc[p.cliente_id] = { trabajos: 0, total: 0, ganancia: 0 });
+    a.trabajos += 1; a.total += p.totales.total; a.ganancia += p.totales.ganancia;
   }
+  const r2 = (x) => Math.round(x * 100) / 100;
   res.json(rows.map((c) => {
-    const a = acc[c.id] || { trabajos: 0, total: 0 };
-    return { ...c, trabajos: a.trabajos, total: Math.round(a.total * 100) / 100 };
+    const a = acc[c.id] || { trabajos: 0, total: 0, ganancia: 0 };
+    return { ...c, trabajos: a.trabajos, total: r2(a.total), ganancia: r2(a.ganancia) };
   }));
 }));
 

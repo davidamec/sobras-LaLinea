@@ -866,7 +866,6 @@ async function cargarAjustes() {
     g('cfg-etiq-alto').value = c.etiqueta_alto_mm != null ? c.etiqueta_alto_mm : 30;
     g('cfg-orient').value = c.hoja_orientacion || 'vertical';
     g('cfg-tamano').value = c.hoja_tamano || 'A4';
-    g('cfg-tarifa-dia').value = c.tarifa_dia != null ? c.tarifa_dia : 25;
   } catch (e) { /* sin conexión */ }
   renderPreviewHoja();
 }
@@ -935,12 +934,6 @@ g('cfg-etiq-alto').addEventListener('change', async () => {
   const v = parseFloat(g('cfg-etiq-alto').value);
   if (!(v >= 5)) return;
   try { await API.guardarConfig({ etiqueta_alto_mm: v }); toast('Alto de etiqueta: ' + v + ' mm ✓'); } catch (e) {}
-});
-g('cfg-tarifa-dia').addEventListener('change', async () => {
-  const v = parseFloat(g('cfg-tarifa-dia').value);
-  if (!(v >= 0)) { toast('La tarifa no puede ser negativa'); return; }
-  try { await API.guardarConfig({ tarifa_dia: v }); toast('Tarifa por día: ' + fmtMoneda(v) + ' ✓'); }
-  catch (e) { toast('No se pudo guardar'); }
 });
 g('cfg-timeout').addEventListener('change', async () => {
   const v = parseFloat(g('cfg-timeout').value);
