@@ -109,6 +109,8 @@ sobras/
    ```
 5. Navegador: F5 (el SW red-primero ya no retiene versiones viejas).
 
+**Cambios hechos desde una sesión de Claude en la nube:** quedan en una rama `claude/...`, no en `main`, así que en el paso 4 el `git pull` va con el nombre de esa rama: `git pull origin claude/<rama>` (el resto igual). Así se aplicó la pestaña Proyectos (rama `claude/festive-dijkstra-ej1jdr`).
+
 **Instalación desde cero:** crear base `sobras` en el Postgres compartido, clonar el repo, `cp .env.example .env` (PGHOST=servicios-postgres-n8n-1, PGUSER=n8n, PGPASSWORD real, PGDATABASE=sobras, SESSION_SECRET aleatorio), generar hash con `scripts/hash-password.js` y pegarlo en `db/init.sql`, cargar `init.sql` en la base, `docker compose up -d --build`.
 
 **Dev local (necesita Docker instalado):** `docker compose -f docker-compose.dev.yml up -d` → http://localhost:3600 (David / sobras_dev). En la PC Windows actual NO hay Docker; se prueba directo en el VPS.
