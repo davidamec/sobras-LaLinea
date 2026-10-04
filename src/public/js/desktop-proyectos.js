@@ -1,7 +1,9 @@
 // ===== PROYECTOS: costo de insumos por trabajo, ganancia, clientes y catálogo de herrajes/eléctricos =====
-// Costo (sin IVA) = Polyboard (tableros+cantos) + herrajes + eléctricos + estructuras metálicas
-//                 + días × tarifa (construcción e instalación) + transporte.
-// Ganancia = costo de cada rubro × su %. Total = (costo + ganancia) + IVA. Fórmula: costos.totalesProyecto.
+// Un proyecto tiene varios muebles (pestañas tipo hojas de Excel). Por mueble, costo (sin IVA) =
+//   Polyboard (tableros+cantos) + herrajes + eléctricos + estructuras metálicas
+//   + días × tarifa (construcción e instalación) + transporte.
+// Ganancia = costo de cada rubro × su % (global del proyecto). Total = (costo + ganancia) + IVA.
+// Proyecto = suma de sus muebles. Fórmula: costos.totalesMueble / sumarTotales.
 // Precios del catálogo, tarifa e IVA quedan congelados en cada proyecto (ver routes/proyectos.js).
 
 let proSub = 'proyectos';                          // sub-pestaña activa
@@ -9,7 +11,8 @@ let proCatalogo = { herraje: [], electrico: [] };  // catálogo de insumos carga
 let proClientes = [];                              // clientes cargados
 let proLista = [];                                 // proyectos de la lista
 let proEditId = null;                              // proyecto abierto (null = nuevo)
-let proItems = [];                                 // líneas del proyecto abierto
+let proMuebles = [];                               // muebles del proyecto abierto, cada uno con sus líneas (items)
+let proTab = 0;                                    // pestaña visible: índice del mueble, o -1 = Resumen
 let proTarifa = 25;                                // tarifa por día del proyecto abierto
 let proIva = 15;                                   // IVA % del proyecto abierto
 let proPct = {};                                   // % de ganancia por rubro del proyecto abierto
@@ -311,7 +314,7 @@ async function cliMostrarDetalle(id) {
     const tr = proEl('tr');
     const tdB = proEl('td', 'pro-acc');
     tdB.appendChild(proBotonMini('Abrir', 'ghost', null, () => proAbrir(p.id)));
-    tr.append(proEl('td', null, proFecha(p.fecha)), proEl('td', null, p.nombre),
+    tr.append(proEl('td', null, proFecha(p.fecha)), proEl('td', null, p.nombre + (proNMuebles(p) ? ' · ' + proNMuebles(p) : '')),
       proEl('td', 'pro-num', fmtMoneda(p.totales.ganancia)), proEl('td', 'pro-num', fmtMoneda(p.totales.total)), tdB);
     tb.appendChild(tr);
   });
@@ -357,13 +360,14 @@ g('cli-guardar').addEventListener('click', async () => {
 g('cli-nuevo-trabajo').addEventListener('click', () => { if (cliSelId) proNuevo(cliSelId); });
 
 // =====================================================================
-// PROYECTOS: lista + editor de costos
+// PROYECTOS: lista + editor de costos (un proyecto = varios muebles, en pestañas)
 // =====================================================================
 async function proCargarLista() {
   const r = await API.proyectos();
   proLista = Array.isArray(r) ? r : [];
   proRenderLista();
 }
+const proNMuebles = (p) => (p.muebles && p.muebles.length > 1 ? p.muebles.length + ' muebles' : '');
 function proRenderLista() {
   const q = g('pro-buscar').value.trim().toLowerCase();
   const lista = proLista.filter((p) => !q || (p.nombre + ' ' + p.cliente_nombre).toLowerCase().includes(q));
@@ -375,8 +379,11 @@ function proRenderLista() {
   }
   lista.forEach((p) => {
     const tr = proEl('tr', p.id === proEditId ? 'pro-sel' : null);
-    const tdN = proEl('td', 'pro-clic', p.nombre);
-    tdN.addEventListener('click', () => proAbrir(p.id));
+    const tdN = proEl('td');
+    const nom = proEl('span', 'pro-clic', p.nombre);
+    nom.addEventListener('click', () => proAbrir(p.id));
+    tdN.appendChild(nom);
+    if (proNMuebles(p)) tdN.append(' ', proEl('span', 'muted', '· ' + proNMuebles(p)));
     const tdB = proEl('td', 'pro-acc');
     tdB.append(
       proBotonMini('✎', 'ghost', 'Abrir', () => proAbrir(p.id)),
@@ -433,23 +440,18 @@ function proMostrarEditor() {
 async function proNuevo(clienteId) {
   if (!proPuedeDescartar()) return;
   await proPrepararEditor();
-  proEditId = null; proItems = []; proTarifa = proCfg.tarifa_dia; proIva = proCfg.iva_pct;
+  proEditId = null; proTarifa = proCfg.tarifa_dia; proIva = proCfg.iva_pct;
   proPct = Object.fromEntries(PRO_RUBROS.map(([k]) => [k, proCfg.ganancia_pct[k] != null ? Number(proCfg.ganancia_pct[k]) : 30]));
   proPctAInputs();
-  g('pro-poly-iva').checked = true;
-  g('pro-est-iva').checked = true;
+  proMuebles = [proMuebleVacio('Mueble 1')];
   g('pro-nombre').value = '';
   g('pro-fecha').value = proHoy();
   proLlenarClientes(clienteId || '');
   g('pro-notas').value = '';
-  g('pro-polyboard').value = '';
-  g('pro-dias-cons').value = 0.5;
-  g('pro-dias-inst').value = 0;
-  g('pro-transporte').value = '';
   g('pro-titulo').textContent = 'Nuevo proyecto';
   g('pro-guardar').textContent = 'Guardar proyecto';
   g('pro-actualizar-precios').classList.add('hide');
-  proRenderItems(); proRecalcular();
+  proIrA(0);
   proSucio = false;
   proMostrarEditor();
   proRenderLista();
@@ -465,41 +467,119 @@ async function proAbrir(id) {
   proCargarEnEditor(p);
   proMostrarEditor();
 }
-function proCargarEnEditor(p) {
+// tab: pestaña a mostrar (índice de mueble o -1 = Resumen). Por defecto: Resumen si hay varios muebles.
+function proCargarEnEditor(p, tab) {
   proEditId = p.id;
   proTarifa = Number(p.tarifa_dia);
   proIva = Number(p.iva_pct);
   proPct = Object.fromEntries(PRO_RUBROS.map(([k]) => [k, Number((p.ganancia_pct || {})[k]) || 0]));
   proPctAInputs();
-  g('pro-poly-iva').checked = !!p.polyboard_con_iva;
-  g('pro-est-iva').checked = !!p.estructuras_con_iva;
   g('pro-nombre').value = p.nombre;
   g('pro-fecha').value = p.fecha;
   proLlenarClientes(p.cliente_id);
   g('pro-notas').value = p.notas || '';
-  g('pro-polyboard').value = Number(p.costo_polyboard) || '';
-  g('pro-dias-cons').value = Number(p.dias_construccion);
-  g('pro-dias-inst').value = Number(p.dias_instalacion);
-  g('pro-transporte').value = Number(p.transporte) || '';
-  proItems = p.items.map((it) => ({
-    id: it.id, tipo: it.tipo, insumo_id: it.insumo_id, descripcion: it.descripcion, marca: it.marca,
-    unidad: it.unidad, cantidad: Number(it.cantidad), precio_unit: Number(it.precio_unit),
-    precio_catalogo: it.precio_catalogo != null ? Number(it.precio_catalogo) : null, foto: it.foto,
+  proMuebles = p.muebles.map((m) => ({
+    id: m.id, nombre: m.nombre, costo_polyboard: Number(m.costo_polyboard),
+    polyboard_con_iva: !!m.polyboard_con_iva, estructuras_con_iva: !!m.estructuras_con_iva,
+    dias_construccion: Number(m.dias_construccion), dias_instalacion: Number(m.dias_instalacion), transporte: Number(m.transporte),
+    items: p.items.filter((it) => it.mueble_id === m.id).map((it) => ({
+      id: it.id, tipo: it.tipo, insumo_id: it.insumo_id, descripcion: it.descripcion, marca: it.marca,
+      unidad: it.unidad, cantidad: Number(it.cantidad), precio_unit: Number(it.precio_unit),
+      precio_catalogo: it.precio_catalogo != null ? Number(it.precio_catalogo) : null, foto: it.foto,
+    })),
   }));
   g('pro-titulo').textContent = 'Editar proyecto — ' + p.cliente_nombre;
   g('pro-guardar').textContent = 'Guardar cambios';
   g('pro-actualizar-precios').classList.remove('hide');
-  proRenderItems(); proRecalcular();
+  const t = tab != null ? tab : (proMuebles.length > 1 ? -1 : 0);
+  proIrA(Math.min(t, proMuebles.length - 1));
   proSucio = false;
   proRenderLista();
 }
 function proCerrarEditor() {
-  proEditId = null; proItems = []; proSucio = false;
+  proEditId = null; proMuebles = []; proTab = 0; proSucio = false;
   g('pro-editor').classList.add('hide');
   proRenderLista();
 }
 
-// ---- Líneas del proyecto ----
+// ---- Pestañas de muebles (como hojas de Excel) ----
+function proMuebleVacio(nombre) {
+  return { id: null, nombre, costo_polyboard: 0, polyboard_con_iva: true, estructuras_con_iva: true,
+    dias_construccion: 0.5, dias_instalacion: 0, transporte: 0, items: [] };
+}
+const proMueble = () => proMuebles[proTab];
+function proRenderHojas() {
+  const bar = g('pro-hojas'); bar.textContent = '';
+  const hoja = (txt, idx, cls) => {
+    const b = proEl('button', 'pro-hoja' + (idx === proTab ? ' active' : '') + (cls ? ' ' + cls : ''), txt);
+    b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(idx === proTab));
+    b.addEventListener('click', () => proIrA(idx));
+    return b;
+  };
+  bar.appendChild(hoja('📊 Resumen', -1, 'pro-hoja-res'));
+  proMuebles.forEach((m, i) => bar.appendChild(hoja(m.nombre.trim() || 'Mueble ' + (i + 1), i)));
+  const mas = proEl('button', 'pro-hoja pro-hoja-mas', '+ Mueble');
+  mas.type = 'button'; mas.title = 'Agregar otro mueble al proyecto';
+  mas.addEventListener('click', proNuevoMueble);
+  bar.appendChild(mas);
+}
+// Muestra una pestaña: índice de mueble, o -1 = Resumen.
+function proIrA(idx) {
+  proTab = idx;
+  g('pro-vista-resumen').classList.toggle('hide', idx !== -1);
+  g('pro-vista-mueble').classList.toggle('hide', idx === -1);
+  if (idx !== -1) proCargarMuebleEnVista();
+  proRenderHojas();
+  proRecalcular();
+}
+// Pasa los datos del mueble actual a los campos de su pestaña.
+function proCargarMuebleEnVista() {
+  const m = proMueble();
+  g('pro-m-nombre').value = m.nombre;
+  g('pro-polyboard').value = m.costo_polyboard || '';
+  g('pro-poly-iva').checked = m.polyboard_con_iva;
+  g('pro-est-iva').checked = m.estructuras_con_iva;
+  g('pro-dias-cons').value = m.dias_construccion;
+  g('pro-dias-inst').value = m.dias_instalacion;
+  g('pro-transporte').value = m.transporte || '';
+  proRenderItems();
+}
+function proNuevoMueble() {
+  proMuebles.push(proMuebleVacio('Mueble ' + (proMuebles.length + 1)));
+  proSucio = true;
+  proIrA(proMuebles.length - 1);
+  g('pro-m-nombre').focus(); g('pro-m-nombre').select();
+}
+// Duplicar: las líneas ya guardadas se copian con su precio congelado (copia_de).
+g('pro-m-duplicar').addEventListener('click', () => {
+  const m = proMueble();
+  const copia = { ...m, id: null, nombre: m.nombre + ' (copia)',
+    items: m.items.map((it) => ({ ...it, id: null, copia_de: it.id || it.copia_de || null })) };
+  proMuebles.splice(proTab + 1, 0, copia);
+  proSucio = true;
+  proIrA(proTab + 1);
+  toast('Mueble duplicado ✓');
+});
+g('pro-m-borrar').addEventListener('click', () => {
+  if (proMuebles.length === 1) { toast('El proyecto necesita al menos un mueble'); return; }
+  const m = proMueble();
+  if (!confirm('¿Quitar el mueble «' + m.nombre + '» de este proyecto? Se borra al guardar.')) return;
+  proMuebles.splice(proTab, 1);
+  proSucio = true;
+  proIrA(Math.min(proTab, proMuebles.length - 1));
+});
+g('pro-m-nombre').addEventListener('input', () => { proMueble().nombre = g('pro-m-nombre').value; proSucio = true; proRenderHojas(); });
+// Campos del mueble → su objeto en proMuebles.
+[['pro-polyboard', 'costo_polyboard'], ['pro-dias-cons', 'dias_construccion'], ['pro-dias-inst', 'dias_instalacion'],
+  ['pro-transporte', 'transporte']].forEach(([id, campo]) => g(id).addEventListener('input', () => {
+  proMueble()[campo] = proNum(g(id).value); proSucio = true; proRecalcular();
+}));
+[['pro-poly-iva', 'polyboard_con_iva'], ['pro-est-iva', 'estructuras_con_iva']].forEach(([id, campo]) => g(id).addEventListener('change', () => {
+  proMueble()[campo] = g(id).checked; proSucio = true; proRecalcular();
+}));
+['pro-nombre', 'pro-fecha', 'pro-cliente', 'pro-notas'].forEach((id) => g(id).addEventListener('input', () => { proSucio = true; }));
+
+// ---- Líneas del mueble actual ----
 function proFilaVacia(tb, cols, txt) {
   const tr = proEl('tr'); const td = proEl('td', 'muted', txt); td.colSpan = cols; tr.appendChild(td); tb.appendChild(tr);
 }
@@ -509,15 +589,19 @@ function proInputNum(valor, cls, min, step, alCambiar) {
   inp.addEventListener('input', () => alCambiar(inp.value));
   return inp;
 }
+// Precio del catálogo distinto del congelado en la línea (solo líneas ya guardadas).
+const proPrecioCambio = (it) => it.id && it.precio_catalogo != null && Math.abs(it.precio_catalogo - it.precio_unit) > 0.0001;
 function proQuitar(it) {
-  proItems = proItems.filter((x) => x !== it);
+  const m = proMueble();
+  m.items = m.items.filter((x) => x !== it);
   proSucio = true;
   proRenderItems(); proRecalcular();
 }
 function proRenderItems() {
+  const items = proMueble().items;
   ['herraje', 'electrico'].forEach((tipo) => {
     const tb = g('pro-' + tipo + 's'); tb.textContent = '';
-    const lineas = proItems.filter((it) => it.tipo === tipo);
+    const lineas = items.filter((it) => it.tipo === tipo);
     if (!lineas.length) { proFilaVacia(tb, 6, 'Sin ' + PRO_PLURAL[tipo] + '.'); return; }
     lineas.forEach((it) => {
       const tr = proEl('tr');
@@ -527,9 +611,7 @@ function proRenderItems() {
       if (it.marca) tdD.appendChild(proEl('div', 'muted', it.marca));
       // Avisos: el precio del catálogo cambió, o el insumo ya no está en el catálogo.
       if (it.id && !it.insumo_id) tdD.appendChild(proEl('div', 'pro-aviso', 'Ya no está en el catálogo'));
-      else if (it.id && it.precio_catalogo != null && Math.abs(it.precio_catalogo - it.precio_unit) > 0.0001) {
-        tdD.appendChild(proEl('div', 'pro-aviso', 'Catálogo hoy: ' + fmtMoneda(it.precio_catalogo)));
-      }
+      else if (proPrecioCambio(it)) tdD.appendChild(proEl('div', 'pro-aviso', 'Catálogo hoy: ' + fmtMoneda(it.precio_catalogo)));
       const tdC = proEl('td', 'pro-nowrap');
       const tdS = proEl('td', 'pro-num', fmtMoneda(proR2(it.cantidad * it.precio_unit)));
       tdC.append(proInputNum(proCant(it.cantidad), 'pro-cant-linea', '0', 'any', (v) => {
@@ -543,7 +625,7 @@ function proRenderItems() {
     });
   });
   const tb = g('pro-estructuras'); tb.textContent = '';
-  const est = proItems.filter((it) => it.tipo === 'estructura');
+  const est = items.filter((it) => it.tipo === 'estructura');
   if (!est.length) proFilaVacia(tb, 5, 'Sin estructuras metálicas.');
   est.forEach((it) => {
     const tr = proEl('tr');
@@ -566,12 +648,13 @@ function proAgregar(tipo) {
   if (!ins) return;
   const cant = proNum(g('pro-add-' + tipo + '-cant').value);
   if (!(cant > 0)) { toast('La cantidad debe ser mayor que 0'); return; }
+  const items = proMueble().items;
   const precio = Number(ins.precio);
-  // Si ya está en el proyecto con el mismo precio, se suma la cantidad.
-  const igual = proItems.find((it) => it.tipo === tipo && it.insumo_id === ins.id && Math.abs(it.precio_unit - precio) < 0.0001);
+  // Si ya está en este mueble con el mismo precio, se suma la cantidad.
+  const igual = items.find((it) => it.tipo === tipo && it.insumo_id === ins.id && Math.abs(it.precio_unit - precio) < 0.0001);
   if (igual) igual.cantidad = Math.round((igual.cantidad + cant) * 1000) / 1000;
   else {
-    proItems.push({ id: null, tipo, insumo_id: ins.id, descripcion: ins.nombre, marca: ins.marca, unidad: ins.unidad,
+    items.push({ id: null, tipo, insumo_id: ins.id, descripcion: ins.nombre, marca: ins.marca, unidad: ins.unidad,
       cantidad: cant, precio_unit: precio, precio_catalogo: precio, foto: ins.foto });
   }
   g('pro-add-' + tipo).value = '';
@@ -581,14 +664,14 @@ function proAgregar(tipo) {
 }
 ['herraje', 'electrico'].forEach((tipo) => g('pro-add-' + tipo + '-btn').addEventListener('click', () => proAgregar(tipo)));
 g('pro-add-estructura').addEventListener('click', () => {
-  proItems.push({ id: null, tipo: 'estructura', insumo_id: null, descripcion: '', cantidad: 1, precio_unit: 0 });
+  proMueble().items.push({ id: null, tipo: 'estructura', insumo_id: null, descripcion: '', cantidad: 1, precio_unit: 0 });
   proSucio = true;
   proRenderItems(); proRecalcular();
   const descs = g('pro-estructuras').querySelectorAll('input.pro-est-desc');
   if (descs.length) descs[descs.length - 1].focus();
 });
 
-// ---- Ganancia por rubro: la tabla se arma una vez; proRecalcular actualiza costos y ganancias ----
+// ---- Ganancia por rubro (global del proyecto): la tabla se arma una vez; proRecalcular actualiza los valores ----
 PRO_RUBROS.forEach(([k, txt]) => {
   const inp = proEl('input', 'pro-cant-linea');
   inp.type = 'number'; inp.min = '0'; inp.step = '1'; inp.id = 'pro-pct-' + k;
@@ -608,38 +691,66 @@ g('pro-pct-todos-btn').addEventListener('click', () => {
   proPctAInputs(); proSucio = true; proRecalcular();
 });
 
-// ---- Totales (misma fórmula que costos.js → totalesProyecto) ----
+// ---- Totales (misma fórmula que costos.js → totalesMueble / sumarTotales) ----
 const proSinIva = (v, conIva) => (conIva ? proNum(v) / (1 + proIva / 100) : proNum(v));
-function proTotales() {
-  const suma = (tipo) => proItems.filter((it) => it.tipo === tipo).reduce((a, it) => a + proNum(it.cantidad) * proNum(it.precio_unit), 0);
+const proSumarObj = (o) => proR2(Object.values(o).reduce((a, b) => a + b, 0));
+function proIndicadores(t) {
+  return { ...t, margen_pct: t.subtotal > 0 ? proR2(t.ganancia / t.subtotal * 100) : 0,
+    mano_obra: proR2(t.costos.construccion + t.costos.instalacion) };
+}
+function proTotalesMueble(m) {
+  const suma = (tipo) => m.items.filter((it) => it.tipo === tipo).reduce((a, it) => a + proNum(it.cantidad) * proNum(it.precio_unit), 0);
   const costos = {
-    polyboard: proSinIva(g('pro-polyboard').value, g('pro-poly-iva').checked),
+    polyboard: proSinIva(m.costo_polyboard, m.polyboard_con_iva),
     herrajes: suma('herraje'),
     electricos: suma('electrico'),
-    estructuras: proSinIva(suma('estructura'), g('pro-est-iva').checked),
-    construccion: proNum(g('pro-dias-cons').value) * proTarifa,
-    instalacion: proNum(g('pro-dias-inst').value) * proTarifa,
-    transporte: proNum(g('pro-transporte').value),
+    estructuras: proSinIva(suma('estructura'), m.estructuras_con_iva),
+    construccion: proNum(m.dias_construccion) * proTarifa,
+    instalacion: proNum(m.dias_instalacion) * proTarifa,
+    transporte: proNum(m.transporte),
   };
   Object.keys(costos).forEach((k) => { costos[k] = proR2(costos[k]); });
   const ganancias = {};
   PRO_RUBROS.forEach(([k]) => { ganancias[k] = proR2(costos[k] * proNum(proPct[k]) / 100); });
-  const sumar = (o) => proR2(Object.values(o).reduce((a, b) => a + b, 0));
-  const costo = sumar(costos), ganancia = sumar(ganancias);
+  const costo = proSumarObj(costos), ganancia = proSumarObj(ganancias);
   const subtotal = proR2(costo + ganancia);
   const iva = proR2(subtotal * proIva / 100);
-  return {
-    costos, ganancias, costo, ganancia, subtotal, iva, total: proR2(subtotal + iva),
-    margen_pct: subtotal > 0 ? proR2(ganancia / subtotal * 100) : 0,
-    mano_obra: proR2(costos.construccion + costos.instalacion),
-  };
+  return proIndicadores({ costos, ganancias, costo, ganancia, subtotal, iva, total: proR2(subtotal + iva) });
+}
+function proSumarTotales(lista) {
+  const t = { costos: {}, ganancias: {}, costo: 0, ganancia: 0, subtotal: 0, iva: 0, total: 0 };
+  PRO_RUBROS.forEach(([k]) => { t.costos[k] = 0; t.ganancias[k] = 0; });
+  lista.forEach((m) => {
+    PRO_RUBROS.forEach(([k]) => { t.costos[k] += m.costos[k]; t.ganancias[k] += m.ganancias[k]; });
+    ['costo', 'ganancia', 'subtotal', 'iva', 'total'].forEach((k) => { t[k] += m[k]; });
+  });
+  PRO_RUBROS.forEach(([k]) => { t.costos[k] = proR2(t.costos[k]); t.ganancias[k] = proR2(t.ganancias[k]); });
+  ['costo', 'ganancia', 'subtotal', 'iva', 'total'].forEach((k) => { t[k] = proR2(t[k]); });
+  return proIndicadores(t);
 }
 function proRecalcular() {
-  const t = proTotales();
+  const tm = proMuebles.map(proTotalesMueble);
+  const t = proSumarTotales(tm);
+  // Pestaña Resumen: totales por mueble y ganancia por rubro de todo el proyecto.
+  const tbm = g('pro-res-muebles'); tbm.textContent = '';
+  proMuebles.forEach((m, i) => {
+    const tr = proEl('tr');
+    const nom = proEl('span', 'pro-clic', m.nombre.trim() || 'Mueble ' + (i + 1));
+    nom.addEventListener('click', () => proIrA(i));
+    const tdN = proEl('td'); tdN.appendChild(nom);
+    tr.append(tdN, proEl('td', 'pro-num', fmtMoneda(tm[i].costo)), proEl('td', 'pro-num', fmtMoneda(tm[i].ganancia)),
+      proEl('td', 'pro-num', fmtMoneda(tm[i].total)));
+    tbm.appendChild(tr);
+  });
+  const trT = proEl('tr', 'pro-fila-total');
+  trT.append(proEl('td', null, 'PROYECTO'), proEl('td', 'pro-num', fmtMoneda(t.costo)), proEl('td', 'pro-num', fmtMoneda(t.ganancia)),
+    proEl('td', 'pro-num', fmtMoneda(t.total)));
+  tbm.appendChild(trT);
   PRO_RUBROS.forEach(([k]) => {
     g('pro-gc-' + k).textContent = fmtMoneda(t.costos[k]);
     g('pro-gg-' + k).textContent = fmtMoneda(t.ganancias[k]);
   });
+  // Panel derecho: siempre el proyecto completo.
   const tb = g('pro-resumen'); tb.textContent = '';
   [['Costo total (sin IVA)', t.costo], ['Ganancia', t.ganancia], ['Subtotal (sin IVA)', t.subtotal], ['IVA ' + proCant(proIva) + '%', t.iva]]
     .forEach(([k, v]) => { const tr = proEl('tr'); tr.append(proEl('td', null, k), proEl('td', 'pro-num', fmtMoneda(v))); tb.appendChild(tr); });
@@ -648,16 +759,22 @@ function proRecalcular() {
   [['Ganancia real (% del precio s/IVA)', proCant(t.margen_pct) + '%'], ['Mano de obra (trabajadores)', fmtMoneda(t.mano_obra)],
     ['Ganancia de la empresa', fmtMoneda(t.ganancia)]]
     .forEach(([k, v]) => { const d = proEl('div'); d.append(proEl('span', null, k), proEl('b', null, v)); ind.appendChild(d); });
-  // Valores con IVA: mostrar a cuánto quedan sin IVA.
-  g('pro-poly-hint').textContent = g('pro-poly-iva').checked ? '= ' + fmtMoneda(t.costos.polyboard) + ' sin IVA' : 'Valor sin IVA';
-  const hayEst = proItems.some((it) => it.tipo === 'estructura');
-  g('pro-est-hint').textContent = !hayEst ? '' : (g('pro-est-iva').checked ? 'Total: ' + fmtMoneda(t.costos.estructuras) + ' sin IVA' : 'Precios sin IVA');
-  const dc = proNum(g('pro-dias-cons').value), di = proNum(g('pro-dias-inst').value);
-  g('pro-mo-cons').textContent = proCant(dc) + ' día(s) × ' + fmtMoneda(proTarifa) + ' = ' + fmtMoneda(t.costos.construccion);
-  g('pro-mo-inst').textContent = proCant(di) + ' día(s) × ' + fmtMoneda(proTarifa) + ' = ' + fmtMoneda(t.costos.instalacion);
+  // Pestaña de un mueble: sus valores sin IVA, su mano de obra y su total.
+  const enMueble = proTab !== -1 && proMueble();
+  g('pro-este-mueble').classList.toggle('hide', !enMueble);
+  if (enMueble) {
+    const m = proMueble(), x = tm[proTab];
+    g('pro-este-mueble').textContent = 'Este mueble (' + (m.nombre.trim() || 'sin nombre') + '): costo ' + fmtMoneda(x.costo) +
+      ' · ganancia ' + fmtMoneda(x.ganancia) + ' · total c/IVA ' + fmtMoneda(x.total);
+    g('pro-poly-hint').textContent = m.polyboard_con_iva ? '= ' + fmtMoneda(x.costos.polyboard) + ' sin IVA' : 'Valor sin IVA';
+    const hayEst = m.items.some((it) => it.tipo === 'estructura');
+    g('pro-est-hint').textContent = !hayEst ? '' : (m.estructuras_con_iva ? 'Total: ' + fmtMoneda(x.costos.estructuras) + ' sin IVA' : 'Precios sin IVA');
+    g('pro-mo-cons').textContent = proCant(m.dias_construccion) + ' día(s) × ' + fmtMoneda(proTarifa) + ' = ' + fmtMoneda(x.costos.construccion);
+    g('pro-mo-inst').textContent = proCant(m.dias_instalacion) + ' día(s) × ' + fmtMoneda(proTarifa) + ' = ' + fmtMoneda(x.costos.instalacion);
+  }
   // Aviso si el catálogo, la tarifa o el IVA cambiaron desde que se armó el proyecto.
   const avisos = [];
-  const cambiados = proItems.filter((it) => it.id && it.precio_catalogo != null && Math.abs(it.precio_catalogo - it.precio_unit) > 0.0001).length;
+  const cambiados = proMuebles.reduce((a, m) => a + m.items.filter(proPrecioCambio).length, 0);
   if (cambiados) avisos.push(cambiados + ' precio(s) del catálogo cambiaron desde que se armó este proyecto.');
   if (proEditId && Math.abs(proTarifa - proCfg.tarifa_dia) > 0.0001) {
     avisos.push('Este proyecto usa ' + fmtMoneda(proTarifa) + '/día; en Ajustes la tarifa es ' + fmtMoneda(proCfg.tarifa_dia) + '/día.');
@@ -668,35 +785,38 @@ function proRecalcular() {
   g('pro-aviso-precios').textContent = avisos.join(' ');
   g('pro-aviso-precios').classList.toggle('hide', !avisos.length);
 }
-['pro-polyboard', 'pro-dias-cons', 'pro-dias-inst', 'pro-transporte'].forEach((id) => g(id).addEventListener('input', proRecalcular));
-['pro-nombre', 'pro-fecha', 'pro-cliente', 'pro-notas', 'pro-polyboard', 'pro-dias-cons', 'pro-dias-inst', 'pro-transporte']
-  .forEach((id) => g(id).addEventListener('input', () => { proSucio = true; }));
-['pro-poly-iva', 'pro-est-iva'].forEach((id) => g(id).addEventListener('change', () => { proSucio = true; proRecalcular(); }));
 
 // ---- Guardar / cerrar / actualizar precios ----
+// Si un mueble tiene un error, se muestra su pestaña.
+function proErrorMueble(i, msg) { proIrA(i); toast('«' + (proMuebles[i].nombre.trim() || 'Mueble ' + (i + 1)) + '»: ' + msg); return null; }
 async function proGuardar() {
   const nombre = g('pro-nombre').value.trim();
   if (!nombre) { toast('Falta el nombre del proyecto'); g('pro-nombre').focus(); return null; }
   const clienteId = parseInt(g('pro-cliente').value, 10);
   if (!clienteId) { toast('Elige un cliente (o créalo con «+ Nuevo cliente»)'); return null; }
-  const dc = proNum(g('pro-dias-cons').value), di = proNum(g('pro-dias-inst').value);
-  if (dc < 0.5 || !Number.isInteger(dc * 2)) { toast('Construcción: mínimo medio día, en pasos de 0.5'); return null; }
-  if (di < 0 || !Number.isInteger(di * 2)) { toast('Instalación: en pasos de medio día (0, 0.5, 1…)'); return null; }
-  for (const it of proItems) {
-    if (!(proNum(it.cantidad) > 0)) { toast('Hay una línea con cantidad 0: corrígela o quítala'); return null; }
-    if (it.tipo === 'estructura' && !String(it.descripcion || '').trim()) { toast('Falta la descripción de una estructura metálica'); return null; }
+  for (let i = 0; i < proMuebles.length; i++) {
+    const m = proMuebles[i];
+    if (!m.nombre.trim()) return proErrorMueble(i, 'falta el nombre del mueble');
+    if (m.dias_construccion < 0.5 || !Number.isInteger(m.dias_construccion * 2)) return proErrorMueble(i, 'construcción: mínimo medio día, en pasos de 0.5');
+    if (m.dias_instalacion < 0 || !Number.isInteger(m.dias_instalacion * 2)) return proErrorMueble(i, 'instalación: en pasos de medio día (0, 0.5, 1…)');
+    for (const it of m.items) {
+      if (!(proNum(it.cantidad) > 0)) return proErrorMueble(i, 'hay una línea con cantidad 0: corrígela o quítala');
+      if (it.tipo === 'estructura' && !String(it.descripcion || '').trim()) return proErrorMueble(i, 'falta la descripción de una estructura metálica');
+    }
   }
   const body = {
     cliente_id: clienteId, nombre, fecha: g('pro-fecha').value || null, notas: g('pro-notas').value,
-    costo_polyboard: proNum(g('pro-polyboard').value), dias_construccion: dc, dias_instalacion: di,
-    transporte: proNum(g('pro-transporte').value),
-    polyboard_con_iva: g('pro-poly-iva').checked,
-    estructuras_con_iva: g('pro-est-iva').checked,
     ganancia_pct: Object.fromEntries(PRO_RUBROS.map(([k]) => [k, proNum(proPct[k])])),
-    items: proItems.map((it) => ({
-      id: it.id || null, tipo: it.tipo, insumo_id: it.insumo_id || null, cantidad: proNum(it.cantidad),
-      descripcion: it.tipo === 'estructura' ? it.descripcion.trim() : null,
-      precio_unit: it.tipo === 'estructura' ? proNum(it.precio_unit) : null,
+    muebles: proMuebles.map((m) => ({
+      id: m.id || null, nombre: m.nombre.trim(), costo_polyboard: proNum(m.costo_polyboard),
+      polyboard_con_iva: m.polyboard_con_iva, estructuras_con_iva: m.estructuras_con_iva,
+      dias_construccion: m.dias_construccion, dias_instalacion: m.dias_instalacion, transporte: proNum(m.transporte),
+      items: m.items.map((it) => ({
+        id: it.id || null, copia_de: it.copia_de || null, tipo: it.tipo, insumo_id: it.insumo_id || null,
+        cantidad: proNum(it.cantidad),
+        descripcion: it.tipo === 'estructura' ? it.descripcion.trim() : null,
+        precio_unit: it.tipo === 'estructura' ? proNum(it.precio_unit) : null,
+      })),
     })),
   };
   const r = proEditId ? await API.editarProyecto(proEditId, body) : await API.crearProyecto(body);
@@ -705,9 +825,10 @@ async function proGuardar() {
 }
 g('pro-guardar').addEventListener('click', async () => {
   const nuevo = !proEditId;
+  const tab = proTab;
   const r = await proGuardar();
   if (!r) return;
-  proCargarEnEditor(r);
+  proCargarEnEditor(r, tab); // se queda en la misma pestaña
   toast(nuevo ? 'Proyecto guardado ✓' : 'Cambios guardados ✓');
   proCargarLista();
 });
@@ -717,12 +838,13 @@ g('pro-nuevo').addEventListener('click', () => proNuevo());
 g('pro-actualizar-precios').addEventListener('click', async () => {
   if (!proEditId) return;
   if (!confirm('Se guardarán los cambios y el proyecto tomará los precios actuales del catálogo, la tarifa por día y el IVA de Ajustes. Tus % de ganancia no cambian. ¿Continuar?')) return;
+  const tab = proTab;
   const r = await proGuardar();
   if (!r) return;
   const r2 = await API.actualizarPreciosProyecto(proEditId);
   if (!r2 || r2.error) { toast('Error: ' + ((r2 && r2.error) || 'sin respuesta del servidor')); return; }
   await proCargarCfg();
-  proCargarEnEditor(r2);
+  proCargarEnEditor(r2, tab);
   toast('Precios actualizados ✓');
   proCargarLista();
 });

@@ -281,3 +281,21 @@ span.pro-foto-mini { background: var(--card-2, #1d231e); color: var(--faint, #6d
 .pro-indicadores { margin-top: 10px; font-size: 12px; color: var(--muted, #9aa3b2); }
 .pro-indicadores div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; }
 .pro-indicadores b { color: var(--ink, #e6e8ec); font-family: var(--mono, monospace); font-weight: 600; text-align: right; }
+/* Proyectos: pestañas de muebles (como hojas de Excel) */
+.pro-hojas { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 22px; border-bottom: 1px solid var(--line, #2a2f3a); }
+.pro-hoja { background: var(--card-2, #1d231e); color: var(--muted, #9aa3b2); border: 1px solid var(--line, #2a2f3a); border-bottom: 0;
+  border-radius: 8px 8px 0 0; padding: 8px 14px; margin-bottom: -1px; font-size: 13px; font-weight: 600; box-shadow: none;
+  max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pro-hoja:hover { background: #222a24; color: var(--ink, #e6e8ec); }
+.pro-hoja.active { background: var(--card, #171c18); color: var(--ink, #e6e8ec); border-top: 2px solid var(--accent, #60a5fa);
+  border-bottom: 1px solid var(--card, #171c18); }
+.pro-hoja-mas { background: transparent; color: var(--accent, #60a5fa); border-style: dashed; }
+.pro-hoja-mas:hover { background: var(--accent-soft, rgba(96,165,250,.12)); color: var(--accent, #60a5fa); }
+.pro-hoja-cuerpo { border: 1px solid var(--line, #2a2f3a); border-top: 0; border-radius: 0 0 8px 8px; padding: 6px 14px 16px; }
+.pro-mueble-head { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.pro-mueble-head > div { flex: 1 1 220px; }
+.pro-mueble-head > button { flex: 0 0 auto; height: 44px; }
+.pro-btn-quitar { color: var(--bad, #ef5b5b) !important; border-color: rgba(239, 91, 91, .4) !important; }
+.pro-btn-quitar:hover { background: rgba(239, 91, 91, .12) !important; }
+.pro-este-mueble { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line, #2a2f3a); font-size: 12px; color: var(--muted, #9aa3b2); }
+tr.pro-fila-total td { font-weight: 700; border-top: 1px solid var(--line, #2a2f3a); }

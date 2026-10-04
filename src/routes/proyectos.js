@@ -1,7 +1,8 @@
-// Proyectos: costo de insumos de cada trabajo de un cliente, ganancia por rubro e IVA.
-//   Polyboard (tableros+cantos, un solo valor) + herrajes + eléctricos (del catálogo)
+// Proyectos: costo de cada trabajo de un cliente, con varios muebles (pestañas en el editor).
+//   Cada mueble: Polyboard (tableros+cantos, un solo valor) + herrajes + eléctricos (del catálogo)
 //   + estructuras metálicas (líneas libres) + días de construcción/instalación × tarifa + transporte.
-//   Fórmula de totales en costos.totalesProyecto (costos sin IVA → + ganancia por rubro → + IVA).
+//   Global del proyecto: % de ganancia por rubro, IVA y tarifa por día.
+//   Fórmula de totales en costos.totalesMueble / sumarTotales (costos sin IVA → + ganancia → + IVA).
 // Precios congelados: al agregar un herraje/eléctrico se copia su precio del catálogo y ya no
 // cambia aunque cambie el catálogo (salvo con "actualizar precios"). Igual con la tarifa por día y el IVA.
 // El % de ganancia por rubro se toma de Proyectos → Ajustes al crear y luego se edita en el proyecto.
@@ -21,6 +22,7 @@ const dias = (min) => z.coerce.number().min(min).max(365).refine((v) => Number.i
 
 const itemSchema = z.object({
   id: z.coerce.number().int().positive().nullish(),        // línea ya guardada (precio congelado)
+  copia_de: z.coerce.number().int().positive().nullish(),  // línea nueva copiada de otra del proyecto (mueble duplicado)
   tipo: z.enum(['herraje', 'electrico', 'estructura']),
   insumo_id: z.coerce.number().int().positive().nullish(), // herrajes y eléctricos
   descripcion: z.string().max(200).nullish(),              // solo estructuras
@@ -28,35 +30,52 @@ const itemSchema = z.object({
   precio_unit: z.coerce.number().min(0).nullish(),         // solo estructuras
 });
 
+const muebleSchema = z.object({
+  id: z.coerce.number().int().positive().nullish(),
+  nombre: z.string().trim().min(1).max(120),
+  costo_polyboard: z.coerce.number().min(0).default(0),
+  polyboard_con_iva: z.boolean().default(true),
+  estructuras_con_iva: z.boolean().default(true),
+  dias_construccion: dias(0.5),
+  dias_instalacion: dias(0),
+  transporte: z.coerce.number().min(0).default(0),
+  items: z.array(itemSchema).max(500).default([]),
+});
+
 const proyectoSchema = z.object({
   cliente_id: z.coerce.number().int().positive(),
   nombre: z.string().trim().min(1).max(150),
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
   notas: z.string().max(2000).nullish(),
-  costo_polyboard: z.coerce.number().min(0).default(0),
-  dias_construccion: dias(0.5),
-  dias_instalacion: dias(0),
-  transporte: z.coerce.number().min(0).default(0),
-  polyboard_con_iva: z.boolean().default(true),
-  estructuras_con_iva: z.boolean().default(true),
   ganancia_pct: z.object(Object.fromEntries(config.RUBROS.map((k) => [k, z.coerce.number().min(0).max(1000)]))).nullish(),
-  items: z.array(itemSchema).max(500).default([]),
+  muebles: z.array(muebleSchema).min(1).max(50),
 });
 
 const MSG = {
   cliente_id: 'Elige un cliente',
   nombre: 'Falta el nombre del proyecto',
   fecha: 'Fecha inválida',
-  costo_polyboard: 'El valor de Polyboard no puede ser negativo',
-  dias_construccion: 'Construcción: mínimo medio día, en pasos de 0.5',
-  dias_instalacion: 'Instalación: en pasos de medio día (0, 0.5, 1…)',
-  transporte: 'El transporte no puede ser negativo',
   ganancia_pct: 'Revisa los % de ganancia (0 o más)',
-  items: 'Revisa las cantidades y precios de las líneas',
+  muebles: 'El proyecto necesita al menos un mueble',
 };
-const msgInvalido = (err) => MSG[err.issues[0] && err.issues[0].path[0]] || 'Datos inválidos';
+const MSG_MUEBLE = {
+  nombre: 'falta el nombre del mueble',
+  costo_polyboard: 'el valor de Polyboard no puede ser negativo',
+  dias_construccion: 'construcción: mínimo medio día, en pasos de 0.5',
+  dias_instalacion: 'instalación: en pasos de medio día (0, 0.5, 1…)',
+  transporte: 'el transporte no puede ser negativo',
+  items: 'revisa las cantidades y precios de las líneas',
+};
+function msgInvalido(err, body) {
+  const path = (err.issues[0] && err.issues[0].path) || [];
+  if (path[0] === 'muebles' && typeof path[1] === 'number' && path[2]) {
+    const m = (body.muebles || [])[path[1]] || {};
+    return 'Mueble «' + (m.nombre || path[1] + 1) + '»: ' + (MSG_MUEBLE[path[2]] || 'datos inválidos');
+  }
+  return MSG[path[0]] || 'Datos inválidos';
+}
 
-// Proyecto con sus líneas. precio_catalogo = precio actual del insumo (para avisar si cambió).
+// Proyecto con sus muebles y líneas. precio_catalogo = precio actual del insumo (para avisar si cambió).
 async function detalle(id) {
   const [p] = await proyectosConTotales('WHERE p.id = $1', [id]);
   if (!p) return null;
@@ -67,17 +86,20 @@ async function detalle(id) {
   return { ...p, items: rows };
 }
 
-// Arma las líneas a guardar.
+// Arma las líneas a guardar (de todos los muebles).
 //  - Herraje/eléctrico ya guardado (trae id): conserva nombre, marca, unidad y precio; solo cambia la cantidad.
+//  - Copia de una línea guardada (copia_de, al duplicar un mueble): copia sus valores congelados.
 //  - Herraje/eléctrico nuevo: copia nombre, marca, unidad y precio actuales del catálogo.
 //  - Estructura metálica: descripción y precio libres.
+// Solo se aceptan ids de líneas de ESTE proyecto.
 async function resolverItems(client, proyectoId, items) {
   const previas = {};
   if (proyectoId) {
     const { rows } = await client.query('SELECT * FROM proyecto_items WHERE proyecto_id=$1', [proyectoId]);
     rows.forEach((r) => { previas[r.id] = r; });
   }
-  const nuevos = items.filter((it) => it.tipo !== 'estructura' && !(it.id && previas[it.id]));
+  const congelada = (it) => (it.id && previas[it.id]) || (it.copia_de && previas[it.copia_de]) || null;
+  const nuevos = items.filter((it) => it.tipo !== 'estructura' && !congelada(it));
   const catalogo = {};
   if (nuevos.length) {
     const ids = nuevos.map((it) => it.insumo_id).filter(Boolean);
@@ -86,74 +108,97 @@ async function resolverItems(client, proyectoId, items) {
   }
   const out = [];
   for (const it of items) {
+    const id = (it.id && previas[it.id]) ? it.id : null;
     if (it.tipo === 'estructura') {
       const descripcion = (it.descripcion || '').trim();
       if (!descripcion) return { error: 'Falta la descripción de una estructura metálica' };
-      out.push({ id: (it.id && previas[it.id]) ? it.id : null, tipo: 'estructura', insumo_id: null,
-        descripcion, marca: null, unidad: null, cantidad: it.cantidad, precio_unit: it.precio_unit || 0 });
+      out.push({ id, mueble: it.mueble, tipo: 'estructura', insumo_id: null, descripcion, marca: null, unidad: null,
+        cantidad: it.cantidad, precio_unit: it.precio_unit || 0 });
       continue;
     }
-    const prev = it.id && previas[it.id];
+    const prev = congelada(it);
     if (prev && prev.tipo === it.tipo) {
-      out.push({ id: prev.id, tipo: prev.tipo, insumo_id: prev.insumo_id, descripcion: prev.descripcion,
-        marca: prev.marca, unidad: prev.unidad, cantidad: it.cantidad, precio_unit: prev.precio_unit });
+      out.push({ id: it.id && previas[it.id] ? prev.id : null, mueble: it.mueble, tipo: prev.tipo, insumo_id: prev.insumo_id,
+        descripcion: prev.descripcion, marca: prev.marca, unidad: prev.unidad, cantidad: it.cantidad, precio_unit: prev.precio_unit });
       continue;
     }
     const ins = catalogo[it.insumo_id];
     if (!ins || ins.tipo !== it.tipo) return { error: 'Un herraje o eléctrico ya no existe en el catálogo' };
-    out.push({ id: null, tipo: ins.tipo, insumo_id: ins.id, descripcion: ins.nombre, marca: ins.marca,
+    out.push({ id: null, mueble: it.mueble, tipo: ins.tipo, insumo_id: ins.id, descripcion: ins.nombre, marca: ins.marca,
       unidad: ins.unidad, cantidad: it.cantidad, precio_unit: ins.precio });
   }
   return { items: out };
 }
 
-// Crea (id = null) o actualiza un proyecto con todas sus líneas, en una transacción.
+// Crea (id = null) o actualiza un proyecto con todos sus muebles y líneas, en una transacción.
 async function guardar(req, res, id) {
   const p = proyectoSchema.safeParse(req.body);
-  if (!p.success) return res.status(400).json({ error: msgInvalido(p.error) });
+  if (!p.success) return res.status(400).json({ error: msgInvalido(p.error, req.body || {}) });
   const d = p.data;
   const client = await db.pool.connect();
   let proyectoId = id;
   try {
     await client.query('BEGIN');
-    const r = await resolverItems(client, id, d.items);
+    // Líneas de todos los muebles, recordando a qué mueble (índice) pertenece cada una.
+    const r = await resolverItems(client, id, d.muebles.flatMap((m, i) => m.items.map((it) => ({ ...it, mueble: i }))));
     if (r.error) { await client.query('ROLLBACK'); return res.status(400).json({ error: r.error }); }
-    const campos = [d.cliente_id, d.nombre, d.fecha || null, (d.notas || '').trim() || null,
-      d.costo_polyboard, d.dias_construccion, d.dias_instalacion, d.transporte,
-      d.polyboard_con_iva, d.estructuras_con_iva];
+
+    const campos = [d.cliente_id, d.nombre, d.fecha || null, (d.notas || '').trim() || null];
     if (id) {
       // Sin ganancia_pct en el cuerpo, se conservan los % del proyecto.
       const { rowCount } = await client.query(
         `UPDATE proyectos SET cliente_id=$1, nombre=$2, fecha=COALESCE($3::date, fecha), notas=$4,
-           costo_polyboard=$5, dias_construccion=$6, dias_instalacion=$7, transporte=$8,
-           polyboard_con_iva=$9, estructuras_con_iva=$10, ganancia_pct=COALESCE($11::jsonb, ganancia_pct),
-           updated_at=now()
-         WHERE id=$12`, [...campos, d.ganancia_pct ? JSON.stringify(d.ganancia_pct) : null, id]);
+           ganancia_pct=COALESCE($5::jsonb, ganancia_pct), updated_at=now()
+         WHERE id=$6`, [...campos, d.ganancia_pct ? JSON.stringify(d.ganancia_pct) : null, id]);
       if (!rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Proyecto no encontrado' }); }
     } else {
       // Tarifa e IVA se congelan con los valores de Ajustes; la ganancia, la enviada o la de Ajustes.
       const { rows } = await client.query(
-        `INSERT INTO proyectos (cliente_id, nombre, fecha, notas, costo_polyboard, dias_construccion,
-           dias_instalacion, transporte, polyboard_con_iva, estructuras_con_iva, ganancia_pct, tarifa_dia, iva_pct)
-         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING id`,
+        `INSERT INTO proyectos (cliente_id, nombre, fecha, notas, ganancia_pct, tarifa_dia, iva_pct)
+         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7) RETURNING id`,
         [...campos, JSON.stringify(d.ganancia_pct || config.getGananciaPct()), config.getTarifaDia(), config.getIvaPct()]);
       proyectoId = rows[0].id;
     }
-    // Las líneas que siguen conservan su id (y su precio congelado); las quitadas se borran.
+
+    // Muebles: los que siguen conservan su id; los quitados se borran (con sus líneas, por cascada).
+    const { rows: prevMuebles } = await client.query('SELECT id FROM proyecto_muebles WHERE proyecto_id=$1', [proyectoId]);
+    const prevIds = new Set(prevMuebles.map((m) => m.id));
+    const muebleIds = [];
+    for (let i = 0; i < d.muebles.length; i++) {
+      const m = d.muebles[i];
+      const vals = [m.nombre, i, m.costo_polyboard, m.polyboard_con_iva, m.estructuras_con_iva,
+        m.dias_construccion, m.dias_instalacion, m.transporte];
+      if (m.id && prevIds.has(m.id)) {
+        await client.query(
+          `UPDATE proyecto_muebles SET nombre=$1, orden=$2, costo_polyboard=$3, polyboard_con_iva=$4, estructuras_con_iva=$5,
+             dias_construccion=$6, dias_instalacion=$7, transporte=$8 WHERE id=$9`, [...vals, m.id]);
+        muebleIds.push(m.id);
+      } else {
+        const { rows } = await client.query(
+          `INSERT INTO proyecto_muebles (nombre, orden, costo_polyboard, polyboard_con_iva, estructuras_con_iva,
+             dias_construccion, dias_instalacion, transporte, proyecto_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [...vals, proyectoId]);
+        muebleIds.push(rows[0].id);
+      }
+    }
+    await client.query('DELETE FROM proyecto_muebles WHERE proyecto_id=$1 AND NOT (id = ANY($2::int[]))',
+      [proyectoId, muebleIds]);
+
+    // Líneas: las que siguen conservan su id (y su precio congelado); las quitadas se borran.
     const conservar = r.items.filter((it) => it.id).map((it) => it.id);
     await client.query('DELETE FROM proyecto_items WHERE proyecto_id=$1 AND NOT (id = ANY($2::int[]))',
       [proyectoId, conservar]);
     for (let i = 0; i < r.items.length; i++) {
       const it = r.items[i];
-      const vals = [it.tipo, it.insumo_id, it.descripcion, it.marca, it.unidad, it.cantidad, it.precio_unit, i];
+      const vals = [it.tipo, it.insumo_id, it.descripcion, it.marca, it.unidad, it.cantidad, it.precio_unit, i, muebleIds[it.mueble]];
       if (it.id) {
         await client.query(
           `UPDATE proyecto_items SET tipo=$1, insumo_id=$2, descripcion=$3, marca=$4, unidad=$5, cantidad=$6,
-             precio_unit=$7, orden=$8 WHERE id=$9`, [...vals, it.id]);
+             precio_unit=$7, orden=$8, mueble_id=$9 WHERE id=$10`, [...vals, it.id]);
       } else {
         await client.query(
-          `INSERT INTO proyecto_items (tipo, insumo_id, descripcion, marca, unidad, cantidad, precio_unit, orden, proyecto_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`, [...vals, proyectoId]);
+          `INSERT INTO proyecto_items (tipo, insumo_id, descripcion, marca, unidad, cantidad, precio_unit, orden, mueble_id, proyecto_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`, [...vals, proyectoId]);
       }
     }
     await client.query('COMMIT');

@@ -59,65 +59,91 @@ function codigoPieza(prefijo, id, color) {
 }
 
 // ===== Proyectos (pestaña Proyectos) =====
+// Un proyecto tiene varios muebles; cada mueble tiene sus propios costos. Globales del proyecto:
+// % de ganancia por rubro, IVA y tarifa por día.
 // Costos SIN IVA por rubro (el IVA de compras vuelve como crédito tributario):
 //   Polyboard (tableros+cantos) y estructuras pueden venir con IVA → se dividen para (1 + IVA).
 //   Herrajes/eléctricos ya se guardan sin IVA en el catálogo. Mano de obra = días × tarifa.
 // Ganancia por rubro = costo × % del rubro. Subtotal = costo + ganancia. IVA sobre el subtotal.
-// p trae las columnas de proyectos y las sumas de sus líneas (suma_herrajes, etc.).
-// El editor (desktop-proyectos.js → proTotales) replica esta fórmula en vivo.
-function totalesProyecto(p) {
-  const n = (x) => Number(x) || 0;
-  const r2 = (x) => Math.round(x * 100) / 100;
+// El editor (desktop-proyectos.js → proTotalesMueble) replica esta fórmula en vivo.
+const n = (x) => Number(x) || 0;
+const r2 = (x) => Math.round(x * 100) / 100;
+const sumaObj = (o) => r2(Object.values(o).reduce((a, b) => a + b, 0));
+
+// m = fila de proyecto_muebles + sumas de sus líneas (suma_herrajes, etc.); p = su proyecto.
+function totalesMueble(m, p) {
   const sinIva = (v, conIva) => (conIva ? n(v) / (1 + n(p.iva_pct) / 100) : n(v));
   const pct = p.ganancia_pct || {};
   const costos = {
-    polyboard: r2(sinIva(p.costo_polyboard, p.polyboard_con_iva)),
-    herrajes: r2(n(p.suma_herrajes)),
-    electricos: r2(n(p.suma_electricos)),
-    estructuras: r2(sinIva(p.suma_estructuras, p.estructuras_con_iva)),
-    construccion: r2(n(p.dias_construccion) * n(p.tarifa_dia)),
-    instalacion: r2(n(p.dias_instalacion) * n(p.tarifa_dia)),
-    transporte: r2(n(p.transporte)),
+    polyboard: r2(sinIva(m.costo_polyboard, m.polyboard_con_iva)),
+    herrajes: r2(n(m.suma_herrajes)),
+    electricos: r2(n(m.suma_electricos)),
+    estructuras: r2(sinIva(m.suma_estructuras, m.estructuras_con_iva)),
+    construccion: r2(n(m.dias_construccion) * n(p.tarifa_dia)),
+    instalacion: r2(n(m.dias_instalacion) * n(p.tarifa_dia)),
+    transporte: r2(n(m.transporte)),
   };
   const ganancias = {};
   config.RUBROS.forEach((k) => { ganancias[k] = r2(costos[k] * n(pct[k]) / 100); });
-  const suma = (o) => r2(Object.values(o).reduce((a, b) => a + b, 0));
-  const costo = suma(costos);
-  const ganancia = suma(ganancias);
+  const costo = sumaObj(costos);
+  const ganancia = sumaObj(ganancias);
   const subtotal = r2(costo + ganancia);
   const iva = r2(subtotal * n(p.iva_pct) / 100);
-  return {
-    costos, ganancias, costo, ganancia, subtotal, iva,
-    total: r2(subtotal + iva),                                     // precio al cliente, con IVA
-    margen_pct: subtotal > 0 ? r2(ganancia / subtotal * 100) : 0,  // % real de ganancia sobre el precio sin IVA
-    mano_obra: r2(costos.construccion + costos.instalacion),
-  };
+  return conIndicadores({ costos, ganancias, costo, ganancia, subtotal, iva, total: r2(subtotal + iva) });
 }
 
-// Proyectos (con nombre del cliente) + totales. where/params filtran (ej: 'WHERE p.id=$1').
+// margen_pct = % real de ganancia sobre el precio sin IVA; mano_obra = construcción + instalación.
+function conIndicadores(t) {
+  return { ...t, margen_pct: t.subtotal > 0 ? r2(t.ganancia / t.subtotal * 100) : 0,
+    mano_obra: r2(t.costos.construccion + t.costos.instalacion) };
+}
+
+// Totales del proyecto = suma de los de sus muebles (así la tabla por mueble cuadra con el total).
+function sumarTotales(lista) {
+  const t = { costos: {}, ganancias: {}, costo: 0, ganancia: 0, subtotal: 0, iva: 0, total: 0 };
+  config.RUBROS.forEach((k) => { t.costos[k] = 0; t.ganancias[k] = 0; });
+  for (const m of lista) {
+    config.RUBROS.forEach((k) => { t.costos[k] += m.costos[k]; t.ganancias[k] += m.ganancias[k]; });
+    ['costo', 'ganancia', 'subtotal', 'iva', 'total'].forEach((k) => { t[k] += m[k]; });
+  }
+  config.RUBROS.forEach((k) => { t.costos[k] = r2(t.costos[k]); t.ganancias[k] = r2(t.ganancias[k]); });
+  ['costo', 'ganancia', 'subtotal', 'iva', 'total'].forEach((k) => { t[k] = r2(t[k]); });
+  return conIndicadores(t);
+}
+
+// Proyectos (con nombre del cliente), sus muebles con totales y los totales del proyecto.
+// where/params filtran (ej: 'WHERE p.id=$1').
 async function proyectosConTotales(where = '', params = []) {
   const { rows } = await db.query(
     `SELECT p.id, p.cliente_id, c.nombre AS cliente_nombre, p.nombre,
-            to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.notas, p.costo_polyboard,
-            p.dias_construccion, p.dias_instalacion, p.tarifa_dia, p.transporte,
-            p.polyboard_con_iva, p.estructuras_con_iva, p.iva_pct, p.ganancia_pct,
-            p.created_at, p.updated_at,
-            COALESCE(s.herrajes, 0) AS suma_herrajes,
-            COALESCE(s.electricos, 0) AS suma_electricos,
-            COALESCE(s.estructuras, 0) AS suma_estructuras
+            to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.notas, p.tarifa_dia, p.iva_pct, p.ganancia_pct,
+            p.created_at, p.updated_at
        FROM proyectos p
        JOIN clientes c ON c.id = p.cliente_id
+      ${where}
+      ORDER BY p.fecha DESC, p.id DESC`, params);
+  if (!rows.length) return [];
+  const { rows: muebles } = await db.query(
+    `SELECT m.*, COALESCE(s.herrajes, 0) AS suma_herrajes,
+            COALESCE(s.electricos, 0) AS suma_electricos,
+            COALESCE(s.estructuras, 0) AS suma_estructuras
+       FROM proyecto_muebles m
        LEFT JOIN (
-         SELECT proyecto_id,
+         SELECT mueble_id,
                 SUM(cantidad * precio_unit) FILTER (WHERE tipo = 'herraje') AS herrajes,
                 SUM(cantidad * precio_unit) FILTER (WHERE tipo = 'electrico') AS electricos,
                 SUM(cantidad * precio_unit) FILTER (WHERE tipo = 'estructura') AS estructuras
-           FROM proyecto_items GROUP BY proyecto_id
-       ) s ON s.proyecto_id = p.id
-      ${where}
-      ORDER BY p.fecha DESC, p.id DESC`, params);
-  return rows.map((p) => ({ ...p, totales: totalesProyecto(p) }));
+           FROM proyecto_items GROUP BY mueble_id
+       ) s ON s.mueble_id = m.id
+      WHERE m.proyecto_id = ANY($1::int[])
+      ORDER BY m.orden, m.id`, [rows.map((p) => p.id)]);
+  const porProyecto = {};
+  for (const m of muebles) (porProyecto[m.proyecto_id] = porProyecto[m.proyecto_id] || []).push(m);
+  return rows.map((p) => {
+    const ms = (porProyecto[p.id] || []).map((m) => ({ ...m, totales: totalesMueble(m, p) }));
+    return { ...p, muebles: ms, totales: sumarTotales(ms.map((m) => m.totales)) };
+  });
 }
 
 module.exports = { mapaMateriales, nombreMaterial, costoArea, utilRefilado, abreviaColor, codigoPieza,
-  totalesProyecto, proyectosConTotales };
+  totalesMueble, sumarTotales, proyectosConTotales };

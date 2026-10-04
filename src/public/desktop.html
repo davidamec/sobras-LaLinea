@@ -608,6 +608,16 @@
             <label for="pro-notas">Notas</label>
             <textarea id="pro-notas" rows="2" placeholder="Opcional"></textarea>
 
+            <!-- Pestañas: Resumen + una por mueble (como hojas de Excel) -->
+            <div class="pro-hojas" id="pro-hojas" role="tablist" aria-label="Muebles del proyecto"></div>
+
+            <div id="pro-vista-mueble" class="pro-hoja-cuerpo">
+            <div class="pro-mueble-head">
+              <div><label for="pro-m-nombre">Nombre del mueble</label><input id="pro-m-nombre" placeholder="Ej: Alacena alta, Isla, Velador" autocomplete="off"></div>
+              <button class="ghost mini" id="pro-m-duplicar" type="button" title="Crear otra pestaña igual a esta">⧉ Duplicar</button>
+              <button class="ghost mini pro-btn-quitar" id="pro-m-borrar" type="button">Quitar mueble</button>
+            </div>
+
             <h3 class="pro-sec">1 · Tableros y cantos (Polyboard)</h3>
             <input id="pro-polyboard" type="number" min="0" step="0.01" inputmode="decimal" placeholder="Total que da Polyboard ($)">
             <div class="pro-iva-linea">
@@ -659,8 +669,14 @@
 
             <h3 class="pro-sec">7 · Transporte</h3>
             <input id="pro-transporte" type="number" min="0" step="0.01" inputmode="decimal" placeholder="$">
+            </div><!-- fin pro-vista-mueble -->
 
-            <h3 class="pro-sec">8 · Ganancia por rubro</h3>
+            <div id="pro-vista-resumen" class="pro-hoja-cuerpo hide">
+            <h3 class="pro-sec">Muebles del proyecto</h3>
+            <table class="pro-items"><thead><tr><th>Mueble</th><th class="pro-num">Costo</th><th class="pro-num">Ganancia</th><th class="pro-num">Total c/IVA</th></tr></thead>
+              <tbody id="pro-res-muebles"></tbody></table>
+
+            <h3 class="pro-sec">Ganancia por rubro (igual para todos los muebles)</h3>
             <table class="pro-items"><thead><tr><th>Rubro</th><th class="pro-num">Costo s/IVA</th><th>% ganancia</th><th class="pro-num">Ganancia</th></tr></thead>
               <tbody id="pro-ganancia"></tbody></table>
             <div class="pro-inline pro-aplicar">
@@ -668,13 +684,15 @@
               <input id="pro-pct-todos" class="pro-cant" type="number" min="0" step="1" value="30" aria-label="% para todos">
               <button class="ghost mini" id="pro-pct-todos-btn" type="button">Aplicar</button>
             </div>
+            </div><!-- fin pro-vista-resumen -->
           </div>
 
           <div class="pro-resumen">
-            <h3>Resumen</h3>
+            <h3>Resumen del proyecto</h3>
             <table><tbody id="pro-resumen"></tbody></table>
             <div class="pro-total"><span>TOTAL CON IVA</span><b id="pro-total">$0.00</b></div>
             <div class="pro-indicadores" id="pro-indicadores"></div>
+            <p class="pro-este-mueble hide" id="pro-este-mueble"></p>
             <p class="pro-aviso hide" id="pro-aviso-precios"></p>
             <div class="form-acciones">
               <button id="pro-guardar" type="button">Guardar proyecto</button>
