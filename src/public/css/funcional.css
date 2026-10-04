@@ -299,3 +299,15 @@ span.pro-foto-mini { background: var(--card-2, #1d231e); color: var(--faint, #6d
 .pro-btn-quitar:hover { background: rgba(239, 91, 91, .12) !important; }
 .pro-este-mueble { margin: 10px 0 0; padding-top: 8px; border-top: 1px dashed var(--line, #2a2f3a); font-size: 12px; color: var(--muted, #9aa3b2); }
 tr.pro-fila-total td { font-weight: 700; border-top: 1px solid var(--line, #2a2f3a); }
+/* Proyectos: precio final negociado */
+.pro-pf-label { margin-top: 12px !important; }
+.pro-final { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--line, #2a2f3a); border-radius: var(--r-sm, 8px); font-size: 12px; }
+.pro-final div { display: flex; justify-content: space-between; gap: 8px; padding: 2px 0; color: var(--muted, #9aa3b2); }
+.pro-final b { font-family: var(--mono, monospace); color: var(--ink, #e6e8ec); font-weight: 600; }
+.pro-final .pro-final-sub { padding-left: 8px; }
+.pro-final .pro-final-gan { margin-top: 4px; padding-top: 6px; border-top: 1px solid var(--line, #2a2f3a); font-size: 13px; font-weight: 700; }
+.pro-final .pro-final-gan b { font-size: 15px; }
+.pro-positivo, .pro-final .pro-positivo b { color: var(--ok, #36c878); }
+.pro-negativo, .pro-final .pro-negativo b { color: var(--bad, #ef5b5b); }
+.pro-tag { font-size: 10px; color: var(--accent, #60a5fa); text-transform: uppercase; letter-spacing: .05em; font-family: var(--font, sans-serif); }
+.pro-final-nota { margin: 8px 0 0; font-size: 13px; color: var(--muted, #9aa3b2); }

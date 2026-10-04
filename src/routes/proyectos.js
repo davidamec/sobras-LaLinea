@@ -48,6 +48,7 @@ const proyectoSchema = z.object({
   fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
   notas: z.string().max(2000).nullish(),
   ganancia_pct: z.object(Object.fromEntries(config.RUBROS.map((k) => [k, z.coerce.number().min(0).max(1000)]))).nullish(),
+  precio_final: z.coerce.number().min(0).max(100000000).nullish(), // con IVA; null = sin precio negociado
   muebles: z.array(muebleSchema).min(1).max(50),
 });
 
@@ -56,6 +57,7 @@ const MSG = {
   nombre: 'Falta el nombre del proyecto',
   fecha: 'Fecha inválida',
   ganancia_pct: 'Revisa los % de ganancia (0 o más)',
+  precio_final: 'El precio final no puede ser negativo',
   muebles: 'El proyecto necesita al menos un mueble',
 };
 const MSG_MUEBLE = {
@@ -145,18 +147,22 @@ async function guardar(req, res, id) {
 
     const campos = [d.cliente_id, d.nombre, d.fecha || null, (d.notas || '').trim() || null];
     if (id) {
-      // Sin ganancia_pct en el cuerpo, se conservan los % del proyecto.
+      // Sin ganancia_pct en el cuerpo se conservan los % del proyecto; sin precio_final, el precio guardado
+      // (precio_final: null lo borra).
       const { rowCount } = await client.query(
         `UPDATE proyectos SET cliente_id=$1, nombre=$2, fecha=COALESCE($3::date, fecha), notas=$4,
-           ganancia_pct=COALESCE($5::jsonb, ganancia_pct), updated_at=now()
-         WHERE id=$6`, [...campos, d.ganancia_pct ? JSON.stringify(d.ganancia_pct) : null, id]);
+           ganancia_pct=COALESCE($5::jsonb, ganancia_pct),
+           precio_final=CASE WHEN $6::boolean THEN $7::numeric ELSE precio_final END, updated_at=now()
+         WHERE id=$8`, [...campos, d.ganancia_pct ? JSON.stringify(d.ganancia_pct) : null,
+        d.precio_final !== undefined, d.precio_final ?? null, id]);
       if (!rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Proyecto no encontrado' }); }
     } else {
       // Tarifa e IVA se congelan con los valores de Ajustes; la ganancia, la enviada o la de Ajustes.
       const { rows } = await client.query(
-        `INSERT INTO proyectos (cliente_id, nombre, fecha, notas, ganancia_pct, tarifa_dia, iva_pct)
-         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7) RETURNING id`,
-        [...campos, JSON.stringify(d.ganancia_pct || config.getGananciaPct()), config.getTarifaDia(), config.getIvaPct()]);
+        `INSERT INTO proyectos (cliente_id, nombre, fecha, notas, ganancia_pct, tarifa_dia, iva_pct, precio_final)
+         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7,$8) RETURNING id`,
+        [...campos, JSON.stringify(d.ganancia_pct || config.getGananciaPct()), config.getTarifaDia(), config.getIvaPct(),
+          d.precio_final ?? null]);
       proyectoId = rows[0].id;
     }
 

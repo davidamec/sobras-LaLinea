@@ -111,12 +111,27 @@ function sumarTotales(lista) {
   return conIndicadores(t);
 }
 
+// Precio final negociado (con IVA, escrito a mano): se le quita el IVA y la diferencia de subtotal
+// con el calculado se suma (o resta) a la ganancia. Sin precio final, "final" = lo calculado.
+// t.final = { total, subtotal, iva, ganancia, ajuste, margen_pct, negociado }.
+function conPrecioFinal(t, p) {
+  if (p.precio_final == null) {
+    return { ...t, final: { total: t.total, subtotal: t.subtotal, iva: t.iva, ganancia: t.ganancia, ajuste: 0,
+      margen_pct: t.margen_pct, negociado: false } };
+  }
+  const total = r2(n(p.precio_final));
+  const subtotal = r2(total / (1 + n(p.iva_pct) / 100));
+  const ganancia = r2(subtotal - t.costo);
+  return { ...t, final: { total, subtotal, iva: r2(total - subtotal), ganancia, ajuste: r2(ganancia - t.ganancia),
+    margen_pct: subtotal > 0 ? r2(ganancia / subtotal * 100) : 0, negociado: true } };
+}
+
 // Proyectos (con nombre del cliente), sus muebles con totales y los totales del proyecto.
 // where/params filtran (ej: 'WHERE p.id=$1').
 async function proyectosConTotales(where = '', params = []) {
   const { rows } = await db.query(
     `SELECT p.id, p.cliente_id, c.nombre AS cliente_nombre, p.nombre,
-            to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.notas, p.tarifa_dia, p.iva_pct, p.ganancia_pct,
+            to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.notas, p.tarifa_dia, p.iva_pct, p.ganancia_pct, p.precio_final,
             p.created_at, p.updated_at
        FROM proyectos p
        JOIN clientes c ON c.id = p.cliente_id
@@ -141,7 +156,7 @@ async function proyectosConTotales(where = '', params = []) {
   for (const m of muebles) (porProyecto[m.proyecto_id] = porProyecto[m.proyecto_id] || []).push(m);
   return rows.map((p) => {
     const ms = (porProyecto[p.id] || []).map((m) => ({ ...m, totales: totalesMueble(m, p) }));
-    return { ...p, muebles: ms, totales: sumarTotales(ms.map((m) => m.totales)) };
+    return { ...p, muebles: ms, totales: conPrecioFinal(sumarTotales(ms.map((m) => m.totales)), p) };
   });
 }
 

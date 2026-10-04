@@ -16,6 +16,7 @@ let proTab = 0;                                    // pestaña visible: índice 
 let proTarifa = 25;                                // tarifa por día del proyecto abierto
 let proIva = 15;                                   // IVA % del proyecto abierto
 let proPct = {};                                   // % de ganancia por rubro del proyecto abierto
+let proPrecioFinal = null;                         // precio final negociado (con IVA) del proyecto abierto; null = no hay
 let proCfg = { tarifa_dia: 25, iva_pct: 15, ganancia_pct: {} }; // Proyectos → Ajustes (para proyectos nuevos)
 let proSucio = false;                              // cambios sin guardar en el editor
 
@@ -48,6 +49,8 @@ function proHoy() {
   const d = new Date();
   return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 }
+// Dinero con signo menos tipográfico para pérdidas: −$50.17
+const proMoneda = (v) => (Number(v) < 0 ? '−' + fmtMoneda(-Number(v)) : fmtMoneda(v));
 // Cantidad legible: 3, 2.5, 0.75
 const proCant = (n) => String(Math.round(proNum(n) * 1000) / 1000);
 function proMiniFoto(foto) {
@@ -315,7 +318,8 @@ async function cliMostrarDetalle(id) {
     const tdB = proEl('td', 'pro-acc');
     tdB.appendChild(proBotonMini('Abrir', 'ghost', null, () => proAbrir(p.id)));
     tr.append(proEl('td', null, proFecha(p.fecha)), proEl('td', null, p.nombre + (proNMuebles(p) ? ' · ' + proNMuebles(p) : '')),
-      proEl('td', 'pro-num', fmtMoneda(p.totales.ganancia)), proEl('td', 'pro-num', fmtMoneda(p.totales.total)), tdB);
+      proEl('td', 'pro-num' + (p.totales.final.ganancia < 0 ? ' pro-negativo' : ''), proMoneda(p.totales.final.ganancia)),
+      proEl('td', 'pro-num', fmtMoneda(p.totales.final.total)), tdB);
     tb.appendChild(tr);
   });
 }
@@ -395,14 +399,17 @@ function proRenderLista() {
         toast('Proyecto borrado');
         proCargarLista();
       }));
+    const f = p.totales.final; // con precio negociado, si lo hay
+    const tdT = proEl('td', 'pro-num', fmtMoneda(f.total));
+    if (f.negociado) { tdT.title = 'Precio final negociado (calculado: ' + fmtMoneda(p.totales.total) + ')'; tdT.appendChild(proEl('span', 'pro-tag', ' final')); }
     tr.append(proEl('td', null, proFecha(p.fecha)), tdN, proEl('td', null, p.cliente_nombre),
-      proEl('td', 'pro-num', fmtMoneda(p.totales.costo)), proEl('td', 'pro-num', fmtMoneda(p.totales.ganancia)),
-      proEl('td', 'pro-num', fmtMoneda(p.totales.total)), tdB);
+      proEl('td', 'pro-num', fmtMoneda(p.totales.costo)), proEl('td', 'pro-num' + (f.ganancia < 0 ? ' pro-negativo' : ''), proMoneda(f.ganancia)),
+      tdT, tdB);
     tb.appendChild(tr);
   });
-  const suma = (k) => fmtMoneda(proR2(lista.reduce((a, p) => a + p.totales[k], 0)));
-  g('pro-lista-pie').textContent = lista.length + ' proyecto(s) · costo ' + suma('costo') + ' · ganancia ' + suma('ganancia') +
-    ' · total con IVA ' + suma('total');
+  const suma = (fn) => fmtMoneda(proR2(lista.reduce((a, p) => a + fn(p.totales), 0)));
+  g('pro-lista-pie').textContent = lista.length + ' proyecto(s) · costo ' + suma((t) => t.costo) + ' · ganancia ' +
+    suma((t) => t.final.ganancia) + ' · total con IVA ' + suma((t) => t.final.total);
 }
 g('pro-buscar').addEventListener('input', proRenderLista);
 
@@ -444,6 +451,7 @@ async function proNuevo(clienteId) {
   proPct = Object.fromEntries(PRO_RUBROS.map(([k]) => [k, proCfg.ganancia_pct[k] != null ? Number(proCfg.ganancia_pct[k]) : 30]));
   proPctAInputs();
   proMuebles = [proMuebleVacio('Mueble 1')];
+  proPrecioFinal = null; g('pro-precio-final').value = '';
   g('pro-nombre').value = '';
   g('pro-fecha').value = proHoy();
   proLlenarClientes(clienteId || '');
@@ -474,6 +482,8 @@ function proCargarEnEditor(p, tab) {
   proIva = Number(p.iva_pct);
   proPct = Object.fromEntries(PRO_RUBROS.map(([k]) => [k, Number((p.ganancia_pct || {})[k]) || 0]));
   proPctAInputs();
+  proPrecioFinal = p.precio_final != null ? Number(p.precio_final) : null;
+  g('pro-precio-final').value = proPrecioFinal != null ? proPrecioFinal : '';
   g('pro-nombre').value = p.nombre;
   g('pro-fecha').value = p.fecha;
   proLlenarClientes(p.cliente_id);
@@ -578,6 +588,11 @@ g('pro-m-nombre').addEventListener('input', () => { proMueble().nombre = g('pro-
   proMueble()[campo] = g(id).checked; proSucio = true; proRecalcular();
 }));
 ['pro-nombre', 'pro-fecha', 'pro-cliente', 'pro-notas'].forEach((id) => g(id).addEventListener('input', () => { proSucio = true; }));
+g('pro-precio-final').addEventListener('input', () => {
+  const v = g('pro-precio-final').value;
+  proPrecioFinal = v === '' ? null : proNum(v);
+  proSucio = true; proRecalcular();
+});
 
 // ---- Líneas del mueble actual ----
 function proFilaVacia(tb, cols, txt) {
@@ -728,9 +743,21 @@ function proSumarTotales(lista) {
   ['costo', 'ganancia', 'subtotal', 'iva', 'total'].forEach((k) => { t[k] = proR2(t[k]); });
   return proIndicadores(t);
 }
+// Precio final negociado (con IVA): se le quita el IVA y la diferencia de subtotal va a la ganancia
+// (misma fórmula que costos.conPrecioFinal).
+function proConPrecioFinal(t) {
+  if (proPrecioFinal == null) return { total: t.total, subtotal: t.subtotal, iva: t.iva, ganancia: t.ganancia, ajuste: 0, margen_pct: t.margen_pct, negociado: false };
+  const total = proR2(proPrecioFinal);
+  const subtotal = proR2(total / (1 + proIva / 100));
+  const ganancia = proR2(subtotal - t.costo);
+  return { total, subtotal, iva: proR2(total - subtotal), ganancia, ajuste: proR2(ganancia - t.ganancia),
+    margen_pct: subtotal > 0 ? proR2(ganancia / subtotal * 100) : 0, negociado: true };
+}
+const proSigno = (v) => (v > 0 ? '+' : v < 0 ? '−' : '') + fmtMoneda(Math.abs(v));
 function proRecalcular() {
   const tm = proMuebles.map(proTotalesMueble);
   const t = proSumarTotales(tm);
+  const f = proConPrecioFinal(t);
   // Pestaña Resumen: totales por mueble y ganancia por rubro de todo el proyecto.
   const tbm = g('pro-res-muebles'); tbm.textContent = '';
   proMuebles.forEach((m, i) => {
@@ -755,10 +782,28 @@ function proRecalcular() {
   [['Costo total (sin IVA)', t.costo], ['Ganancia', t.ganancia], ['Subtotal (sin IVA)', t.subtotal], ['IVA ' + proCant(proIva) + '%', t.iva]]
     .forEach(([k, v]) => { const tr = proEl('tr'); tr.append(proEl('td', null, k), proEl('td', 'pro-num', fmtMoneda(v))); tb.appendChild(tr); });
   g('pro-total').textContent = fmtMoneda(t.total);
+  g('pro-total-tit').textContent = f.negociado ? 'TOTAL CALCULADO' : 'TOTAL CON IVA';
+  // Precio final negociado: desglose de la diferencia (IVA + ajuste de ganancia).
+  const caja = g('pro-final'); caja.textContent = '';
+  caja.classList.toggle('hide', !f.negociado);
+  if (f.negociado) {
+    const fila = (k, v, cls) => { const d = proEl('div', cls); d.append(proEl('span', null, k), proEl('b', null, v)); caja.appendChild(d); };
+    const dif = proR2(f.total - t.total);
+    fila('Diferencia con el calculado', proSigno(dif));
+    fila('· de eso es IVA', proSigno(proR2(f.iva - t.iva)), 'pro-final-sub');
+    fila('· ajuste a la ganancia', proSigno(f.ajuste), 'pro-final-sub ' + (f.ajuste < 0 ? 'pro-negativo' : 'pro-positivo'));
+    fila('Subtotal final (sin IVA)', fmtMoneda(f.subtotal));
+    fila('IVA ' + proCant(proIva) + '%', fmtMoneda(f.iva));
+    fila(f.ganancia < 0 ? 'PÉRDIDA' : 'GANANCIA FINAL', fmtMoneda(Math.abs(f.ganancia)), 'pro-final-gan ' + (f.ganancia < 0 ? 'pro-negativo' : 'pro-positivo'));
+  }
   const ind = g('pro-indicadores'); ind.textContent = '';
-  [['Ganancia real (% del precio s/IVA)', proCant(t.margen_pct) + '%'], ['Mano de obra (trabajadores)', fmtMoneda(t.mano_obra)],
-    ['Ganancia de la empresa', fmtMoneda(t.ganancia)]]
+  [['Ganancia real (% del precio s/IVA)', proCant(f.margen_pct) + '%'], ['Mano de obra (trabajadores)', fmtMoneda(t.mano_obra)],
+    ['Ganancia de la empresa', proMoneda(f.ganancia)]]
     .forEach(([k, v]) => { const d = proEl('div'); d.append(proEl('span', null, k), proEl('b', null, v)); ind.appendChild(d); });
+  const nota = g('pro-res-final');
+  nota.classList.toggle('hide', !f.negociado);
+  if (f.negociado) nota.textContent = 'Precio final negociado: ' + fmtMoneda(f.total) + ' con IVA (calculado ' + fmtMoneda(t.total) +
+    ') · ajuste a la ganancia ' + proSigno(f.ajuste) + ' · ganancia final ' + proMoneda(f.ganancia) + '.';
   // Pestaña de un mueble: sus valores sin IVA, su mano de obra y su total.
   const enMueble = proTab !== -1 && proMueble();
   g('pro-este-mueble').classList.toggle('hide', !enMueble);
@@ -807,6 +852,7 @@ async function proGuardar() {
   const body = {
     cliente_id: clienteId, nombre, fecha: g('pro-fecha').value || null, notas: g('pro-notas').value,
     ganancia_pct: Object.fromEntries(PRO_RUBROS.map(([k]) => [k, proNum(proPct[k])])),
+    precio_final: proPrecioFinal,
     muebles: proMuebles.map((m) => ({
       id: m.id || null, nombre: m.nombre.trim(), costo_polyboard: proNum(m.costo_polyboard),
       polyboard_con_iva: m.polyboard_con_iva, estructuras_con_iva: m.estructuras_con_iva,

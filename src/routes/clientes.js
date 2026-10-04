@@ -26,7 +26,7 @@ router.get('/', ah(async (req, res) => {
   const acc = {};
   for (const p of proyectos) {
     const a = acc[p.cliente_id] || (acc[p.cliente_id] = { trabajos: 0, total: 0, ganancia: 0 });
-    a.trabajos += 1; a.total += p.totales.total; a.ganancia += p.totales.ganancia;
+    a.trabajos += 1; a.total += p.totales.final.total; a.ganancia += p.totales.final.ganancia; // con precio negociado
   }
   const r2 = (x) => Math.round(x * 100) / 100;
   res.json(rows.map((c) => {
