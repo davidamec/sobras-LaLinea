@@ -12,10 +12,17 @@ const TEXTOS = {
   cot_empresa_correo: 120, cot_tiempo_entrega: 200, cot_condiciones: 20000, cot_logo: 200,
 };
 
+// Puntos del control de calidad del despiece (Proyectos → Ajustes): [{ id, texto }] en orden.
+const qcDefecto = () => [
+  { id: 'medidas', texto: 'Revisión de medidas principales' },
+  { id: 'filos', texto: 'Revisión de filos' },
+  { id: 'puertas', texto: 'Revisión de medidas de puertas y cajones' },
+];
+
 const cache = { kerf_mm: 4, recorte_activo: false, recorte_max: 60, timeout_s: 30,
   etiquetas_por_hoja: 36, etiqueta_ancho_mm: 40, etiqueta_alto_mm: 30, hoja_orientacion: 'vertical', hoja_tamano: 'A4',
   estrategia_opt: 'compacto', tarifa_dia: 25, iva_pct: 15, ganancia_pct: gananciaDefecto(),
-  ...Object.fromEntries(Object.keys(TEXTOS).map((k) => [k, ''])) };
+  ...Object.fromEntries(Object.keys(TEXTOS).map((k) => [k, ''])), qc_items: qcDefecto() };
 
 // Carga la config desde la base al arrancar (y tras cada cambio).
 async function load() {
@@ -35,6 +42,12 @@ async function load() {
       else if (r.clave === 'tarifa_dia') { const n = Number(r.valor); if (n >= 0) cache.tarifa_dia = n; }
       else if (r.clave === 'iva_pct') { const n = Number(r.valor); if (n >= 0 && n <= 100) cache.iva_pct = n; }
       else if (TEXTOS[r.clave] != null) cache[r.clave] = r.valor;
+      else if (r.clave === 'qc_items') {
+        try {
+          const a = JSON.parse(r.valor);
+          if (Array.isArray(a)) cache.qc_items = a.filter((x) => x && x.id && x.texto).map((x) => ({ id: String(x.id), texto: String(x.texto) }));
+        } catch (e) { /* JSON inválido: se queda el valor por defecto */ }
+      }
       else if (r.clave === 'ganancia_pct') {
         try {
           const o = JSON.parse(r.valor);
@@ -59,7 +72,8 @@ function getEstrategiaOpt() { return cache.estrategia_opt; }
 function getTarifaDia() { return cache.tarifa_dia; }
 function getIvaPct() { return cache.iva_pct; }
 function getGananciaPct() { return { ...cache.ganancia_pct }; }
-function all() { return { ...cache, ganancia_pct: getGananciaPct() }; }
+function getQcItems() { return cache.qc_items.map((x) => ({ ...x })); }
+function all() { return { ...cache, ganancia_pct: getGananciaPct(), qc_items: getQcItems() }; }
 
 // Actualiza una o varias claves. updates = { kerf_mm?, recorte_activo?, recorte_max? }
 async function set(updates) {
@@ -78,6 +92,7 @@ async function set(updates) {
   if (updates.iva_pct != null) filas.push(['iva_pct', String(Number(updates.iva_pct))]);
   // Se puede mandar solo algunos rubros: se mezclan con los actuales.
   if (updates.ganancia_pct != null) filas.push(['ganancia_pct', JSON.stringify({ ...cache.ganancia_pct, ...updates.ganancia_pct })]);
+  if (Array.isArray(updates.qc_items)) filas.push(['qc_items', JSON.stringify(updates.qc_items)]);
   for (const k of Object.keys(TEXTOS)) {
     if (typeof updates[k] === 'string') filas.push([k, updates[k].slice(0, TEXTOS[k])]);
   }
@@ -91,4 +106,4 @@ async function set(updates) {
 }
 
 module.exports = { RUBROS, TEXTOS, load, getKerf, getRecorte, getTimeoutMs, getEtiquetasPorHoja, getEtiquetaDims, getEstrategiaOpt,
-  getTarifaDia, getIvaPct, getGananciaPct, all, set };
+  getTarifaDia, getIvaPct, getGananciaPct, getQcItems, all, set };

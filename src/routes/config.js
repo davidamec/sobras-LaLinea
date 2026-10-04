@@ -23,6 +23,9 @@ const schema = z.object({
   iva_pct: z.coerce.number().min(0).max(100).optional(),
   ganancia_pct: z.object(Object.fromEntries(config.RUBROS.map((k) => [k, z.coerce.number().min(0).max(1000)])))
     .partial().optional(),
+  // Puntos del control de calidad del despiece, en orden. El id une las casillas marcadas de cada mueble.
+  qc_items: z.array(z.object({ id: z.string().regex(/^[a-z0-9_-]{1,40}$/), texto: z.string().trim().min(1).max(150) }))
+    .max(30).refine((a) => new Set(a.map((x) => x.id)).size === a.length).optional(),
   // Textos de la cotización (el logo se cambia solo con POST /logo).
   ...Object.fromEntries(Object.entries(config.TEXTOS).filter(([k]) => k !== 'cot_logo')
     .map(([k, max]) => [k, z.string().max(max).optional()])),

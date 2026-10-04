@@ -348,3 +348,33 @@ tr.pro-fila-total td { font-weight: 700; border-top: 1px solid var(--line, #2a2f
 .pro-aj-cot { margin-top: 18px; }
 .pro-aj-cot h3 { margin-top: 4px; }
 .pro-aj-cond-btn { margin-top: 8px; }
+/* Proyectos: control de calidad del despiece */
+.pro-hoja.pro-hoja-ok { color: var(--ok, #36c878); }
+.pro-qc-ok { color: var(--ok, #36c878) !important; font-weight: 600; }
+.pro-qc-parcial { color: var(--warn, #e8a23d); }
+.pro-qc-cab { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; margin-top: 10px; }
+.pro-qc-cab p { margin: 0; flex: 1; }
+.pro-qc-cab b { white-space: nowrap; font-size: 14px; }
+.pro-qc-mueble { margin-top: 14px; padding: 12px; border: 1px solid var(--line, #2a2f3a); border-radius: var(--r-sm, 8px); background: var(--card-2, #1d231e); }
+.pro-qc-mcab { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+.pro-qc-mcab h4 { margin: 0; font-size: 14px; color: var(--ink, #e6e8ec); text-transform: none; letter-spacing: 0; }
+.pro-qc-estado { font-size: 13px; color: var(--muted, #9aa3b2); font-family: var(--mono, monospace); }
+.pro-qc-lista { display: flex; flex-direction: column; gap: 2px; }
+.pro-qc-punto { margin: 0 !important; padding: 6px 0; font-size: 14px; color: var(--ink, #e6e8ec); cursor: pointer; }
+.pro-qc-punto input { width: 18px !important; height: 18px; }
+.pro-qc-fecha { margin-left: auto; font-size: 12px; }
+.pro-qc-arch-tit { margin: 12px 0 4px; font-size: 12px; }
+.pro-qc-archivo { display: flex; align-items: center; gap: 10px; padding: 4px 0; font-size: 13px; }
+.pro-qc-archivo a { color: var(--accent, #60a5fa); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pro-qc-archivo a:hover { text-decoration: underline; }
+.pro-qc-archivo button { margin-left: auto; }
+.pro-qc-archivos input[type=file] { display: none; }
+.pro-qc-subir { display: inline-block; margin: 6px 0 0 !important; padding: 6px 12px; border: 1px dashed var(--accent-line, #2a2f3a);
+  border-radius: var(--r-sm, 8px); color: var(--accent, #60a5fa) !important; font-size: 13px !important; font-weight: 600; cursor: pointer; }
+.pro-qc-subir:hover { background: var(--accent-soft, rgba(96,165,250,.12)); }
+.pro-aj-qc { margin-top: 18px; }
+.pro-aj-qc-fila { display: flex; align-items: center; gap: 6px; margin-top: 6px; }
+.pro-aj-qc-fila input { flex: 1; padding: 8px 10px; font-size: 14px; }
+.pro-aj-qc-fila button:disabled { opacity: .35; cursor: default; }
+.pro-aj-qc-acciones { justify-content: flex-start; }
+.pro-aj-qc-acciones > button { flex: 0 0 auto; }

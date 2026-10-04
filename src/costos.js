@@ -144,6 +144,15 @@ function preciosCotizacion(muebles, t, ivaPct) {
   return { precios, total, subtotal, iva: r2(total - subtotal) };
 }
 
+// Avance del control de calidad del despiece: puntos marcados de la lista actual (config.qc_items)
+// en todos los muebles. Los puntos quitados de la lista ya no cuentan.
+function avanceQc(muebles) {
+  const ids = config.getQcItems().map((x) => x.id);
+  let hechos = 0;
+  muebles.forEach((m) => { const c = m.qc_checks || {}; ids.forEach((id) => { if (c[id]) hechos += 1; }); });
+  return { hechos, total: ids.length * muebles.length };
+}
+
 // Proyectos (con nombre del cliente), sus muebles con totales y los totales del proyecto.
 // where/params filtran (ej: 'WHERE p.id=$1').
 async function proyectosConTotales(where = '', params = []) {
@@ -176,7 +185,7 @@ async function proyectosConTotales(where = '', params = []) {
   return rows.map((p) => {
     const ms = (porProyecto[p.id] || []).map((m) => ({ ...m, totales: totalesMueble(m, p) }));
     const totales = conPrecioFinal(sumarTotales(ms.map((m) => m.totales)), p);
-    return { ...p, muebles: ms, totales, cotizacion: preciosCotizacion(ms, totales, p.iva_pct) };
+    return { ...p, muebles: ms, totales, cotizacion: preciosCotizacion(ms, totales, p.iva_pct), qc: avanceQc(ms) };
   });
 }
 

@@ -245,6 +245,13 @@ window.API = {
     return r.json();
   },
   async quitarLogo() { const r = await fetch('/api/config/logo', { method: 'DELETE' }); return r.json(); },
+  // ---- Archivos del despiece (control de calidad) ----
+  async subirArchivoDespiece(mid, file) {
+    const r = await fetch('/api/proyectos/muebles/' + mid + '/archivos?nombre=' + encodeURIComponent(file.name), { method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' }, body: file });
+    return r.json();
+  },
+  async borrarArchivoDespiece(aid) { const r = await fetch('/api/proyectos/archivos/' + aid, { method: 'DELETE' }); return r.json(); },
 };
 
 // Carga el ancho de sierra global al iniciar (lo usan refilado, optimizador y lista de corte).

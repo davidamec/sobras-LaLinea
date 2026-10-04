@@ -18,6 +18,7 @@ let proIva = 15;                                   // IVA % del proyecto abierto
 let proPct = {};                                   // % de ganancia por rubro del proyecto abierto
 let proPrecioFinal = null;                         // precio final negociado (con IVA) del proyecto abierto; null = no hay
 let proCot = { numero: null, fecha: null, tiempo_entrega: '', condiciones: '' }; // cotización del proyecto abierto
+let proArchivos = [];                              // archivos del despiece del proyecto abierto (se suben al momento)
 let proCfg = { tarifa_dia: 25, iva_pct: 15, ganancia_pct: {} }; // Proyectos → Ajustes (para proyectos nuevos)
 let proSucio = false;                              // cambios sin guardar en el editor
 
@@ -418,6 +419,10 @@ function proRenderLista() {
     nom.addEventListener('click', () => proAbrir(p.id));
     tdN.appendChild(nom);
     if (proNMuebles(p)) tdN.append(' ', proEl('span', 'muted', '· ' + proNMuebles(p)));
+    if (p.qc && p.qc.hechos > 0) {
+      const ok = p.qc.hechos >= p.qc.total;
+      tdN.append(' ', proEl('span', ok ? 'pro-qc-ok' : 'pro-qc-parcial', ok ? '· ✓ despiece revisado' : '· control ' + p.qc.hechos + '/' + p.qc.total));
+    }
     const tdB = proEl('td', 'pro-acc');
     tdB.append(
       proBotonMini('✎', 'ghost', 'Abrir', () => proAbrir(p.id)),
@@ -483,6 +488,7 @@ async function proNuevo(clienteId) {
   proMuebles = [proMuebleVacio('Mueble 1')];
   proPrecioFinal = null; g('pro-precio-final').value = '';
   proCot = { numero: null, fecha: null, tiempo_entrega: proCfg.cot_tiempo_entrega || '', condiciones: proCfg.cot_condiciones || '' };
+  proArchivos = [];
   g('pro-nombre').value = '';
   g('pro-fecha').value = proHoy();
   proLlenarClientes(clienteId || '');
@@ -529,12 +535,14 @@ function proCargarEnEditor(p, tab) {
     dias_construccion: Number(m.dias_construccion), dias_instalacion: Number(m.dias_instalacion), transporte: Number(m.transporte),
     cot_descripcion: m.cot_descripcion || '', cot_precio: m.cot_precio != null ? Number(m.cot_precio) : null,
     cot_foto: m.cot_foto || null, cot_foto_nueva: null, cot_foto_quitar: false,
+    qc_checks: { ...(m.qc_checks || {}) }, qc_notas: m.qc_notas || '',
     items: p.items.filter((it) => it.mueble_id === m.id).map((it) => ({
       id: it.id, tipo: it.tipo, insumo_id: it.insumo_id, descripcion: it.descripcion, marca: it.marca,
       unidad: it.unidad, cantidad: Number(it.cantidad), precio_unit: Number(it.precio_unit),
       precio_catalogo: it.precio_catalogo != null ? Number(it.precio_catalogo) : null, foto: it.foto,
     })),
   }));
+  proArchivos = p.archivos || [];
   g('pro-titulo').textContent = 'Editar proyecto — ' + p.cliente_nombre;
   g('pro-guardar').textContent = 'Guardar cambios';
   g('pro-actualizar-precios').classList.remove('hide');
@@ -553,7 +561,8 @@ function proCerrarEditor() {
 function proMuebleVacio(nombre) {
   return { id: null, nombre, costo_polyboard: 0, polyboard_con_iva: true, estructuras_con_iva: true,
     dias_construccion: 0.5, dias_instalacion: 0, transporte: 0,
-    cot_descripcion: '', cot_precio: null, cot_foto: null, cot_foto_nueva: null, cot_foto_quitar: false, items: [] };
+    cot_descripcion: '', cot_precio: null, cot_foto: null, cot_foto_nueva: null, cot_foto_quitar: false,
+    qc_checks: {}, qc_notas: '', items: [] };
 }
 const proMueble = () => proMuebles[proTab];
 function proRenderHojas() {
@@ -566,20 +575,24 @@ function proRenderHojas() {
   };
   bar.appendChild(hoja('📊 Resumen', -1, 'pro-hoja-res'));
   bar.appendChild(hoja('📄 Cotización', -2, 'pro-hoja-res'));
+  const qc = proQcAvance();
+  bar.appendChild(hoja('✅ Control ' + qc.hechos + '/' + qc.total, -3, 'pro-hoja-res' + (qc.total && qc.hechos >= qc.total ? ' pro-hoja-ok' : '')));
   proMuebles.forEach((m, i) => bar.appendChild(hoja(m.nombre.trim() || 'Mueble ' + (i + 1), i)));
   const mas = proEl('button', 'pro-hoja pro-hoja-mas', '+ Mueble');
   mas.type = 'button'; mas.title = 'Agregar otro mueble al proyecto';
   mas.addEventListener('click', proNuevoMueble);
   bar.appendChild(mas);
 }
-// Muestra una pestaña: índice de mueble, -1 = Resumen, -2 = Cotización.
+// Muestra una pestaña: índice de mueble, -1 = Resumen, -2 = Cotización, -3 = Control de calidad.
 function proIrA(idx) {
   proTab = idx;
   g('pro-vista-resumen').classList.toggle('hide', idx !== -1);
   g('pro-vista-cot').classList.toggle('hide', idx !== -2);
+  g('pro-vista-qc').classList.toggle('hide', idx !== -3);
   g('pro-vista-mueble').classList.toggle('hide', idx < 0);
   if (idx >= 0) proCargarMuebleEnVista();
   if (idx === -2) proRenderCot();
+  if (idx === -3) proRenderQc();
   proRenderHojas();
   proRecalcular();
 }
@@ -604,7 +617,7 @@ function proNuevoMueble() {
 // Duplicar: las líneas ya guardadas se copian con su precio congelado (copia_de).
 g('pro-m-duplicar').addEventListener('click', () => {
   const m = proMueble();
-  const copia = { ...m, id: null, nombre: m.nombre + ' (copia)', cot_foto: null, cot_foto_quitar: false,
+  const copia = { ...m, id: null, nombre: m.nombre + ' (copia)', cot_foto: null, cot_foto_quitar: false, qc_checks: {}, qc_notas: '',
     items: m.items.map((it) => ({ ...it, id: null, copia_de: it.id || it.copia_de || null })) };
   proMuebles.splice(proTab + 1, 0, copia);
   proSucio = true;
@@ -901,6 +914,7 @@ async function proGuardar() {
       polyboard_con_iva: m.polyboard_con_iva, estructuras_con_iva: m.estructuras_con_iva,
       dias_construccion: m.dias_construccion, dias_instalacion: m.dias_instalacion, transporte: proNum(m.transporte),
       cot_descripcion: m.cot_descripcion || null, cot_precio: m.cot_precio,
+      qc_checks: m.qc_checks, qc_notas: m.qc_notas || null,
       items: m.items.map((it) => ({
         id: it.id || null, copia_de: it.copia_de || null, tipo: it.tipo, insumo_id: it.insumo_id || null,
         cantidad: proNum(it.cantidad),
@@ -1049,6 +1063,97 @@ g('pro-cot-imprimir').addEventListener('click', async () => {
   toast('Cotización ' + proNumCot(n.cot_numero) + ' ✓');
 });
 
+// ---- Pestaña ✅ Control de calidad del despiece: casillas por mueble, observaciones y archivos ----
+// Puntos marcados de la lista actual (Ajustes → Control de calidad) en un mueble o en todos.
+function proQcHechos(m) { return (proCfg.qc_items || []).filter((x) => m.qc_checks[x.id]).length; }
+function proQcAvance() {
+  const n = (proCfg.qc_items || []).length;
+  return { hechos: proMuebles.reduce((a, m) => a + proQcHechos(m), 0), total: n * proMuebles.length };
+}
+const proTamano = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
+function proQcEstado(m) {
+  const n = (proCfg.qc_items || []).length, h = proQcHechos(m);
+  return n && h >= n ? '✓ Revisado' : h + ' / ' + n;
+}
+function proQcActualizarAvance() {
+  const a = proQcAvance();
+  g('pro-qc-avance').textContent = a.total && a.hechos >= a.total ? '✓ Despiece revisado' : 'Avance: ' + a.hechos + ' / ' + a.total;
+  g('pro-qc-avance').className = a.total && a.hechos >= a.total ? 'pro-qc-ok' : '';
+  proRenderHojas();
+}
+// Lista de archivos de un mueble (se suben y borran al momento, sin esperar a Guardar).
+function proQcArchivos(cont, m) {
+  cont.textContent = '';
+  const lista = proArchivos.filter((a) => m.id && a.mueble_id === m.id);
+  lista.forEach((a) => {
+    const fila = proEl('div', 'pro-qc-archivo');
+    const enlace = proEl('a', null, '📄 ' + a.nombre);
+    enlace.href = '/api/proyectos/archivos/' + a.id; enlace.setAttribute('download', a.nombre);
+    fila.append(enlace, proEl('span', 'muted', proTamano(a.tamano) + ' · ' + fmtFecha(a.created_at)),
+      proBotonMini('×', 'danger', 'Borrar archivo', async () => {
+        if (!confirm('¿Borrar el archivo «' + a.nombre + '»? No se puede deshacer.')) return;
+        const r = await API.borrarArchivoDespiece(a.id);
+        if (r && r.error) { toast(r.error); return; }
+        proArchivos = proArchivos.filter((x) => x !== a);
+        proQcArchivos(cont, m);
+      }));
+    cont.appendChild(fila);
+  });
+  if (!m.id) { cont.appendChild(proEl('p', 'muted', 'Guarda el proyecto para poder subir archivos de este mueble.')); return; }
+  if (!lista.length) cont.appendChild(proEl('p', 'muted', 'Sin archivos aún.'));
+  const inp = proEl('input'); inp.type = 'file'; inp.multiple = true; inp.id = 'pro-qc-archivo-' + m.id;
+  const lbl = proEl('label', 'pro-qc-subir', '+ Subir archivo(s) del despiece'); lbl.htmlFor = inp.id;
+  inp.addEventListener('change', async () => {
+    for (const f of [...inp.files]) {
+      if (f.size > 10 * 1048576) { toast('«' + f.name + '» pesa más de 10 MB'); continue; }
+      toast('Subiendo «' + f.name + '»…');
+      const r = await API.subirArchivoDespiece(m.id, f);
+      if (!r || r.error) { toast('No se pudo subir «' + f.name + '»: ' + ((r && r.error) || 'sin respuesta del servidor')); continue; }
+      proArchivos.push(r);
+      toast('Archivo guardado ✓');
+    }
+    proQcArchivos(cont, m);
+  });
+  cont.append(inp, lbl);
+}
+function proRenderQc() {
+  const cont = g('pro-qc-muebles'); cont.textContent = '';
+  const puntos = proCfg.qc_items || [];
+  proMuebles.forEach((m, i) => {
+    const estado = proEl('span', 'pro-qc-estado');
+    const pintarEstado = () => {
+      estado.textContent = proQcEstado(m);
+      estado.classList.toggle('pro-qc-ok', estado.textContent.startsWith('✓'));
+    };
+    const cab = proEl('div', 'pro-qc-mcab'); cab.append(proEl('h4', null, (i + 1) + '. ' + (m.nombre.trim() || 'Mueble ' + (i + 1))), estado);
+    const lista = proEl('div', 'pro-qc-lista');
+    if (!puntos.length) lista.appendChild(proEl('p', 'muted', 'No hay puntos de revisión: agrégalos en Proyectos → Ajustes.'));
+    puntos.forEach((x) => {
+      const chk = proEl('input'); chk.type = 'checkbox'; chk.checked = !!m.qc_checks[x.id];
+      const fecha = proEl('span', 'muted pro-qc-fecha');
+      const pintarFecha = () => { fecha.textContent = m.qc_checks[x.id] ? 'revisado ' + proFecha(m.qc_checks[x.id]) : ''; };
+      chk.addEventListener('change', () => {
+        if (chk.checked) m.qc_checks[x.id] = proHoy(); else delete m.qc_checks[x.id];
+        proSucio = true; pintarFecha(); pintarEstado(); proQcActualizarAvance();
+      });
+      pintarFecha();
+      const fila = proEl('label', 'lbl-chk pro-qc-punto'); fila.append(chk, proEl('span', null, x.texto), fecha);
+      lista.appendChild(fila);
+    });
+    const notas = proEl('textarea'); notas.rows = 2; notas.value = m.qc_notas || '';
+    notas.placeholder = 'Observaciones de la revisión (opcional)'; notas.id = 'pro-qc-notas-' + i;
+    notas.addEventListener('input', () => { m.qc_notas = notas.value; proSucio = true; });
+    const lblNotas = proEl('label', null, 'Observaciones'); lblNotas.htmlFor = notas.id;
+    const archivos = proEl('div', 'pro-qc-archivos');
+    const caja = proEl('div', 'pro-qc-mueble');
+    caja.append(cab, lista, lblNotas, notas, proEl('h4', 'pro-qc-arch-tit', '📎 Archivos del despiece'), archivos);
+    cont.appendChild(caja);
+    pintarEstado();
+    proQcArchivos(archivos, m);
+  });
+  proQcActualizarAvance();
+}
+
 // ---- Nuevo cliente sin salir del proyecto (modal) ----
 g('pro-cliente-nuevo').addEventListener('click', () => {
   const overlay = proEl('div', 'modal-overlay');
@@ -1138,8 +1243,36 @@ g('pro-aj-logo-quitar').addEventListener('click', async () => {
   if (r && !r.error) { proCfg = proNormCfg(r); proAjLogo(); toast('Logo quitado'); }
 });
 g('pro-aj-cond-guardar').addEventListener('click', () => proAjGuardar({ cot_condiciones: proAjCond }, 'Condiciones por defecto guardadas ✓'));
+let proAjQc = []; // copia editable de la lista de puntos del control de calidad
+function proAjQcRender() {
+  const cont = g('pro-aj-qc-lista'); cont.textContent = '';
+  if (!proAjQc.length) cont.appendChild(proEl('p', 'muted', 'Sin puntos de revisión.'));
+  proAjQc.forEach((x, i) => {
+    const inp = proEl('input'); inp.value = x.texto; inp.placeholder = 'Ej: Revisión de veta';
+    inp.setAttribute('aria-label', 'Punto ' + (i + 1));
+    inp.addEventListener('input', () => { x.texto = inp.value; });
+    const mover = (d) => { const j = i + d; [proAjQc[i], proAjQc[j]] = [proAjQc[j], proAjQc[i]]; proAjQcRender(); };
+    const sube = proBotonMini('↑', 'ghost', 'Subir', () => mover(-1)); sube.disabled = i === 0;
+    const baja = proBotonMini('↓', 'ghost', 'Bajar', () => mover(1)); baja.disabled = i === proAjQc.length - 1;
+    const quita = proBotonMini('×', 'danger', 'Quitar', () => { proAjQc.splice(i, 1); proAjQcRender(); });
+    const fila = proEl('div', 'pro-aj-qc-fila'); fila.append(proEl('span', 'muted', (i + 1) + '.'), inp, sube, baja, quita);
+    cont.appendChild(fila);
+  });
+}
+g('pro-aj-qc-agregar').addEventListener('click', () => {
+  proAjQc.push({ id: 'p' + Date.now().toString(36), texto: '' });
+  proAjQcRender();
+  const inps = g('pro-aj-qc-lista').querySelectorAll('input'); if (inps.length) inps[inps.length - 1].focus();
+});
+g('pro-aj-qc-guardar').addEventListener('click', async () => {
+  if (proAjQc.some((x) => !x.texto.trim())) { toast('Hay un punto sin texto: escríbelo o quítalo'); return; }
+  if (await proAjGuardar({ qc_items: proAjQc.map((x) => ({ id: x.id, texto: x.texto.trim() })) }, 'Lista de control guardada ✓')) {
+    proAjQc = proCfg.qc_items.map((x) => ({ ...x })); proAjQcRender();
+  }
+});
 async function proAjCargar() {
   await proCargarCfg();
+  proAjQc = (proCfg.qc_items || []).map((x) => ({ ...x })); proAjQcRender();
   PRO_AJ_TEXTOS.forEach(([id, clave]) => { g(id).value = proCfg[clave] || ''; });
   proAjLogo();
   proAjCond = proCfg.cot_condiciones || '';
