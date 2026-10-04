@@ -12,11 +12,15 @@ const TEXTOS = {
   cot_empresa_correo: 120, cot_tiempo_entrega: 200, cot_condiciones: 20000, cot_logo: 200,
 };
 
-// Puntos del control de calidad del despiece (Proyectos → Ajustes): [{ id, texto }] en orden.
+// Puntos del control de calidad del despiece, uno por proyecto (Proyectos → Ajustes): [{ id, texto }] en orden.
 const qcDefecto = () => [
+  { id: 'formas', texto: 'Revisión de formas principales' },
+  { id: 'prioridades', texto: 'Revisión de prioridades en armado' },
   { id: 'medidas', texto: 'Revisión de medidas principales' },
+  { id: 'fondos', texto: 'Revisión de fondos y voladizos' },
+  { id: 'puertas', texto: 'Revisión de distancias en cajones y puertas' },
   { id: 'filos', texto: 'Revisión de filos' },
-  { id: 'puertas', texto: 'Revisión de medidas de puertas y cajones' },
+  { id: 'colores', texto: 'Revisión de colores de material y colores de cantos' },
 ];
 
 const cache = { kerf_mm: 4, recorte_activo: false, recorte_max: 60, timeout_s: 30,

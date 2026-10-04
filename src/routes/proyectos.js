@@ -57,9 +57,6 @@ const muebleSchema = z.object({
   transporte: z.coerce.number().min(0).default(0),
   cot_descripcion: z.string().max(20000).nullish(),               // descripción para el cliente (HTML del editor)
   cot_precio: z.coerce.number().min(0).max(100000000).nullish(),  // precio en la cotización, con IVA (null = sugerido)
-  // Control de calidad: { id del punto: 'YYYY-MM-DD' en que se marcó } y observaciones.
-  qc_checks: z.record(z.string().regex(/^[a-z0-9_-]{1,40}$/), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)).nullish(),
-  qc_notas: z.string().max(2000).nullish(),
   items: z.array(itemSchema).max(500).default([]),
 });
 
@@ -75,6 +72,11 @@ const proyectoSchema = z.object({
     tiempo_entrega: z.string().max(200).nullish(),
     condiciones: z.string().max(20000).nullish(),                 // condiciones de pago (HTML del editor)
   }).nullish(),
+  // Control de calidad del despiece (uno por proyecto): { id del punto: 'YYYY-MM-DD' en que se marcó } y observaciones.
+  qc: z.object({
+    checks: z.record(z.string().regex(/^[a-z0-9_-]{1,40}$/), z.string().regex(/^\d{4}-\d{2}-\d{2}$/)),
+    notas: z.string().max(2000).nullish(),
+  }).nullish(),
   muebles: z.array(muebleSchema).min(1).max(50),
 });
 
@@ -85,6 +87,7 @@ const MSG = {
   ganancia_pct: 'Revisa los % de ganancia (0 o más)',
   precio_final: 'El precio final no puede ser negativo',
   cotizacion: 'Revisa los datos de la cotización',
+  qc: 'Revisa el control de calidad',
   muebles: 'El proyecto necesita al menos un mueble',
 };
 const MSG_MUEBLE = {
@@ -94,8 +97,6 @@ const MSG_MUEBLE = {
   dias_instalacion: 'instalación: en pasos de medio día (0, 0.5, 1…)',
   transporte: 'el transporte no puede ser negativo',
   cot_precio: 'el precio de la cotización no puede ser negativo',
-  qc_checks: 'revisa el control de calidad',
-  qc_notas: 'las observaciones son demasiado largas',
   items: 'revisa las cantidades y precios de las líneas',
 };
 function msgInvalido(err, body) {
@@ -116,7 +117,7 @@ async function detalle(id) {
        FROM proyecto_items it LEFT JOIN insumos i ON i.id = it.insumo_id
       WHERE it.proyecto_id = $1 ORDER BY it.orden, it.id`, [id]);
   const { rows: archivos } = await db.query(
-    'SELECT id, mueble_id, nombre, tamano, created_at FROM proyecto_archivos WHERE proyecto_id=$1 ORDER BY created_at, id', [id]);
+    'SELECT id, nombre, tamano, created_at FROM proyecto_archivos WHERE proyecto_id=$1 ORDER BY created_at, id', [id]);
   return { ...p, items: rows, archivos };
 }
 
@@ -172,7 +173,6 @@ async function guardar(req, res, id) {
   const client = await db.pool.connect();
   let proyectoId = id;
   let fotosQuitadas = []; // fotos de cotización de los muebles quitados (se borran tras el COMMIT)
-  let archivosQuitados = []; // archivos del despiece de los muebles quitados (ídem)
   try {
     await client.query('BEGIN');
     // Líneas de todos los muebles, recordando a qué mueble (índice) pertenece cada una.
@@ -183,6 +183,8 @@ async function guardar(req, res, id) {
     const cot = d.cotizacion; // sin "cotizacion" en el cuerpo, se conservan sus textos
     const cotVals = [!!cot, cot ? cot.fecha || null : null, cot ? (cot.tiempo_entrega || '').trim() || null : null,
       cot ? limpiarHtml(cot.condiciones) || null : null];
+    const qc = d.qc; // sin "qc" en el cuerpo, se conserva el control de calidad
+    const qcVals = [!!qc, qc ? JSON.stringify(qc.checks) : null, qc ? (qc.notas || '').trim() || null : null];
     if (id) {
       // Sin ganancia_pct en el cuerpo se conservan los % del proyecto; sin precio_final, el precio guardado
       // (precio_final: null lo borra).
@@ -192,18 +194,20 @@ async function guardar(req, res, id) {
            precio_final=CASE WHEN $6::boolean THEN $7::numeric ELSE precio_final END,
            cot_fecha=CASE WHEN $8::boolean THEN $9::date ELSE cot_fecha END,
            cot_tiempo_entrega=CASE WHEN $8::boolean THEN $10 ELSE cot_tiempo_entrega END,
-           cot_condiciones=CASE WHEN $8::boolean THEN $11 ELSE cot_condiciones END, updated_at=now()
-         WHERE id=$12`, [...campos, d.ganancia_pct ? JSON.stringify(d.ganancia_pct) : null,
-        d.precio_final !== undefined, d.precio_final ?? null, ...cotVals, id]);
+           cot_condiciones=CASE WHEN $8::boolean THEN $11 ELSE cot_condiciones END,
+           qc_checks=CASE WHEN $12::boolean THEN $13::jsonb ELSE qc_checks END,
+           qc_notas=CASE WHEN $12::boolean THEN $14 ELSE qc_notas END, updated_at=now()
+         WHERE id=$15`, [...campos, d.ganancia_pct ? JSON.stringify(d.ganancia_pct) : null,
+        d.precio_final !== undefined, d.precio_final ?? null, ...cotVals, ...qcVals, id]);
       if (!rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Proyecto no encontrado' }); }
     } else {
       // Tarifa e IVA se congelan con los valores de Ajustes; la ganancia, la enviada o la de Ajustes.
       const { rows } = await client.query(
         `INSERT INTO proyectos (cliente_id, nombre, fecha, notas, ganancia_pct, tarifa_dia, iva_pct, precio_final,
-           cot_fecha, cot_tiempo_entrega, cot_condiciones)
-         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
+           cot_fecha, cot_tiempo_entrega, cot_condiciones, qc_checks, qc_notas)
+         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7,$8,$9,$10,$11,COALESCE($12::jsonb, '{}'::jsonb),$13) RETURNING id`,
         [...campos, JSON.stringify(d.ganancia_pct || config.getGananciaPct()), config.getTarifaDia(), config.getIvaPct(),
-          d.precio_final ?? null, ...cotVals.slice(1)]);
+          d.precio_final ?? null, ...cotVals.slice(1), ...qcVals.slice(1)]);
       proyectoId = rows[0].id;
     }
 
@@ -214,25 +218,20 @@ async function guardar(req, res, id) {
     for (let i = 0; i < d.muebles.length; i++) {
       const m = d.muebles[i];
       const vals = [m.nombre, i, m.costo_polyboard, m.polyboard_con_iva, m.estructuras_con_iva,
-        m.dias_construccion, m.dias_instalacion, m.transporte, limpiarHtml(m.cot_descripcion) || null, m.cot_precio ?? null,
-        m.qc_checks ? JSON.stringify(m.qc_checks) : null, (m.qc_notas || '').trim() || null];
+        m.dias_construccion, m.dias_instalacion, m.transporte, limpiarHtml(m.cot_descripcion) || null, m.cot_precio ?? null];
       if (m.id && prevIds.has(m.id)) {
         await client.query(
           `UPDATE proyecto_muebles SET nombre=$1, orden=$2, costo_polyboard=$3, polyboard_con_iva=$4, estructuras_con_iva=$5,
-             dias_construccion=$6, dias_instalacion=$7, transporte=$8, cot_descripcion=$9, cot_precio=$10,
-             qc_checks=COALESCE($11::jsonb, qc_checks), qc_notas=$12 WHERE id=$13`, [...vals, m.id]);
+             dias_construccion=$6, dias_instalacion=$7, transporte=$8, cot_descripcion=$9, cot_precio=$10 WHERE id=$11`, [...vals, m.id]);
         muebleIds.push(m.id);
       } else {
         const { rows } = await client.query(
           `INSERT INTO proyecto_muebles (nombre, orden, costo_polyboard, polyboard_con_iva, estructuras_con_iva,
-             dias_construccion, dias_instalacion, transporte, cot_descripcion, cot_precio, qc_checks, qc_notas, proyecto_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,COALESCE($11::jsonb, '{}'::jsonb),$12,$13) RETURNING id`, [...vals, proyectoId]);
+             dias_construccion, dias_instalacion, transporte, cot_descripcion, cot_precio, proyecto_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, [...vals, proyectoId]);
         muebleIds.push(rows[0].id);
       }
     }
-    const { rows: archQuitados } = await client.query(
-      'SELECT archivo FROM proyecto_archivos WHERE proyecto_id=$1 AND NOT (mueble_id = ANY($2::int[]))', [proyectoId, muebleIds]);
-    archivosQuitados = archQuitados.map((a) => a.archivo);
     const { rows: quitados } = await client.query(
       'DELETE FROM proyecto_muebles WHERE proyecto_id=$1 AND NOT (id = ANY($2::int[])) RETURNING cot_foto',
       [proyectoId, muebleIds]);
@@ -265,7 +264,6 @@ async function guardar(req, res, id) {
     client.release();
   }
   fotosQuitadas.forEach((f) => borrarImagen('cotizaciones', f));
-  archivosQuitados.forEach(borrarDespiece);
   res.json(await detalle(proyectoId));
 }
 
@@ -344,21 +342,21 @@ router.delete('/muebles/:mid/foto', ah(async (req, res) => {
   res.json({ ok: true });
 }));
 
-// ---- Archivos del despiece (respaldo), por mueble ----
-// POST /api/proyectos/muebles/:mid/archivos?nombre=… — el cuerpo es el archivo tal cual (application/octet-stream).
-router.post('/muebles/:mid/archivos', express.raw({ type: 'application/octet-stream', limit: MAX_ARCHIVO_MB + 'mb' }), ah(async (req, res) => {
+// ---- Archivos del despiece (respaldo), del proyecto ----
+// POST /api/proyectos/:id/archivos?nombre=… — el cuerpo es el archivo tal cual (application/octet-stream).
+router.post('/:id/archivos', express.raw({ type: 'application/octet-stream', limit: MAX_ARCHIVO_MB + 'mb' }), ah(async (req, res) => {
   const nombre = String(req.query.nombre || '').replace(/[\\/\u0000-\u001f]/g, '').trim().slice(0, 200);
   if (!nombre) return res.status(400).json({ error: 'Falta el nombre del archivo' });
   if (!Buffer.isBuffer(req.body) || !req.body.length) return res.status(400).json({ error: 'El archivo está vacío' });
-  const { rows } = await db.query('SELECT proyecto_id FROM proyecto_muebles WHERE id=$1', [req.params.mid]);
-  if (!rows[0]) return res.status(404).json({ error: 'Mueble no encontrado (guarda el proyecto primero)' });
+  const { rowCount } = await db.query('SELECT 1 FROM proyectos WHERE id=$1', [req.params.id]);
+  if (!rowCount) return res.status(404).json({ error: 'Proyecto no encontrado (guárdalo primero)' });
   const ext = (path.extname(nombre).toLowerCase().match(/^\.[a-z0-9]{1,8}$/) || [''])[0];
-  const archivo = `mueble_${req.params.mid}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}${ext}`;
+  const archivo = `proyecto_${req.params.id}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}${ext}`;
   fs.mkdirSync(DIR_DESPIECES, { recursive: true });
   fs.writeFileSync(path.join(DIR_DESPIECES, archivo), req.body);
   const { rows: a } = await db.query(
-    `INSERT INTO proyecto_archivos (proyecto_id, mueble_id, nombre, archivo, tamano) VALUES ($1,$2,$3,$4,$5)
-     RETURNING id, mueble_id, nombre, tamano, created_at`, [rows[0].proyecto_id, req.params.mid, nombre, archivo, req.body.length]);
+    `INSERT INTO proyecto_archivos (proyecto_id, nombre, archivo, tamano) VALUES ($1,$2,$3,$4)
+     RETURNING id, nombre, tamano, created_at`, [req.params.id, nombre, archivo, req.body.length]);
   res.json(a[0]);
 }));
 router.get('/archivos/:aid', ah(async (req, res) => {

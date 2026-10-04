@@ -378,3 +378,5 @@ tr.pro-fila-total td { font-weight: 700; border-top: 1px solid var(--line, #2a2f
 .pro-aj-qc-fila button:disabled { opacity: .35; cursor: default; }
 .pro-aj-qc-acciones { justify-content: flex-start; }
 .pro-aj-qc-acciones > button { flex: 0 0 auto; }
+.pro-qc-n { color: var(--muted, #9aa3b2); font-family: var(--mono, monospace); font-size: 12px; min-width: 18px; }
+.pro-qc-incluye { margin: 0 0 6px; }

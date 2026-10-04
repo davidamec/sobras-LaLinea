@@ -144,13 +144,12 @@ function preciosCotizacion(muebles, t, ivaPct) {
   return { precios, total, subtotal, iva: r2(total - subtotal) };
 }
 
-// Avance del control de calidad del despiece: puntos marcados de la lista actual (config.qc_items)
-// en todos los muebles. Los puntos quitados de la lista ya no cuentan.
-function avanceQc(muebles) {
+// Avance del control de calidad del despiece (uno por proyecto): puntos de la lista actual
+// (config.qc_items) marcados en el proyecto. Los puntos quitados de la lista ya no cuentan.
+function avanceQc(p) {
   const ids = config.getQcItems().map((x) => x.id);
-  let hechos = 0;
-  muebles.forEach((m) => { const c = m.qc_checks || {}; ids.forEach((id) => { if (c[id]) hechos += 1; }); });
-  return { hechos, total: ids.length * muebles.length };
+  const c = p.qc_checks || {};
+  return { hechos: ids.filter((id) => c[id]).length, total: ids.length };
 }
 
 // Proyectos (con nombre del cliente), sus muebles con totales y los totales del proyecto.
@@ -160,6 +159,7 @@ async function proyectosConTotales(where = '', params = []) {
     `SELECT p.id, p.cliente_id, c.nombre AS cliente_nombre, p.nombre,
             to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.notas, p.tarifa_dia, p.iva_pct, p.ganancia_pct, p.precio_final,
             p.cot_numero, to_char(p.cot_fecha, 'YYYY-MM-DD') AS cot_fecha, p.cot_tiempo_entrega, p.cot_condiciones,
+            p.qc_checks, p.qc_notas,
             p.created_at, p.updated_at
        FROM proyectos p
        JOIN clientes c ON c.id = p.cliente_id
@@ -185,7 +185,7 @@ async function proyectosConTotales(where = '', params = []) {
   return rows.map((p) => {
     const ms = (porProyecto[p.id] || []).map((m) => ({ ...m, totales: totalesMueble(m, p) }));
     const totales = conPrecioFinal(sumarTotales(ms.map((m) => m.totales)), p);
-    return { ...p, muebles: ms, totales, cotizacion: preciosCotizacion(ms, totales, p.iva_pct), qc: avanceQc(ms) };
+    return { ...p, muebles: ms, totales, cotizacion: preciosCotizacion(ms, totales, p.iva_pct), qc: avanceQc(p) };
   });
 }
 

@@ -246,8 +246,8 @@ window.API = {
   },
   async quitarLogo() { const r = await fetch('/api/config/logo', { method: 'DELETE' }); return r.json(); },
   // ---- Archivos del despiece (control de calidad) ----
-  async subirArchivoDespiece(mid, file) {
-    const r = await fetch('/api/proyectos/muebles/' + mid + '/archivos?nombre=' + encodeURIComponent(file.name), { method: 'POST',
+  async subirArchivoDespiece(pid, file) {
+    const r = await fetch('/api/proyectos/' + pid + '/archivos?nombre=' + encodeURIComponent(file.name), { method: 'POST',
       headers: { 'Content-Type': 'application/octet-stream' }, body: file });
     return r.json();
   },
