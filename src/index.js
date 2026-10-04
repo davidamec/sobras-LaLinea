@@ -84,6 +84,8 @@ const apiLimiter = rateLimit({
 app.use('/css', express.static(path.join(PUBLIC, 'css')));
 app.use('/js', express.static(path.join(PUBLIC, 'js')));
 app.use('/img', express.static(path.join(PUBLIC, 'img')));
+// Editor de texto de las cotizaciones (Quill, licencia BSD-3), servido desde node_modules: la CSP solo permite 'self'.
+app.use('/vendor/quill', express.static(path.join(path.dirname(require.resolve('quill/package.json')), 'dist')));
 app.get('/manifest.webmanifest', (req, res) => res.sendFile(path.join(PUBLIC, 'manifest.webmanifest')));
 app.get('/sw.js', (req, res) => res.sendFile(path.join(PUBLIC, 'sw.js')));
 

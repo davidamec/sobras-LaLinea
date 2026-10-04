@@ -1,17 +1,15 @@
 // Catálogo de herrajes y accesorios eléctricos: precios de referencia, no inventario.
 // El precio se actualiza solo aquí; los proyectos guardan su propia copia del precio.
-const fs = require('fs');
-const path = require('path');
 const express = require('express');
 const { z } = require('zod');
 const db = require('../db');
+const { guardarImagen, borrarImagen } = require('../imagenes');
 
 const router = express.Router();
 // Express 4 no atrapa errores de funciones async: los pasa al manejador JSON de /api.
 const ah = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 router.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : res.status(400).json({ error: 'Id inválido' })));
 
-const DIR_FOTOS = path.join(__dirname, '..', 'public', 'img', 'insumos');
 const TIPOS = ['herraje', 'electrico'];
 
 const insumoSchema = z.object({
@@ -24,10 +22,7 @@ const insumoSchema = z.object({
 
 const limpio = (v) => (v && v.trim() ? v.trim() : null);
 
-function borrarFoto(nombre) {
-  if (!nombre) return;
-  try { fs.unlinkSync(path.join(DIR_FOTOS, path.basename(nombre))); } catch (e) { /* no existía */ }
-}
+const borrarFoto = (nombre) => borrarImagen('insumos', nombre);
 
 // GET /api/insumos?tipo=herraje|electrico
 router.get('/', ah(async (req, res) => {
@@ -70,21 +65,13 @@ router.delete('/:id', ah(async (req, res) => {
 
 // Subir foto (PNG o JPEG en base64, máx 500 KB). El navegador ya la reduce antes de enviarla.
 router.post('/:id/foto', ah(async (req, res) => {
-  const b64 = String(req.body.foto || '').replace(/^data:image\/(png|jpeg);base64,/, '');
-  if (!b64) return res.status(400).json({ error: 'No se recibió la imagen' });
-  const buf = Buffer.from(b64, 'base64');
-  if (buf.length > 500 * 1024) return res.status(400).json({ error: 'La imagen no debe superar 500 KB' });
-  const esPng = buf[0] === 0x89 && buf[1] === 0x50 && buf[2] === 0x4E && buf[3] === 0x47;
-  const esJpg = buf[0] === 0xFF && buf[1] === 0xD8 && buf[2] === 0xFF;
-  if (!esPng && !esJpg) return res.status(400).json({ error: 'Solo se aceptan imágenes PNG o JPG' });
   const { rows } = await db.query('SELECT foto FROM insumos WHERE id=$1', [req.params.id]);
   if (!rows[0]) return res.status(404).json({ error: 'Insumo no encontrado' });
-  fs.mkdirSync(DIR_FOTOS, { recursive: true });
-  const filename = `insumo_${req.params.id}_${Date.now()}.${esPng ? 'png' : 'jpg'}`;
-  fs.writeFileSync(path.join(DIR_FOTOS, filename), buf);
+  const r = guardarImagen(req.body.foto, 'insumos', 'insumo_' + req.params.id);
+  if (r.error) return res.status(400).json({ error: r.error });
   borrarFoto(rows[0].foto);
-  await db.query('UPDATE insumos SET foto=$1 WHERE id=$2', [filename, req.params.id]);
-  res.json({ foto: filename });
+  await db.query('UPDATE insumos SET foto=$1 WHERE id=$2', [r.archivo, req.params.id]);
+  res.json({ foto: r.archivo });
 }));
 
 router.delete('/:id/foto', ah(async (req, res) => {

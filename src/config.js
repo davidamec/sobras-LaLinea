@@ -5,10 +5,17 @@ const db = require('./db');
 // Rubros de costo de un proyecto (pestaña Proyectos), cada uno con su % de ganancia.
 const RUBROS = ['polyboard', 'herrajes', 'electricos', 'estructuras', 'construccion', 'instalacion', 'transporte'];
 const gananciaDefecto = () => Object.fromEntries(RUBROS.map((k) => [k, 30]));
+// Textos de la cotización (Proyectos → Ajustes → Cotizaciones): clave → largo máximo.
+// cot_condiciones es HTML del editor (se limpia en routes/config.js); cot_logo se cambia solo subiendo la imagen.
+const TEXTOS = {
+  cot_empresa_nombre: 120, cot_empresa_ruc: 40, cot_empresa_direccion: 300, cot_empresa_telefono: 80,
+  cot_empresa_correo: 120, cot_tiempo_entrega: 200, cot_condiciones: 20000, cot_logo: 200,
+};
 
 const cache = { kerf_mm: 4, recorte_activo: false, recorte_max: 60, timeout_s: 30,
   etiquetas_por_hoja: 36, etiqueta_ancho_mm: 40, etiqueta_alto_mm: 30, hoja_orientacion: 'vertical', hoja_tamano: 'A4',
-  estrategia_opt: 'compacto', tarifa_dia: 25, iva_pct: 15, ganancia_pct: gananciaDefecto() };
+  estrategia_opt: 'compacto', tarifa_dia: 25, iva_pct: 15, ganancia_pct: gananciaDefecto(),
+  ...Object.fromEntries(Object.keys(TEXTOS).map((k) => [k, ''])) };
 
 // Carga la config desde la base al arrancar (y tras cada cambio).
 async function load() {
@@ -27,6 +34,7 @@ async function load() {
       else if (r.clave === 'estrategia_opt') { if (r.valor === 'compacto' || r.valor === 'expandido' || r.valor === 'mixto') cache.estrategia_opt = r.valor; }
       else if (r.clave === 'tarifa_dia') { const n = Number(r.valor); if (n >= 0) cache.tarifa_dia = n; }
       else if (r.clave === 'iva_pct') { const n = Number(r.valor); if (n >= 0 && n <= 100) cache.iva_pct = n; }
+      else if (TEXTOS[r.clave] != null) cache[r.clave] = r.valor;
       else if (r.clave === 'ganancia_pct') {
         try {
           const o = JSON.parse(r.valor);
@@ -70,6 +78,9 @@ async function set(updates) {
   if (updates.iva_pct != null) filas.push(['iva_pct', String(Number(updates.iva_pct))]);
   // Se puede mandar solo algunos rubros: se mezclan con los actuales.
   if (updates.ganancia_pct != null) filas.push(['ganancia_pct', JSON.stringify({ ...cache.ganancia_pct, ...updates.ganancia_pct })]);
+  for (const k of Object.keys(TEXTOS)) {
+    if (typeof updates[k] === 'string') filas.push([k, updates[k].slice(0, TEXTOS[k])]);
+  }
   for (const [k, v] of filas) {
     await db.query(
       `INSERT INTO config (clave, valor) VALUES ($1, $2)
@@ -79,5 +90,5 @@ async function set(updates) {
   return all();
 }
 
-module.exports = { RUBROS, load, getKerf, getRecorte, getTimeoutMs, getEtiquetasPorHoja, getEtiquetaDims, getEstrategiaOpt,
+module.exports = { RUBROS, TEXTOS, load, getKerf, getRecorte, getTimeoutMs, getEtiquetasPorHoja, getEtiquetaDims, getEstrategiaOpt,
   getTarifaDia, getIvaPct, getGananciaPct, all, set };

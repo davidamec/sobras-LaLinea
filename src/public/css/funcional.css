@@ -311,3 +311,40 @@ tr.pro-fila-total td { font-weight: 700; border-top: 1px solid var(--line, #2a2f
 .pro-negativo, .pro-final .pro-negativo b { color: var(--bad, #ef5b5b); }
 .pro-tag { font-size: 10px; color: var(--accent, #60a5fa); text-transform: uppercase; letter-spacing: .05em; font-family: var(--font, sans-serif); }
 .pro-final-nota { margin: 8px 0 0; font-size: 13px; color: var(--muted, #9aa3b2); }
+/* Proyectos: cotización y editor de texto (Quill sobre fondo blanco, como la hoja impresa) */
+.pro-quill { background: #fff; color: #1f2933; border-radius: var(--r-sm, 8px); }
+.pro-quill .ql-toolbar.ql-snow { border-color: #d5d9dd; border-radius: 8px 8px 0 0; background: #f4f6f5; }
+.pro-quill .ql-container.ql-snow { border-color: #d5d9dd; border-radius: 0 0 8px 8px; font-family: inherit; font-size: 14px; }
+.pro-quill .ql-editor { min-height: 110px; }
+.pro-quill .ql-editor.ql-blank::before { color: #8a949e; font-style: normal; }
+/* Los botones de la barra de Quill no deben heredar el estilo de los botones de la app */
+.pro-quill .ql-toolbar button { background: transparent !important; box-shadow: none !important; border: 0 !important;
+  border-radius: 0; padding: 3px 5px !important; width: 28px; height: 24px; }
+.pro-cot-cab { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; }
+.pro-cot-cab > div { flex: 0 0 auto; }
+.pro-cot-cab > .pro-cot-entrega { flex: 1 1 240px; }
+.pro-cot-num { display: flex; flex-direction: column; padding-bottom: 8px; }
+.pro-cot-num b { font-size: 16px; }
+.pro-cot-mueble { margin-top: 16px; padding: 12px; border: 1px solid var(--line, #2a2f3a); border-radius: var(--r-sm, 8px); background: var(--card-2, #1d231e); }
+.pro-cot-mcab { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 10px; }
+.pro-cot-mcab h4 { margin: 0; font-size: 14px; color: var(--ink, #e6e8ec); text-transform: none; letter-spacing: 0; }
+.pro-cot-precio { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pro-cot-precio label { margin: 0; }
+.pro-cot-precio input { width: 130px; padding: 7px 9px; font-size: 15px; }
+.pro-cot-mcuerpo { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 12px; align-items: start; }
+@media (max-width: 700px) { .pro-cot-mcuerpo { grid-template-columns: 1fr; } }
+.pro-cot-foto { display: flex; flex-direction: column; gap: 6px; }
+.pro-cot-foto img { width: 100%; max-height: 180px; object-fit: contain; background: #fff; border-radius: 6px; border: 1px solid var(--line, #2a2f3a); }
+.pro-cot-foto-vacia { height: 120px; display: flex; align-items: center; justify-content: center; border: 1px dashed var(--line, #2a2f3a);
+  border-radius: 6px; color: var(--faint, #6d7a72); font-size: 13px; }
+.pro-cot-foto input[type=file] { font-size: 12px; padding: 6px; }
+.pro-cot-totales { margin: 14px 0 0 auto; max-width: 340px; font-size: 14px; }
+.pro-cot-totales div { display: flex; justify-content: space-between; padding: 3px 0; }
+.pro-cot-totales b { font-family: var(--mono, monospace); }
+.pro-cot-totales .pro-cot-total { border-top: 1px solid var(--line, #2a2f3a); margin-top: 4px; padding-top: 6px; font-weight: 700; font-size: 16px; }
+.pro-cot-totales .pro-cot-total b { color: var(--accent, #60a5fa); }
+.pro-cot-acciones { justify-content: flex-end; }
+.pro-cot-acciones > button { flex: 0 0 auto; }
+.pro-aj-cot { margin-top: 18px; }
+.pro-aj-cot h3 { margin-top: 4px; }
+.pro-aj-cond-btn { margin-top: 8px; }

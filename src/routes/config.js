@@ -1,6 +1,8 @@
 const express = require('express');
 const { z } = require('zod');
 const config = require('../config');
+const { limpiarHtml } = require('../html-seguro');
+const { guardarImagen, borrarImagen } = require('../imagenes');
 
 const router = express.Router();
 
@@ -21,12 +23,33 @@ const schema = z.object({
   iva_pct: z.coerce.number().min(0).max(100).optional(),
   ganancia_pct: z.object(Object.fromEntries(config.RUBROS.map((k) => [k, z.coerce.number().min(0).max(1000)])))
     .partial().optional(),
+  // Textos de la cotización (el logo se cambia solo con POST /logo).
+  ...Object.fromEntries(Object.entries(config.TEXTOS).filter(([k]) => k !== 'cot_logo')
+    .map(([k, max]) => [k, z.string().max(max).optional()])),
 });
 
 router.put('/', async (req, res) => {
   const p = schema.safeParse(req.body);
   if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });
-  await config.set(p.data);
+  const d = p.data;
+  if (d.cot_condiciones != null) d.cot_condiciones = limpiarHtml(d.cot_condiciones);
+  ['cot_empresa_nombre', 'cot_empresa_ruc', 'cot_empresa_direccion', 'cot_empresa_telefono', 'cot_empresa_correo', 'cot_tiempo_entrega']
+    .forEach((k) => { if (d[k] != null) d[k] = d[k].trim(); });
+  await config.set(d);
+  res.json(config.all());
+});
+
+// Logo de la empresa para el encabezado de las cotizaciones (public/img/empresa/).
+router.post('/logo', async (req, res) => {
+  const r = guardarImagen(req.body.logo, 'empresa', 'logo');
+  if (r.error) return res.status(400).json({ error: r.error });
+  borrarImagen('empresa', config.all().cot_logo);
+  await config.set({ cot_logo: r.archivo });
+  res.json(config.all());
+});
+router.delete('/logo', async (req, res) => {
+  borrarImagen('empresa', config.all().cot_logo);
+  await config.set({ cot_logo: '' });
   res.json(config.all());
 });
 

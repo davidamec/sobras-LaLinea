@@ -6,3 +6,5 @@ src/public/uploads/*
 __pycache__/
 extras/
 src/public/img/insumos/
+src/public/img/empresa/
+src/public/img/cotizaciones/

@@ -1,0 +1,65 @@
+/* /css/cotizacion.css — Cotización imprimible para el cliente (tema claro, A4) */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: #eef0f2; color: #1f2933; font-size: 14px; line-height: 1.5; padding: 20px; }
+.cz-barra { max-width: 210mm; margin: 0 auto 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; color: #555; }
+.cz-barra button { padding: 8px 18px; background: #1e6b45; color: #fff; border: 0; border-radius: 6px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cz-barra button:hover { background: #17573a; }
+.cz-hoja { max-width: 210mm; margin: 0 auto; background: #fff; padding: 16mm 15mm; box-shadow: 0 2px 12px rgba(0, 0, 0, .08); }
+
+/* Encabezado */
+.cz-cab { display: flex; justify-content: space-between; gap: 20px; align-items: flex-start; padding-bottom: 14px; border-bottom: 3px solid #1e6b45; }
+.cz-emp { display: flex; gap: 14px; align-items: center; }
+.cz-logo { max-height: 72px; max-width: 160px; object-fit: contain; }
+.cz-emp h1 { font-size: 20px; color: #123b28; letter-spacing: -.01em; }
+.cz-emp p { font-size: 12px; color: #52606d; }
+.cz-doc { text-align: right; white-space: nowrap; }
+.cz-doc h2 { font-size: 22px; letter-spacing: .08em; color: #1e6b45; }
+.cz-num { font-size: 15px; font-weight: 700; color: #1f2933; }
+.cz-doc p { font-size: 13px; color: #52606d; }
+
+/* Cliente y proyecto */
+.cz-datos { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin: 16px 0 6px; }
+.cz-bloque { background: #f5f7f6; border-radius: 6px; padding: 10px 12px; font-size: 13px; }
+.cz-bloque b { display: block; font-size: 15px; color: #123b28; }
+.cz-etq { display: block; font-size: 10.5px; text-transform: uppercase; letter-spacing: .08em; color: #7b8794; font-weight: 700; }
+.cz-pre { white-space: pre-wrap; color: #3e4c59; margin: 2px 0; }
+
+/* Muebles */
+.cz-items { margin-top: 10px; }
+.cz-item { padding: 14px 0; border-bottom: 1px solid #e4e7eb; break-inside: avoid; page-break-inside: avoid; }
+.cz-item-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 8px; }
+.cz-item-cab h3 { font-size: 16px; color: #123b28; }
+.cz-item-cab b { font-size: 16px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cz-item-cuerpo { display: flex; gap: 16px; align-items: flex-start; }
+.cz-foto { width: 46%; max-height: 260px; object-fit: contain; border-radius: 6px; border: 1px solid #e4e7eb; background: #fff; flex: 0 0 auto; }
+
+/* Texto con formato (Quill): sin el relleno ni la altura del editor */
+.cz-texto.ql-editor { padding: 0; height: auto; overflow: visible; font-size: 13.5px; line-height: 1.55; color: #1f2933; flex: 1; min-width: 0; }
+.cz-texto.ql-editor h1 { font-size: 18px; } .cz-texto.ql-editor h2 { font-size: 16px; } .cz-texto.ql-editor h3 { font-size: 14.5px; }
+
+/* Totales */
+.cz-resumen { display: flex; flex-direction: column; align-items: flex-end; margin-top: 14px; break-inside: avoid; }
+.cz-totales { border-collapse: collapse; min-width: 280px; font-variant-numeric: tabular-nums; }
+.cz-totales td { padding: 5px 4px; font-size: 14px; }
+.cz-totales td:last-child { text-align: right; }
+.cz-totales .cz-total td { border-top: 2px solid #1e6b45; font-size: 18px; font-weight: 800; color: #123b28; padding-top: 8px; }
+.cz-nota { font-size: 11.5px; color: #7b8794; margin-top: 4px; }
+
+/* Condiciones */
+.cz-condiciones { margin-top: 18px; padding-top: 12px; border-top: 1px solid #e4e7eb; break-inside: avoid; }
+.cz-condiciones h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; color: #1e6b45; margin: 10px 0 4px; }
+.cz-condiciones h3:first-child { margin-top: 0; }
+.cz-pie { margin-top: 24px; padding-top: 10px; border-top: 1px solid #e4e7eb; text-align: center; font-size: 11.5px; color: #7b8794; }
+
+@page { size: A4; margin: 12mm; }
+@media print {
+  body { background: #fff; padding: 0; }
+  .cz-no-print { display: none !important; }
+  .cz-hoja { box-shadow: none; padding: 0; max-width: none; }
+}
+@media (max-width: 640px) {
+  .cz-cab, .cz-item-cuerpo { flex-direction: column; }
+  .cz-doc { text-align: left; }
+  .cz-datos { grid-template-columns: 1fr; }
+  .cz-foto { width: 100%; }
+}

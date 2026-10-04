@@ -686,6 +686,23 @@
               <button class="ghost mini" id="pro-pct-todos-btn" type="button">Aplicar</button>
             </div>
             </div><!-- fin pro-vista-resumen -->
+
+            <!-- Cotización para el cliente: un bloque por mueble (foto + descripción + precio) -->
+            <div id="pro-vista-cot" class="pro-hoja-cuerpo hide">
+            <div class="pro-cot-cab">
+              <div class="pro-cot-num"><span class="muted">Cotización</span><b id="pro-cot-num">sin número</b></div>
+              <div><label for="pro-cot-fecha">Fecha</label><input id="pro-cot-fecha" type="date"></div>
+              <div class="pro-cot-entrega"><label for="pro-cot-entrega">Tiempo de entrega</label><input id="pro-cot-entrega" placeholder="Ej: 15 días laborables" autocomplete="off"></div>
+            </div>
+            <p class="muted">El número se asigna la primera vez que la imprimes. Escribe la descripción de cada mueble como la verá el cliente; los precios incluyen IVA.</p>
+            <div id="pro-cot-muebles"></div>
+            <div class="pro-cot-totales" id="pro-cot-totales"></div>
+            <h3 class="pro-sec">Condiciones de pago</h3>
+            <div class="pro-quill" id="pro-cot-cond"></div>
+            <div class="form-acciones pro-cot-acciones">
+              <button id="pro-cot-imprimir" type="button">🖨 Ver / imprimir cotización</button>
+            </div>
+            </div><!-- fin pro-vista-cot -->
           </div>
 
           <div class="pro-resumen">
@@ -815,6 +832,38 @@
         </div>
       </div>
       <p class="muted">Estos valores se copian a cada proyecto nuevo al crearlo; en el proyecto puedes cambiarlos según el cliente. Los proyectos ya guardados conservan los suyos. Se guardan automáticamente al cambiarlos.</p>
+
+      <div class="card pro-aj-cot">
+        <h2>Cotizaciones</h2>
+        <div class="grid2">
+          <div>
+            <h3>Encabezado de la empresa</h3>
+            <label for="pro-aj-emp-nombre">Nombre de la empresa</label><input id="pro-aj-emp-nombre" autocomplete="off">
+            <label for="pro-aj-emp-ruc">RUC</label><input id="pro-aj-emp-ruc" autocomplete="off">
+            <label for="pro-aj-emp-dir">Dirección</label><input id="pro-aj-emp-dir" autocomplete="off">
+            <div class="row">
+              <div><label for="pro-aj-emp-tel">Teléfono</label><input id="pro-aj-emp-tel" type="tel" autocomplete="off"></div>
+              <div><label for="pro-aj-emp-correo">Correo</label><input id="pro-aj-emp-correo" type="email" autocomplete="off"></div>
+            </div>
+            <label for="pro-aj-logo-input">Logo</label>
+            <div class="pro-foto-box">
+              <img id="pro-aj-logo-prev" class="hide" alt="Logo">
+              <div>
+                <input type="file" id="pro-aj-logo-input" accept="image/*">
+                <button class="ghost mini hide" id="pro-aj-logo-quitar" type="button">× Quitar logo</button>
+              </div>
+            </div>
+          </div>
+          <div>
+            <h3>Textos por defecto (cada cotización los copia y puedes cambiarlos)</h3>
+            <label for="pro-aj-entrega">Tiempo de entrega</label><input id="pro-aj-entrega" placeholder="Ej: 15 días laborables" autocomplete="off">
+            <label>Condiciones de pago</label>
+            <div class="pro-quill" id="pro-aj-cond"></div>
+            <button class="ghost mini pro-aj-cond-btn" id="pro-aj-cond-guardar" type="button">Guardar condiciones por defecto</button>
+          </div>
+        </div>
+        <p class="muted">Los datos y el logo se guardan automáticamente al cambiarlos.</p>
+      </div>
     </div>
   </div>
 

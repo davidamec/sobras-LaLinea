@@ -126,12 +126,31 @@ function conPrecioFinal(t, p) {
     margen_pct: subtotal > 0 ? r2(ganancia / subtotal * 100) : 0, negociado: true } };
 }
 
+// Precios de la cotización (CON IVA) por mueble. Sugerido = total del mueble; con precio final negociado,
+// ese precio se reparte en proporción a los totales de los muebles (el último absorbe los centavos).
+// El precio escrito en la cotización (cot_precio) manda sobre el sugerido. Total = suma; IVA incluido.
+// El editor (desktop-proyectos.js → proPreciosCot) replica esta fórmula.
+function preciosCotizacion(muebles, t, ivaPct) {
+  const base = t.final.total;
+  let acum = 0;
+  const precios = muebles.map((m, i) => {
+    let sugerido;
+    if (i === muebles.length - 1) sugerido = r2(base - acum);
+    else { sugerido = t.total > 0 ? r2(base * m.totales.total / t.total) : 0; acum += sugerido; }
+    return { mueble_id: m.id, sugerido, precio: m.cot_precio != null ? r2(n(m.cot_precio)) : sugerido };
+  });
+  const total = r2(precios.reduce((a, x) => a + x.precio, 0));
+  const subtotal = r2(total / (1 + n(ivaPct) / 100));
+  return { precios, total, subtotal, iva: r2(total - subtotal) };
+}
+
 // Proyectos (con nombre del cliente), sus muebles con totales y los totales del proyecto.
 // where/params filtran (ej: 'WHERE p.id=$1').
 async function proyectosConTotales(where = '', params = []) {
   const { rows } = await db.query(
     `SELECT p.id, p.cliente_id, c.nombre AS cliente_nombre, p.nombre,
             to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.notas, p.tarifa_dia, p.iva_pct, p.ganancia_pct, p.precio_final,
+            p.cot_numero, to_char(p.cot_fecha, 'YYYY-MM-DD') AS cot_fecha, p.cot_tiempo_entrega, p.cot_condiciones,
             p.created_at, p.updated_at
        FROM proyectos p
        JOIN clientes c ON c.id = p.cliente_id
@@ -156,7 +175,8 @@ async function proyectosConTotales(where = '', params = []) {
   for (const m of muebles) (porProyecto[m.proyecto_id] = porProyecto[m.proyecto_id] || []).push(m);
   return rows.map((p) => {
     const ms = (porProyecto[p.id] || []).map((m) => ({ ...m, totales: totalesMueble(m, p) }));
-    return { ...p, muebles: ms, totales: conPrecioFinal(sumarTotales(ms.map((m) => m.totales)), p) };
+    const totales = conPrecioFinal(sumarTotales(ms.map((m) => m.totales)), p);
+    return { ...p, muebles: ms, totales, cotizacion: preciosCotizacion(ms, totales, p.iva_pct) };
   });
 }
 

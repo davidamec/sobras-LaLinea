@@ -17,6 +17,7 @@ let proTarifa = 25;                                // tarifa por día del proyec
 let proIva = 15;                                   // IVA % del proyecto abierto
 let proPct = {};                                   // % de ganancia por rubro del proyecto abierto
 let proPrecioFinal = null;                         // precio final negociado (con IVA) del proyecto abierto; null = no hay
+let proCot = { numero: null, fecha: null, tiempo_entrega: '', condiciones: '' }; // cotización del proyecto abierto
 let proCfg = { tarifa_dia: 25, iva_pct: 15, ganancia_pct: {} }; // Proyectos → Ajustes (para proyectos nuevos)
 let proSucio = false;                              // cambios sin guardar en el editor
 
@@ -67,8 +68,8 @@ function proBotonMini(txt, cls, titulo, fn) {
   b.addEventListener('click', fn);
   return b;
 }
-// Reduce la foto en el navegador (máx 400 px, JPEG) para que pese poco.
-function proReducirFoto(file) {
+// Reduce la foto en el navegador (máx `max` px, JPEG) para que pese poco.
+function proReducirFoto(file, max = 400) {
   return new Promise((resolve, reject) => {
     const fr = new FileReader();
     fr.onerror = () => reject(new Error('No se pudo leer el archivo'));
@@ -76,7 +77,7 @@ function proReducirFoto(file) {
       const img = new Image();
       img.onerror = () => reject(new Error('El archivo no es una imagen'));
       img.onload = () => {
-        const k = Math.min(1, 400 / Math.max(img.width, img.height));
+        const k = Math.min(1, max / Math.max(img.width, img.height));
         const cv = document.createElement('canvas');
         cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k));
         const ctx = cv.getContext('2d');
@@ -89,6 +90,34 @@ function proReducirFoto(file) {
     fr.readAsDataURL(file);
   });
 }
+// ---- Editor de texto (Quill, licencia BSD-3): se carga solo cuando se necesita ----
+let proQuillCarga = null;
+function proCargarQuill() {
+  if (!proQuillCarga) {
+    proQuillCarga = new Promise((resolve, reject) => {
+      const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/vendor/quill/quill.snow.css';
+      document.head.appendChild(css);
+      const js = document.createElement('script'); js.src = '/vendor/quill/quill.js';
+      js.onload = () => resolve(window.Quill);
+      js.onerror = () => { proQuillCarga = null; reject(new Error('No se pudo cargar el editor de texto')); };
+      document.head.appendChild(js);
+    });
+  }
+  return proQuillCarga;
+}
+const PRO_QUILL_BARRA = [[{ header: [1, 2, 3, false] }], ['bold', 'italic', 'underline'], [{ color: [] }],
+  [{ list: 'ordered' }, { list: 'bullet' }], [{ align: [] }], ['clean']];
+// Crea un editor dentro de `caja` (se vacía: Quill pone su barra junto al editor) con el HTML dado.
+// alCambiar(html) en cada cambio del usuario; '' si queda vacío.
+function proEditor(Quill, caja, html, placeholder, alCambiar) {
+  caja.textContent = '';
+  const el = proEl('div'); caja.appendChild(el);
+  const q = new Quill(el, { theme: 'snow', modules: { toolbar: PRO_QUILL_BARRA }, placeholder });
+  if (html) q.setContents(q.clipboard.convert({ html }), 'silent');
+  q.on('text-change', (d, viejo, origen) => { if (origen === 'user') alCambiar(q.getText().trim() ? q.root.innerHTML : ''); });
+  return q;
+}
+
 async function proCargarCatalogo() {
   const todos = await API.insumos();
   const lista = Array.isArray(todos) ? todos : [];
@@ -98,9 +127,10 @@ async function proCargarClientes() {
   const r = await API.clientes();
   proClientes = Array.isArray(r) ? r : [];
 }
+const proNormCfg = (c) => ({ ...c, tarifa_dia: Number(c.tarifa_dia), iva_pct: Number(c.iva_pct), ganancia_pct: c.ganancia_pct || {} });
 async function proCargarCfg() {
   const c = await API.config();
-  if (c && !c.error) proCfg = { tarifa_dia: Number(c.tarifa_dia), iva_pct: Number(c.iva_pct), ganancia_pct: c.ganancia_pct || {} };
+  if (c && !c.error) proCfg = proNormCfg(c);
   return proCfg;
 }
 
@@ -452,6 +482,7 @@ async function proNuevo(clienteId) {
   proPctAInputs();
   proMuebles = [proMuebleVacio('Mueble 1')];
   proPrecioFinal = null; g('pro-precio-final').value = '';
+  proCot = { numero: null, fecha: null, tiempo_entrega: proCfg.cot_tiempo_entrega || '', condiciones: proCfg.cot_condiciones || '' };
   g('pro-nombre').value = '';
   g('pro-fecha').value = proHoy();
   proLlenarClientes(clienteId || '');
@@ -484,6 +515,10 @@ function proCargarEnEditor(p, tab) {
   proPctAInputs();
   proPrecioFinal = p.precio_final != null ? Number(p.precio_final) : null;
   g('pro-precio-final').value = proPrecioFinal != null ? proPrecioFinal : '';
+  // Cotización: sin textos propios aún, se proponen los de Ajustes.
+  proCot = { numero: p.cot_numero, fecha: p.cot_fecha,
+    tiempo_entrega: p.cot_tiempo_entrega != null ? p.cot_tiempo_entrega : (proCfg.cot_tiempo_entrega || ''),
+    condiciones: p.cot_condiciones != null ? p.cot_condiciones : (proCfg.cot_condiciones || '') };
   g('pro-nombre').value = p.nombre;
   g('pro-fecha').value = p.fecha;
   proLlenarClientes(p.cliente_id);
@@ -492,6 +527,8 @@ function proCargarEnEditor(p, tab) {
     id: m.id, nombre: m.nombre, costo_polyboard: Number(m.costo_polyboard),
     polyboard_con_iva: !!m.polyboard_con_iva, estructuras_con_iva: !!m.estructuras_con_iva,
     dias_construccion: Number(m.dias_construccion), dias_instalacion: Number(m.dias_instalacion), transporte: Number(m.transporte),
+    cot_descripcion: m.cot_descripcion || '', cot_precio: m.cot_precio != null ? Number(m.cot_precio) : null,
+    cot_foto: m.cot_foto || null, cot_foto_nueva: null, cot_foto_quitar: false,
     items: p.items.filter((it) => it.mueble_id === m.id).map((it) => ({
       id: it.id, tipo: it.tipo, insumo_id: it.insumo_id, descripcion: it.descripcion, marca: it.marca,
       unidad: it.unidad, cantidad: Number(it.cantidad), precio_unit: Number(it.precio_unit),
@@ -515,7 +552,8 @@ function proCerrarEditor() {
 // ---- Pestañas de muebles (como hojas de Excel) ----
 function proMuebleVacio(nombre) {
   return { id: null, nombre, costo_polyboard: 0, polyboard_con_iva: true, estructuras_con_iva: true,
-    dias_construccion: 0.5, dias_instalacion: 0, transporte: 0, items: [] };
+    dias_construccion: 0.5, dias_instalacion: 0, transporte: 0,
+    cot_descripcion: '', cot_precio: null, cot_foto: null, cot_foto_nueva: null, cot_foto_quitar: false, items: [] };
 }
 const proMueble = () => proMuebles[proTab];
 function proRenderHojas() {
@@ -527,18 +565,21 @@ function proRenderHojas() {
     return b;
   };
   bar.appendChild(hoja('📊 Resumen', -1, 'pro-hoja-res'));
+  bar.appendChild(hoja('📄 Cotización', -2, 'pro-hoja-res'));
   proMuebles.forEach((m, i) => bar.appendChild(hoja(m.nombre.trim() || 'Mueble ' + (i + 1), i)));
   const mas = proEl('button', 'pro-hoja pro-hoja-mas', '+ Mueble');
   mas.type = 'button'; mas.title = 'Agregar otro mueble al proyecto';
   mas.addEventListener('click', proNuevoMueble);
   bar.appendChild(mas);
 }
-// Muestra una pestaña: índice de mueble, o -1 = Resumen.
+// Muestra una pestaña: índice de mueble, -1 = Resumen, -2 = Cotización.
 function proIrA(idx) {
   proTab = idx;
   g('pro-vista-resumen').classList.toggle('hide', idx !== -1);
-  g('pro-vista-mueble').classList.toggle('hide', idx === -1);
-  if (idx !== -1) proCargarMuebleEnVista();
+  g('pro-vista-cot').classList.toggle('hide', idx !== -2);
+  g('pro-vista-mueble').classList.toggle('hide', idx < 0);
+  if (idx >= 0) proCargarMuebleEnVista();
+  if (idx === -2) proRenderCot();
   proRenderHojas();
   proRecalcular();
 }
@@ -563,7 +604,7 @@ function proNuevoMueble() {
 // Duplicar: las líneas ya guardadas se copian con su precio congelado (copia_de).
 g('pro-m-duplicar').addEventListener('click', () => {
   const m = proMueble();
-  const copia = { ...m, id: null, nombre: m.nombre + ' (copia)',
+  const copia = { ...m, id: null, nombre: m.nombre + ' (copia)', cot_foto: null, cot_foto_quitar: false,
     items: m.items.map((it) => ({ ...it, id: null, copia_de: it.id || it.copia_de || null })) };
   proMuebles.splice(proTab + 1, 0, copia);
   proSucio = true;
@@ -805,7 +846,7 @@ function proRecalcular() {
   if (f.negociado) nota.textContent = 'Precio final negociado: ' + fmtMoneda(f.total) + ' con IVA (calculado ' + fmtMoneda(t.total) +
     ') · ajuste a la ganancia ' + proSigno(f.ajuste) + ' · ganancia final ' + proMoneda(f.ganancia) + '.';
   // Pestaña de un mueble: sus valores sin IVA, su mano de obra y su total.
-  const enMueble = proTab !== -1 && proMueble();
+  const enMueble = proTab >= 0 && proMueble();
   g('pro-este-mueble').classList.toggle('hide', !enMueble);
   if (enMueble) {
     const m = proMueble(), x = tm[proTab];
@@ -829,6 +870,7 @@ function proRecalcular() {
   }
   g('pro-aviso-precios').textContent = avisos.join(' ');
   g('pro-aviso-precios').classList.toggle('hide', !avisos.length);
+  if (proTab === -2) proCotTotales(tm, t, f);
 }
 
 // ---- Guardar / cerrar / actualizar precios ----
@@ -853,10 +895,12 @@ async function proGuardar() {
     cliente_id: clienteId, nombre, fecha: g('pro-fecha').value || null, notas: g('pro-notas').value,
     ganancia_pct: Object.fromEntries(PRO_RUBROS.map(([k]) => [k, proNum(proPct[k])])),
     precio_final: proPrecioFinal,
+    cotizacion: { fecha: proCot.fecha || null, tiempo_entrega: proCot.tiempo_entrega || '', condiciones: proCot.condiciones || '' },
     muebles: proMuebles.map((m) => ({
       id: m.id || null, nombre: m.nombre.trim(), costo_polyboard: proNum(m.costo_polyboard),
       polyboard_con_iva: m.polyboard_con_iva, estructuras_con_iva: m.estructuras_con_iva,
       dias_construccion: m.dias_construccion, dias_instalacion: m.dias_instalacion, transporte: proNum(m.transporte),
+      cot_descripcion: m.cot_descripcion || null, cot_precio: m.cot_precio,
       items: m.items.map((it) => ({
         id: it.id || null, copia_de: it.copia_de || null, tipo: it.tipo, insumo_id: it.insumo_id || null,
         cantidad: proNum(it.cantidad),
@@ -867,7 +911,18 @@ async function proGuardar() {
   };
   const r = proEditId ? await API.editarProyecto(proEditId, body) : await API.crearProyecto(body);
   if (!r || r.error) { toast('Error: ' + ((r && r.error) || 'sin respuesta del servidor')); return null; }
-  return r;
+  // Fotos de la cotización: se suben después de guardar (los muebles nuevos recién ahí tienen id).
+  let fotos = false;
+  for (let i = 0; i < proMuebles.length; i++) {
+    const m = proMuebles[i], mid = r.muebles[i] && r.muebles[i].id;
+    if (!mid) continue;
+    if (m.cot_foto_nueva) {
+      const f = await API.subirFotoMuebleCot(mid, m.cot_foto_nueva);
+      if (f && f.error) alert('La foto de «' + m.nombre + '» no se pudo subir: ' + f.error);
+      fotos = true;
+    } else if (m.cot_foto_quitar) { await API.quitarFotoMuebleCot(mid); fotos = true; }
+  }
+  return fotos ? API.proyecto(r.id) : r;
 }
 g('pro-guardar').addEventListener('click', async () => {
   const nuevo = !proEditId;
@@ -893,6 +948,105 @@ g('pro-actualizar-precios').addEventListener('click', async () => {
   proCargarEnEditor(r2, tab);
   toast('Precios actualizados ✓');
   proCargarLista();
+});
+
+// ---- Pestaña 📄 Cotización: un bloque por mueble (foto + descripción + precio) y condiciones de pago ----
+// Precios (con IVA) por mueble: sugerido = total del mueble o reparto del precio final negociado
+// (misma fórmula que costos.preciosCotizacion); el precio escrito en la cotización manda.
+function proPreciosCot(tm, t, f) {
+  let acum = 0;
+  const precios = proMuebles.map((m, i) => {
+    let sugerido;
+    if (i === proMuebles.length - 1) sugerido = proR2(f.total - acum);
+    else { sugerido = t.total > 0 ? proR2(f.total * tm[i].total / t.total) : 0; acum += sugerido; }
+    return { sugerido, precio: m.cot_precio != null ? proR2(m.cot_precio) : sugerido };
+  });
+  const total = proR2(precios.reduce((a, x) => a + x.precio, 0));
+  const subtotal = proR2(total / (1 + proIva / 100));
+  return { precios, total, subtotal, iva: proR2(total - subtotal) };
+}
+const proNumCot = (n) => 'N° ' + String(n).padStart(4, '0');
+async function proRenderCot() {
+  g('pro-cot-num').textContent = proCot.numero ? proNumCot(proCot.numero) : 'sin número';
+  g('pro-cot-fecha').value = proCot.fecha || proHoy();
+  g('pro-cot-entrega').value = proCot.tiempo_entrega || '';
+  const cont = g('pro-cot-muebles'); cont.textContent = '';
+  let Quill;
+  try { Quill = await proCargarQuill(); } catch (e) { toast(e.message); return; }
+  if (proTab !== -2) return; // cambió de pestaña mientras cargaba el editor
+  cont.textContent = '';
+  proMuebles.forEach((m, i) => {
+    const nombre = m.nombre.trim() || 'Mueble ' + (i + 1);
+    // Cabecera: nombre + precio con IVA (vacío = sugerido)
+    const inp = proEl('input', 'pro-precio-linea');
+    inp.type = 'number'; inp.min = '0'; inp.step = '0.01'; inp.id = 'pro-cot-precio-' + i; inp.placeholder = 'sugerido';
+    inp.value = m.cot_precio != null ? m.cot_precio : '';
+    inp.addEventListener('input', () => { m.cot_precio = inp.value === '' ? null : proNum(inp.value); proSucio = true; proRecalcular(); });
+    const lbl = proEl('label', null, 'Precio (con IVA)'); lbl.htmlFor = inp.id;
+    const sug = proEl('span', 'muted'); sug.id = 'pro-cot-sug-' + i;
+    const usar = proBotonMini('Usar sugerido', 'ghost', 'Volver al precio sugerido', () => {
+      m.cot_precio = null; inp.value = ''; proSucio = true; proRecalcular();
+    });
+    const precio = proEl('div', 'pro-cot-precio'); precio.append(lbl, inp, sug, usar);
+    const cab = proEl('div', 'pro-cot-mcab'); cab.append(proEl('h4', null, (i + 1) + '. ' + nombre), precio);
+    // Foto (se sube al guardar)
+    const img = proEl('img'); img.alt = 'Foto de ' + nombre;
+    const vacia = proEl('div', 'pro-cot-foto-vacia', 'Sin foto');
+    const archivo = proEl('input'); archivo.type = 'file'; archivo.accept = 'image/*';
+    archivo.setAttribute('aria-label', 'Foto de ' + nombre);
+    const mostrar = () => {
+      const src = m.cot_foto_nueva || (!m.cot_foto_quitar && m.cot_foto ? '/img/cotizaciones/' + m.cot_foto : null);
+      img.classList.toggle('hide', !src); vacia.classList.toggle('hide', !!src); quitar.classList.toggle('hide', !src);
+      if (src) img.src = src; else img.removeAttribute('src');
+    };
+    const quitar = proBotonMini('× Quitar foto', 'ghost', null, () => {
+      m.cot_foto_nueva = null; m.cot_foto_quitar = !!m.cot_foto; archivo.value = ''; proSucio = true; mostrar();
+    });
+    archivo.addEventListener('change', async () => {
+      const f = archivo.files[0];
+      if (!f) return;
+      try { m.cot_foto_nueva = await proReducirFoto(f, 1000); } catch (e) { toast(e.message); archivo.value = ''; return; }
+      m.cot_foto_quitar = false; proSucio = true; mostrar();
+    });
+    const foto = proEl('div', 'pro-cot-foto'); foto.append(img, vacia, archivo, quitar);
+    mostrar();
+    const editor = proEl('div', 'pro-quill');
+    const cuerpo = proEl('div', 'pro-cot-mcuerpo'); cuerpo.append(foto, editor);
+    const caja = proEl('div', 'pro-cot-mueble'); caja.append(cab, cuerpo);
+    cont.appendChild(caja);
+    proEditor(Quill, editor, m.cot_descripcion, 'Descripción para el cliente: materiales, colores, medidas, acabados…',
+      (html) => { m.cot_descripcion = html; proSucio = true; });
+  });
+  proEditor(Quill, g('pro-cot-cond'), proCot.condiciones, 'Ej: 60% de anticipo al aprobar y 40% contra entrega e instalación.',
+    (html) => { proCot.condiciones = html; proSucio = true; });
+  proRecalcular();
+}
+function proCotTotales(tm, t, f) {
+  const k = proPreciosCot(tm, t, f);
+  k.precios.forEach((x, i) => { const el = g('pro-cot-sug-' + i); if (el) el.textContent = 'Sugerido: ' + fmtMoneda(x.sugerido); });
+  const box = g('pro-cot-totales'); box.textContent = '';
+  [['Subtotal (sin IVA)', k.subtotal], ['IVA ' + proCant(proIva) + '%', k.iva], ['TOTAL de la cotización', k.total]].forEach(([a, b], i) => {
+    const d = proEl('div', i === 2 ? 'pro-cot-total' : null); d.append(proEl('span', null, a), proEl('b', null, fmtMoneda(b))); box.appendChild(d);
+  });
+  const nota = f.negociado ? 'Los sugeridos reparten tu precio final negociado (' + fmtMoneda(f.total) + ').'
+    : (Math.abs(k.total - t.total) > 0.004 ? 'Calculado: ' + fmtMoneda(t.total) + ' · diferencia ' + proSigno(proR2(k.total - t.total)) + '.' : '');
+  if (nota) box.appendChild(proEl('p', 'muted', nota));
+}
+g('pro-cot-fecha').addEventListener('input', () => { proCot.fecha = g('pro-cot-fecha').value || null; proSucio = true; });
+g('pro-cot-entrega').addEventListener('input', () => { proCot.tiempo_entrega = g('pro-cot-entrega').value; proSucio = true; });
+g('pro-cot-imprimir').addEventListener('click', async () => {
+  // La ventana se abre ya: si se abre después de esperar al servidor, el navegador la bloquea.
+  const w = window.open('', '_blank');
+  const r = await proGuardar(); // siempre se guarda primero: la cotización impresa usa lo guardado
+  if (!r) { if (w) w.close(); return; }
+  const n = await API.numeroCotizacion(r.id);
+  if (!n || n.error) { if (w) w.close(); toast('Error: ' + ((n && n.error) || 'sin respuesta del servidor')); return; }
+  r.cot_numero = n.cot_numero; r.cot_fecha = n.cot_fecha;
+  proCargarEnEditor(r, -2);
+  proCargarLista();
+  const url = '/api/proyectos/' + r.id + '/cotizacion/imprimir';
+  if (w) w.location.href = url; else window.location.href = url;
+  toast('Cotización ' + proNumCot(n.cot_numero) + ' ✓');
 });
 
 // ---- Nuevo cliente sin salir del proyecto (modal) ----
@@ -939,7 +1093,7 @@ g('pro-cliente-nuevo').addEventListener('click', () => {
 async function proAjGuardar(cambios, msg) {
   const r = await API.guardarConfig(cambios);
   if (!r || r.error) { toast('No se pudo guardar: ' + ((r && r.error) || 'sin respuesta del servidor')); return false; }
-  proCfg = { tarifa_dia: Number(r.tarifa_dia), iva_pct: Number(r.iva_pct), ganancia_pct: r.ganancia_pct || {} };
+  proCfg = proNormCfg(r);
   toast(msg);
   return true;
 }
@@ -956,8 +1110,42 @@ PRO_RUBROS.forEach(([k, txt]) => {
   const tr = proEl('tr'); tr.append(proEl('td', null, txt), tdP);
   g('pro-aj-ganancia').appendChild(tr);
 });
+const PRO_AJ_TEXTOS = [['pro-aj-emp-nombre', 'cot_empresa_nombre', 'Nombre de la empresa'], ['pro-aj-emp-ruc', 'cot_empresa_ruc', 'RUC'],
+  ['pro-aj-emp-dir', 'cot_empresa_direccion', 'Dirección'], ['pro-aj-emp-tel', 'cot_empresa_telefono', 'Teléfono'],
+  ['pro-aj-emp-correo', 'cot_empresa_correo', 'Correo'], ['pro-aj-entrega', 'cot_tiempo_entrega', 'Tiempo de entrega']];
+PRO_AJ_TEXTOS.forEach(([id, clave, txt]) => g(id).addEventListener('change', () => {
+  proAjGuardar({ [clave]: g(id).value }, txt + ' guardado ✓');
+}));
+let proAjCond = ''; // condiciones de pago por defecto en edición
+function proAjLogo() {
+  const img = g('pro-aj-logo-prev');
+  img.classList.toggle('hide', !proCfg.cot_logo);
+  if (proCfg.cot_logo) img.src = '/img/empresa/' + proCfg.cot_logo; else img.removeAttribute('src');
+  g('pro-aj-logo-quitar').classList.toggle('hide', !proCfg.cot_logo);
+}
+g('pro-aj-logo-input').addEventListener('change', async (ev) => {
+  const f = ev.target.files[0];
+  if (!f) return;
+  let data;
+  try { data = await proReducirFoto(f, 600); } catch (e) { toast(e.message); ev.target.value = ''; return; }
+  const r = await API.subirLogo(data);
+  ev.target.value = '';
+  if (!r || r.error) { toast('No se pudo subir el logo: ' + ((r && r.error) || 'sin respuesta del servidor')); return; }
+  proCfg = proNormCfg(r); proAjLogo(); toast('Logo guardado ✓');
+});
+g('pro-aj-logo-quitar').addEventListener('click', async () => {
+  const r = await API.quitarLogo();
+  if (r && !r.error) { proCfg = proNormCfg(r); proAjLogo(); toast('Logo quitado'); }
+});
+g('pro-aj-cond-guardar').addEventListener('click', () => proAjGuardar({ cot_condiciones: proAjCond }, 'Condiciones por defecto guardadas ✓'));
 async function proAjCargar() {
   await proCargarCfg();
+  PRO_AJ_TEXTOS.forEach(([id, clave]) => { g(id).value = proCfg[clave] || ''; });
+  proAjLogo();
+  proAjCond = proCfg.cot_condiciones || '';
+  proCargarQuill().then((Quill) => proEditor(Quill, g('pro-aj-cond'), proAjCond,
+    'Ej: 60% de anticipo al aprobar y 40% contra entrega e instalación.', (html) => { proAjCond = html; }))
+    .catch((e) => toast(e.message));
   g('pro-aj-tarifa').value = proCfg.tarifa_dia;
   g('pro-aj-iva').value = proCfg.iva_pct;
   PRO_RUBROS.forEach(([k]) => { g('pro-aj-pct-' + k).value = proNum(proCfg.ganancia_pct[k]); });

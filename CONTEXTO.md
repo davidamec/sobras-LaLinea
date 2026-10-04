@@ -1,7 +1,7 @@
 # CONTEXTO.md — Proyecto Sobras (La Línea)
 
 > Archivo único de contexto: qué es, cómo funciona, cómo se despliega.
-> Actualizado: 2026-10-04 (Proyectos: varios muebles por proyecto, ganancia por rubro e IVA).
+> Actualizado: 2026-10-04 (Proyectos: varios muebles, ganancia por rubro e IVA, precio final y cotizaciones).
 
 ## 🪚 ¿Qué es?
 
@@ -14,6 +14,7 @@ Optimizador de cortes de melamina 2D guillotine. El usuario registra sobras (ret
 - **Motor de corte:** `src/rectpack-engine.js` — JS puro, Best-Fit + MaxRects guillotine (reemplazó a opcut/Python; el Dockerfile ya no instala Python)
 - **Frontend:** HTML/CSS/JS vanilla; vistas móvil y escritorio separadas; PWA (service worker RED-primero desde v2)
 - **Seguridad:** helmet + CSP + rate-limit + zod + bcrypt + express-session
+- **Editor de texto de cotizaciones:** Quill 2 (BSD-3), servido desde `node_modules` en `/vendor/quill` (la CSP solo permite 'self'); el HTML se limpia con `sanitize-html` (MIT) antes de guardarlo
 - **Deploy:** Docker Compose → Nginx → `https://sobras.electrodrone.net` (interno :3600)
 
 ## 📁 Estructura
@@ -26,6 +27,9 @@ sobras/
 │   ├── rectpack-engine.js    ← Motor de corte (Best-Fit + MaxRects, JS puro)
 │   ├── secuencia.js          ← Secuencia RIP-FIRST: cortes numerados, reglajes, piezas liberadas
 │   ├── costos.js             ← Costos/m², medida útil tras refilado, códigos SPA0001, totales de proyectos
+│   ├── imagenes.js           ← Guardar/borrar imágenes base64 en public/img/<carpeta>/ (catálogo, logo, fotos de cotización)
+│   ├── html-seguro.js        ← limpiarHtml(): deja solo el formato del editor (negrita, listas, alineación, color)
+│   ├── cotizacion-html.js    ← Vista imprimible de la cotización (HTML del servidor)
 │   ├── config.js             ← Config global cacheada (kerf=4, recorte, timeout, etiquetas, estrategia) + de Proyectos (tarifa_dia, iva_pct, ganancia_pct, RUBROS)
 │   ├── middleware/            auth.js (requireAuth con originalUrl) · upload.js (multer)
 │   ├── routes/
@@ -39,7 +43,7 @@ sobras/
 │   │   ├── parametricos.js    muebles paramétricos (fórmulas Ancho/Fondo/Alto) + foto + /evaluar
 │   │   ├── clientes.js        clientes (datos + facturación texto libre) + historial de trabajos
 │   │   ├── insumos.js         catálogo de herrajes/eléctricos (precio de referencia + foto en img/insumos/)
-│   │   ├── proyectos.js       costo de cada trabajo (varios muebles): Polyboard + insumos + estructuras + mano de obra + transporte
+│   │   ├── proyectos.js       costo de cada trabajo (varios muebles): Polyboard + insumos + estructuras + mano de obra + transporte; cotización (número, fotos, imprimir)
 │   │   ├── optimizar.js       POST optimización single-color
 │   │   ├── optimizar-colores.js  POST optimización multi-color (grupos por material)
 │   │   ├── ordenes.js         órdenes de corte: guardar/confirmar/cancelar + vista imprimible HTML
@@ -51,9 +55,10 @@ sobras/
 │       ├── sw.js              service worker (CACHE 'sobras-v2', red primero)
 │       ├── js/  common.js (API client + dibujarPlan SVG) · desktop.js · desktop-colores.js · desktop-proyectos.js
 │       │        mobile.js · etiquetas-print.js · orden-imprimir.js (solo dibuja SVGs; el HTML lo genera el servidor)
+│       │        cotizacion-imprimir.js (botón Imprimir de la cotización)
 │       └── css/ style.css (tema, DEL USUARIO — NO TOCAR) · funcional.css (estilos de Claude)
-│                orden-imprimir.css (impresión, tema claro) · etiquetas.css · print.css
-├── db/  init.sql + migrations/ (001–023, idempotentes; correr con scripts/migrar.sh)
+│                orden-imprimir.css (impresión, tema claro) · cotizacion.css (cotización A4) · etiquetas.css · print.css
+├── db/  init.sql + migrations/ (001–024, idempotentes; correr con scripts/migrar.sh)
 ├── scripts/  hash-password.js · migrar.sh
 ├── extras/   archivos personales sueltos (ignorado por git)
 ├── docker-compose.yml (producción) · docker-compose.dev.yml (dev local)
@@ -70,12 +75,13 @@ sobras/
 - **Paramétricos:** piezas con fórmulas (`Fondo+15`, `Ancho/2-3`) evaluadas server-side en `/api/parametricos/:id/evaluar`.
 - **Optimización:** grupos por material → `rectpack-engine.optimizar(sobras, piezas, kerf, estrategia)`. Sobras/tableros con `cantidad` ×N se expanden en copias `id#1`, `id#2`… (cada copia es una hoja); el resto del sistema las mapea al id real. Estrategias: compacto (gastar chicas), expandido (preservar chicas), mixto. Luego `secuenciaPlan()` reconstruye cortes RIP-FIRST con cotas, avisos de seguridad y qué pieza libera cada corte (`c.piezas`).
 - **Órdenes:** normal (`datos.plan`) o multi-color (`datos.multi_color:true, datos.planes[]`). Cada plan lleva `sobras_ids` y `tableros_ids` por separado (según `plan.modo`). Órdenes creadas ANTES de la migración 019 guardaban IDs de tableros dentro de `sobras_ids` → cancelarlas y regenerarlas. La vista imprimible (`GET /api/ordenes/:id/imprimir`) la genera el SERVIDOR: sobras a usar → checklist de piezas por mueble con foto y casillas → planos SVG (dibujados por el cliente con `dibujarPlan(plan, div, {light:true})`) → restos. Confirmar/cancelar solo toca las sobras/tableros de ESA orden. El modal de confirmar (`mostrarChecklist` en desktop.js) soporta `datos.plan` y `datos.planes` y envía sobras y tableros por separado.
-- **Proyectos (pestaña Proyectos, solo escritorio, migraciones 020–023):** costo, ganancia e IVA de cada trabajo; NO toca el inventario. Subpestañas: Proyectos · Clientes · Herrajes · Eléctricos · ⚙️ Ajustes. Es la vista INTERNA (costos y ganancia); la cotización al cliente será otra cosa (ver Pendientes).
+- **Proyectos (pestaña Proyectos, solo escritorio, migraciones 020–024):** costo, ganancia e IVA de cada trabajo; NO toca el inventario. Subpestañas: Proyectos · Clientes · Herrajes · Eléctricos · ⚙️ Ajustes. Es la vista INTERNA (costos y ganancia); lo que ve el cliente es la cotización (pestaña 📄 Cotización del proyecto).
   - **Varios muebles por proyecto** (`proyecto_muebles`, migración 022): en el editor son pestañas tipo hojas de Excel (📊 Resumen · un mueble por pestaña · + Mueble; duplicar/quitar mueble). **Por mueble:** Polyboard, herrajes, eléctricos, estructuras, días de construcción (mínimo 0.5 POR MUEBLE) e instalación, transporte. **Global del proyecto:** cliente, % de ganancia por rubro, IVA y tarifa. Las líneas (`proyecto_items`) tienen `mueble_id`. Totales del proyecto = suma de los de sus muebles (`costos.sumarTotales`). Al duplicar un mueble, sus líneas viajan con `copia_de` para conservar el precio congelado. Las columnas de costo que quedaron en `proyectos` (costo_polyboard, dias_*, transporte, *_con_iva) están OBSOLETAS (la 022 las copió a un primer mueble).
   - **Costo de cada mueble (todo SIN IVA**: el IVA de compras vuelve como crédito tributario**)** = **Polyboard** (tableros+cantos, un solo valor; viene CON IVA → ÷ (1+IVA), casilla `polyboard_con_iva`) + **herrajes** + **accesorios eléctricos** (catálogo de precios de referencia, guardados sin IVA; al cargar se puede escribir el precio de factura con IVA y se divide) + **estructuras metálicas** (líneas libres; casilla `estructuras_con_iva`) + **mano de obra** construcción e instalación (días × tarifa; pasos de 0.5, construcción mínimo 0.5, instalación puede ser 0) + **transporte**. Quitar IVA es ÷ 1.15, NO × 0.85.
   - **Ganancia por rubro** = costo del rubro × su % (`proyectos.ganancia_pct` jsonb; rubros en `config.RUBROS`). Subtotal = costo + ganancia; IVA sobre el subtotal; total con IVA. También `margen_pct` (% real sobre el precio sin IVA: 30% sobre costo = 23.08% del precio). Fórmula en `costos.totalesMueble()` + `sumarTotales()`; el editor la replica en vivo (`proTotalesMueble` / `proSumarTotales`).
   - **Precio final negociado** (`proyectos.precio_final`, CON IVA, migración 023; NULL = no hay): se escribe en el panel del total. Se le quita el IVA (÷ 1+IVA) y la diferencia de subtotal con el calculado se suma (o resta) a la ganancia: ej. calculado $790 → cobrado $850 = +$60, de los que $7.83 son IVA y +$52.17 ganancia. `costos.conPrecioFinal` → `totales.final` {total, subtotal, iva, ganancia, ajuste, margen_pct, negociado}. Listas de proyectos y clientes usan `totales.final` (lo cobrado); si el precio final deja pérdida se muestra en rojo.
-  - **Proyectos → ⚙️ Ajustes** (claves en tabla config): `tarifa_dia` ($25), `iva_pct` (15), `ganancia_pct` (30% en cada rubro). Se copian a cada proyecto nuevo; en el proyecto se ajustan los % (según el cliente). La tarifa ya NO está en los Ajustes generales.
+  - **Cotización para el cliente** (migración 024; pestaña **📄 Cotización** del proyecto): un bloque por mueble con **foto** (una; `proyecto_muebles.cot_foto`, en `public/img/cotizaciones/`, se sube al guardar), **descripción** con el editor Quill (`cot_descripcion`, HTML limpio) y **precio CON IVA** (`cot_precio`; vacío = sugerido: total del mueble o reparto proporcional del precio final negociado, `costos.preciosCotizacion`). Total = suma de precios; subtotal = total ÷ (1+IVA). **Tiempo de entrega** y **condiciones de pago** (HTML) por proyecto (`proyectos.cot_tiempo_entrega/cot_condiciones`), propuestos desde Ajustes. **Número** automático (`cot_numero_seq`) que se asigna la primera vez que se imprime (`POST /api/proyectos/:id/cotizacion/numero`). Vista imprimible `GET /api/proyectos/:id/cotizacion/imprimir` (generada en el servidor por `cotizacion-html.js`; NO muestra costos, Polyboard, días ni ganancia; se guarda como PDF desde el navegador). Antes de imprimir el editor siempre guarda.
+  - **Proyectos → ⚙️ Ajustes** (claves en tabla config): `tarifa_dia` ($25), `iva_pct` (15), `ganancia_pct` (30% en cada rubro). Tarjeta **Cotizaciones**: encabezado de la empresa (`cot_empresa_nombre/ruc/direccion/telefono/correo`), logo (`cot_logo`, en `public/img/empresa/`, `POST/DELETE /api/config/logo`), `cot_tiempo_entrega` y `cot_condiciones` por defecto. Se copian a cada proyecto nuevo; en el proyecto se ajustan los % (según el cliente). La tarifa ya NO está en los Ajustes generales.
   - **Congelado:** al agregar un herraje/eléctrico se copian nombre, marca, unidad y precio a `proyecto_items`; el precio se edita solo en el catálogo y los proyectos guardados no cambian. Igual con `tarifa_dia` e `iva_pct`. `POST /api/proyectos/:id/actualizar-precios` trae precios del catálogo, tarifa e IVA actuales (los % de ganancia no se tocan). Al guardar, el servidor ignora precios enviados para herrajes/eléctricos y las líneas existentes conservan su id.
   - **Clientes:** cada proyecto pertenece a un cliente (obligatorio). Un cliente con trabajos no se puede borrar. "Datos de facturación" es texto libre.
   - Borrar un insumo del catálogo no afecta a los proyectos (la línea guarda su copia; `insumo_id` queda NULL).
@@ -127,7 +133,6 @@ docker exec servicios-postgres-n8n-1 pg_dump -U n8n sobras > backup.sql
 
 ## 🔧 Pendientes
 
-- Proyectos: **generador de cotizaciones** para el cliente (imágenes + descripción comprensible, sin costos internos; ahí va el redondeo/precio final; sus ajustes irán en Proyectos → Ajustes). Siempre con IVA.
 - Proyectos: **gastos generales** (luz, arriendo, discos, lija, cola…) como % aparte; por ahora los cubre la ganancia.
 - Botón "ejecutar proyecto" que consuma las sobras usadas al cortar (feature pedida).
 - Limpieza de ~200 estilos inline menores restantes en desktop.js/html.

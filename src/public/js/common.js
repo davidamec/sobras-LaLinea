@@ -231,6 +231,20 @@ window.API = {
     const r = await fetch('/api/proyectos/' + id + '/actualizar-precios', { method: 'POST' });
     return r.json();
   },
+  // ---- Cotización ----
+  async numeroCotizacion(id) { const r = await fetch('/api/proyectos/' + id + '/cotizacion/numero', { method: 'POST' }); return r.json(); },
+  async subirFotoMuebleCot(mid, b64) {
+    const r = await fetch('/api/proyectos/muebles/' + mid + '/foto', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ foto: b64 }) });
+    return r.json();
+  },
+  async quitarFotoMuebleCot(mid) { const r = await fetch('/api/proyectos/muebles/' + mid + '/foto', { method: 'DELETE' }); return r.json(); },
+  async subirLogo(b64) {
+    const r = await fetch('/api/config/logo', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ logo: b64 }) });
+    return r.json();
+  },
+  async quitarLogo() { const r = await fetch('/api/config/logo', { method: 'DELETE' }); return r.json(); },
 };
 
 // Carga el ancho de sierra global al iniciar (lo usan refilado, optimizador y lista de corte).

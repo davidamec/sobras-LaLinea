@@ -11,11 +11,15 @@ const { z } = require('zod');
 const db = require('../db');
 const config = require('../config');
 const { proyectosConTotales } = require('../costos');
+const { limpiarHtml } = require('../html-seguro');
+const { guardarImagen, borrarImagen } = require('../imagenes');
+const { cotizacionHtml } = require('../cotizacion-html');
 
 const router = express.Router();
 // Express 4 no atrapa errores de funciones async: los pasa al manejador JSON de /api.
 const ah = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 router.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : res.status(400).json({ error: 'Id inválido' })));
+router.param('mid', (req, res, next, id) => (/^\d+$/.test(id) ? next() : res.status(400).json({ error: 'Id inválido' })));
 
 // Días de trabajo en pasos de medio día.
 const dias = (min) => z.coerce.number().min(min).max(365).refine((v) => Number.isInteger(v * 2));
@@ -39,6 +43,8 @@ const muebleSchema = z.object({
   dias_construccion: dias(0.5),
   dias_instalacion: dias(0),
   transporte: z.coerce.number().min(0).default(0),
+  cot_descripcion: z.string().max(20000).nullish(),               // descripción para el cliente (HTML del editor)
+  cot_precio: z.coerce.number().min(0).max(100000000).nullish(),  // precio en la cotización, con IVA (null = sugerido)
   items: z.array(itemSchema).max(500).default([]),
 });
 
@@ -49,6 +55,11 @@ const proyectoSchema = z.object({
   notas: z.string().max(2000).nullish(),
   ganancia_pct: z.object(Object.fromEntries(config.RUBROS.map((k) => [k, z.coerce.number().min(0).max(1000)]))).nullish(),
   precio_final: z.coerce.number().min(0).max(100000000).nullish(), // con IVA; null = sin precio negociado
+  cotizacion: z.object({
+    fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullish(),
+    tiempo_entrega: z.string().max(200).nullish(),
+    condiciones: z.string().max(20000).nullish(),                 // condiciones de pago (HTML del editor)
+  }).nullish(),
   muebles: z.array(muebleSchema).min(1).max(50),
 });
 
@@ -58,6 +69,7 @@ const MSG = {
   fecha: 'Fecha inválida',
   ganancia_pct: 'Revisa los % de ganancia (0 o más)',
   precio_final: 'El precio final no puede ser negativo',
+  cotizacion: 'Revisa los datos de la cotización',
   muebles: 'El proyecto necesita al menos un mueble',
 };
 const MSG_MUEBLE = {
@@ -66,6 +78,7 @@ const MSG_MUEBLE = {
   dias_construccion: 'construcción: mínimo medio día, en pasos de 0.5',
   dias_instalacion: 'instalación: en pasos de medio día (0, 0.5, 1…)',
   transporte: 'el transporte no puede ser negativo',
+  cot_precio: 'el precio de la cotización no puede ser negativo',
   items: 'revisa las cantidades y precios de las líneas',
 };
 function msgInvalido(err, body) {
@@ -139,6 +152,7 @@ async function guardar(req, res, id) {
   const d = p.data;
   const client = await db.pool.connect();
   let proyectoId = id;
+  let fotosQuitadas = []; // fotos de cotización de los muebles quitados (se borran tras el COMMIT)
   try {
     await client.query('BEGIN');
     // Líneas de todos los muebles, recordando a qué mueble (índice) pertenece cada una.
@@ -146,23 +160,30 @@ async function guardar(req, res, id) {
     if (r.error) { await client.query('ROLLBACK'); return res.status(400).json({ error: r.error }); }
 
     const campos = [d.cliente_id, d.nombre, d.fecha || null, (d.notas || '').trim() || null];
+    const cot = d.cotizacion; // sin "cotizacion" en el cuerpo, se conservan sus textos
+    const cotVals = [!!cot, cot ? cot.fecha || null : null, cot ? (cot.tiempo_entrega || '').trim() || null : null,
+      cot ? limpiarHtml(cot.condiciones) || null : null];
     if (id) {
       // Sin ganancia_pct en el cuerpo se conservan los % del proyecto; sin precio_final, el precio guardado
       // (precio_final: null lo borra).
       const { rowCount } = await client.query(
         `UPDATE proyectos SET cliente_id=$1, nombre=$2, fecha=COALESCE($3::date, fecha), notas=$4,
            ganancia_pct=COALESCE($5::jsonb, ganancia_pct),
-           precio_final=CASE WHEN $6::boolean THEN $7::numeric ELSE precio_final END, updated_at=now()
-         WHERE id=$8`, [...campos, d.ganancia_pct ? JSON.stringify(d.ganancia_pct) : null,
-        d.precio_final !== undefined, d.precio_final ?? null, id]);
+           precio_final=CASE WHEN $6::boolean THEN $7::numeric ELSE precio_final END,
+           cot_fecha=CASE WHEN $8::boolean THEN $9::date ELSE cot_fecha END,
+           cot_tiempo_entrega=CASE WHEN $8::boolean THEN $10 ELSE cot_tiempo_entrega END,
+           cot_condiciones=CASE WHEN $8::boolean THEN $11 ELSE cot_condiciones END, updated_at=now()
+         WHERE id=$12`, [...campos, d.ganancia_pct ? JSON.stringify(d.ganancia_pct) : null,
+        d.precio_final !== undefined, d.precio_final ?? null, ...cotVals, id]);
       if (!rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Proyecto no encontrado' }); }
     } else {
       // Tarifa e IVA se congelan con los valores de Ajustes; la ganancia, la enviada o la de Ajustes.
       const { rows } = await client.query(
-        `INSERT INTO proyectos (cliente_id, nombre, fecha, notas, ganancia_pct, tarifa_dia, iva_pct, precio_final)
-         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7,$8) RETURNING id`,
+        `INSERT INTO proyectos (cliente_id, nombre, fecha, notas, ganancia_pct, tarifa_dia, iva_pct, precio_final,
+           cot_fecha, cot_tiempo_entrega, cot_condiciones)
+         VALUES ($1,$2,COALESCE($3::date, CURRENT_DATE),$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`,
         [...campos, JSON.stringify(d.ganancia_pct || config.getGananciaPct()), config.getTarifaDia(), config.getIvaPct(),
-          d.precio_final ?? null]);
+          d.precio_final ?? null, ...cotVals.slice(1)]);
       proyectoId = rows[0].id;
     }
 
@@ -173,22 +194,24 @@ async function guardar(req, res, id) {
     for (let i = 0; i < d.muebles.length; i++) {
       const m = d.muebles[i];
       const vals = [m.nombre, i, m.costo_polyboard, m.polyboard_con_iva, m.estructuras_con_iva,
-        m.dias_construccion, m.dias_instalacion, m.transporte];
+        m.dias_construccion, m.dias_instalacion, m.transporte, limpiarHtml(m.cot_descripcion) || null, m.cot_precio ?? null];
       if (m.id && prevIds.has(m.id)) {
         await client.query(
           `UPDATE proyecto_muebles SET nombre=$1, orden=$2, costo_polyboard=$3, polyboard_con_iva=$4, estructuras_con_iva=$5,
-             dias_construccion=$6, dias_instalacion=$7, transporte=$8 WHERE id=$9`, [...vals, m.id]);
+             dias_construccion=$6, dias_instalacion=$7, transporte=$8, cot_descripcion=$9, cot_precio=$10 WHERE id=$11`, [...vals, m.id]);
         muebleIds.push(m.id);
       } else {
         const { rows } = await client.query(
           `INSERT INTO proyecto_muebles (nombre, orden, costo_polyboard, polyboard_con_iva, estructuras_con_iva,
-             dias_construccion, dias_instalacion, transporte, proyecto_id)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING id`, [...vals, proyectoId]);
+             dias_construccion, dias_instalacion, transporte, cot_descripcion, cot_precio, proyecto_id)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING id`, [...vals, proyectoId]);
         muebleIds.push(rows[0].id);
       }
     }
-    await client.query('DELETE FROM proyecto_muebles WHERE proyecto_id=$1 AND NOT (id = ANY($2::int[]))',
+    const { rows: quitados } = await client.query(
+      'DELETE FROM proyecto_muebles WHERE proyecto_id=$1 AND NOT (id = ANY($2::int[])) RETURNING cot_foto',
       [proyectoId, muebleIds]);
+    fotosQuitadas = quitados.map((m) => m.cot_foto).filter(Boolean);
 
     // Líneas: las que siguen conservan su id (y su precio congelado); las quitadas se borran.
     const conservar = r.items.filter((it) => it.id).map((it) => it.id);
@@ -216,6 +239,7 @@ async function guardar(req, res, id) {
   } finally {
     client.release();
   }
+  fotosQuitadas.forEach((f) => borrarImagen('cotizaciones', f));
   res.json(await detalle(proyectoId));
 }
 
@@ -248,8 +272,47 @@ router.post('/:id/actualizar-precios', ah(async (req, res) => {
 }));
 
 router.delete('/:id', ah(async (req, res) => {
+  const { rows: fotos } = await db.query('SELECT cot_foto FROM proyecto_muebles WHERE proyecto_id=$1 AND cot_foto IS NOT NULL', [req.params.id]);
   const { rowCount } = await db.query('DELETE FROM proyectos WHERE id=$1', [req.params.id]);
   if (!rowCount) return res.status(404).json({ error: 'Proyecto no encontrado' });
+  fotos.forEach((f) => borrarImagen('cotizaciones', f.cot_foto));
+  res.json({ ok: true });
+}));
+
+// ---- Cotización ----
+// Asigna el número de cotización (la primera vez que se imprime) y la fecha si no tiene.
+router.post('/:id/cotizacion/numero', ah(async (req, res) => {
+  const { rows } = await db.query(
+    `UPDATE proyectos SET cot_numero = COALESCE(cot_numero, nextval('cot_numero_seq')),
+       cot_fecha = COALESCE(cot_fecha, CURRENT_DATE)
+     WHERE id=$1 RETURNING cot_numero, to_char(cot_fecha, 'YYYY-MM-DD') AS cot_fecha`, [req.params.id]);
+  if (!rows[0]) return res.status(404).json({ error: 'Proyecto no encontrado' });
+  res.json(rows[0]);
+}));
+
+// Vista imprimible para el cliente (HTML).
+router.get('/:id/cotizacion/imprimir', ah(async (req, res) => {
+  const p = await detalle(req.params.id);
+  if (!p) return res.status(404).send('Proyecto no encontrado');
+  const { rows } = await db.query('SELECT * FROM clientes WHERE id=$1', [p.cliente_id]);
+  res.type('html').send(cotizacionHtml(p, rows[0] || { nombre: p.cliente_nombre }));
+}));
+
+// Foto de un mueble para la cotización (una por mueble).
+router.post('/muebles/:mid/foto', ah(async (req, res) => {
+  const { rows } = await db.query('SELECT cot_foto FROM proyecto_muebles WHERE id=$1', [req.params.mid]);
+  if (!rows[0]) return res.status(404).json({ error: 'Mueble no encontrado' });
+  const r = guardarImagen(req.body.foto, 'cotizaciones', 'mueble_' + req.params.mid, 900);
+  if (r.error) return res.status(400).json({ error: r.error });
+  borrarImagen('cotizaciones', rows[0].cot_foto);
+  await db.query('UPDATE proyecto_muebles SET cot_foto=$1 WHERE id=$2', [r.archivo, req.params.mid]);
+  res.json({ foto: r.archivo });
+}));
+router.delete('/muebles/:mid/foto', ah(async (req, res) => {
+  const { rows } = await db.query('SELECT cot_foto FROM proyecto_muebles WHERE id=$1', [req.params.mid]);
+  if (!rows[0]) return res.status(404).json({ error: 'Mueble no encontrado' });
+  borrarImagen('cotizaciones', rows[0].cot_foto);
+  await db.query('UPDATE proyecto_muebles SET cot_foto=NULL WHERE id=$1', [req.params.mid]);
   res.json({ ok: true });
 }));
 
