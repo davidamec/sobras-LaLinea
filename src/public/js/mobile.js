@@ -57,7 +57,8 @@ async function cargarInv() {
   const p = {};
   if (g('f-material').value) p.material_id = g('f-material').value;
   if (g('f-estado').value) p.estado = g('f-estado').value;
-  const list = await API.listar(p);
+  // Las utilizadas no se listan aquí (en escritorio tienen su propia pestaña).
+  const list = (await API.listar(p)).filter((s) => s.estado !== 'utilizada');
   const cont = g('lista');
   if (!list.length) { cont.innerHTML = '<p class="muted">Sin sobras.</p>'; return; }
   cont.textContent = '';

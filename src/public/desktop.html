@@ -142,9 +142,10 @@
     <div class="modo-ingreso">
       <button id="modo-libre" class="active">Ingreso libre</button>
       <button id="modo-sesion">Sesión de ingreso</button>
+      <button id="modo-uso">Registrar uso</button>
     </div>
-    <div class="grid2">
-      <div class="card">
+    <div class="grid2" id="sob-grid">
+      <div class="card" id="card-registro">
         <h2 id="s-titulo">Registrar sobra</h2>
         <label for="material">Material</label><select id="material"></select>
         <div class="row">
@@ -200,8 +201,9 @@
           <div><label for="f-material">Material</label><select id="f-material"><option value="">Todos</option></select></div>
           <div><label for="f-estado">Estado</label><select id="f-estado">
             <option value="">Todos</option><option value="disponible">Disponible</option>
-            <option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option><option value="utilizada">Utilizada</option></select></div>
+            <option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option></select></div>
         </div>
+        <p class="muted sob-nota-util">Las utilizadas no aparecen aquí: están en Inventario → Utilizadas.</p>
         <details id="f-avanzado-det" style="margin:8px 0">
           <summary style="cursor:pointer;font-size:13px;color:var(--muted)">🔍 Filtros avanzados</summary>
           <div style="margin-top:8px;display:flex;flex-direction:column;gap:6px">
@@ -228,6 +230,23 @@
           <tbody id="lista"></tbody></table>
         <div id="sob-pag" style="margin-top:8px;display:flex;align-items:center;flex-wrap:wrap;gap:6px"></div>
         <p class="muted" id="sob-total" style="margin-top:8px"></p>
+      </div>
+
+      <!-- Registrar uso: buscar sobras y marcarlas como utilizadas o reservadas (modo Registrar uso) -->
+      <div class="card hide" id="card-uso">
+        <h2>Registrar uso de sobras</h2>
+        <p class="muted">Busca la sobra que usaste o vas a usar y cambia su estado. Si tiene varias piezas iguales, elige cuántas. Aparecen las disponibles, reservadas y bloqueadas.</p>
+        <div class="uso-filtros">
+          <div class="uso-buscar"><label for="uso-buscar">Buscar</label>
+            <input id="uso-buscar" placeholder="Código (SPA0012), color, material o medida (600x400)" autocomplete="off"></div>
+          <div><label for="uso-material">Material</label><select id="uso-material"><option value="">Todos</option></select></div>
+          <div><label for="uso-estado">Mostrar</label>
+            <select id="uso-estado"><option value="">Todas</option><option value="disponible">Solo disponibles</option>
+              <option value="reservada">Solo reservadas</option></select></div>
+        </div>
+        <table class="uso-tabla"><thead><tr><th>Cód.</th><th>Medida</th><th>Material</th><th>Estado</th><th>Piezas</th><th></th></tr></thead>
+          <tbody id="uso-lista"></tbody></table>
+        <p class="muted" id="uso-pie"></p>
       </div>
 
       <!-- Panel de sesión de ingreso (se muestra en modo Sesión) -->

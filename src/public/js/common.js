@@ -55,6 +55,12 @@ window.API = {
     return r.json();
   },
   async borrar(id) { return fetch('/api/sobras/' + id, { method: 'DELETE' }); },
+  // Registrar uso: estado 'utilizada' | 'reservada' | 'disponible'; cantidad = piezas (si la sobra tiene varias).
+  async usoSobra(id, estado, cantidad) {
+    const r = await fetch('/api/sobras/' + id + '/uso', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ estado, cantidad }) });
+    return r.json();
+  },
 
   // ---- Tableros completos ----
   async tableros(params = {}) {

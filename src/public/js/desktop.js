@@ -220,7 +220,8 @@ async function cargarInv(resetPage = true) {
   const lmax = g('f-largo-max').value; if (lmax) p.largo_max = lmax;
   const amin = g('f-ancho-min').value; if (amin) p.ancho_min = amin;
   const amax = g('f-ancho-max').value; if (amax) p.ancho_max = amax;
-  invState.list = await API.listar(p);
+  // Las utilizadas no se listan aquí: tienen su propia pestaña (Inventario → Utilizadas).
+  invState.list = (await API.listar(p)).filter((s) => s.estado !== 'utilizada');
   if (resetPage) invState.page = 0;
   renderInv();
 }
@@ -1833,13 +1834,99 @@ let sesionActiva = null;
 function aplicarModoIngreso() {
   g('modo-libre').classList.toggle('active', modoIngreso === 'libre');
   g('modo-sesion').classList.toggle('active', modoIngreso === 'sesion');
+  g('modo-uso').classList.toggle('active', modoIngreso === 'uso');
   g('card-inv').classList.toggle('hide', modoIngreso !== 'libre');
   g('card-sesion').classList.toggle('hide', modoIngreso !== 'sesion');
+  // Registrar uso no necesita el formulario de registro: su panel ocupa todo el ancho.
+  g('card-uso').classList.toggle('hide', modoIngreso !== 'uso');
+  g('card-registro').classList.toggle('hide', modoIngreso === 'uso');
+  g('sob-grid').classList.toggle('grid-uno', modoIngreso === 'uso');
   if (!editId.sob) g('guardar').textContent = modoIngreso === 'sesion' ? 'Agregar a sesión' : 'Guardar sobra';
   if (modoIngreso === 'sesion') { if (sesionActiva) renderSesionActiva(); else mostrarSesionesLista(); }
+  if (modoIngreso === 'uso') cargarUso();
 }
 g('modo-libre').addEventListener('click', () => { modoIngreso = 'libre'; aplicarModoIngreso(); });
 g('modo-sesion').addEventListener('click', () => { modoIngreso = 'sesion'; aplicarModoIngreso(); });
+g('modo-uso').addEventListener('click', () => { modoIngreso = 'uso'; aplicarModoIngreso(); g('uso-buscar').focus(); });
+
+// ===== REGISTRAR USO: buscar sobras y marcarlas como utilizadas o reservadas (o liberarlas) =====
+let usoLista = []; // sobras no utilizadas
+const USO_MAX = 50; // filas que se muestran a la vez
+async function cargarUso() {
+  if (!(window.MATERIALES || []).length) window.MATERIALES = await API.materiales();
+  const sel = g('uso-material'), actual = sel.value;
+  sel.innerHTML = '<option value="">Todos</option>';
+  window.MATERIALES.forEach((m) => {
+    const o = document.createElement('option'); o.value = m.id; o.textContent = m.nombre;
+    if (String(m.id) === actual) o.selected = true;
+    sel.appendChild(o);
+  });
+  usoLista = (await API.listar()).filter((s) => s.estado !== 'utilizada');
+  renderUso();
+}
+// Cada palabra debe aparecer en código, material, color, medida o ubicación; "600x400" busca esa medida (en cualquier orden).
+function usoCoincide(s, q) {
+  if (!q) return true;
+  const L = Math.round(s.largo), A = Math.round(s.ancho);
+  const med = q.replace(/\s+/g, '').match(/^(\d+)[x×*](\d+)$/i);
+  if (med) { const a = +med[1], b = +med[2]; return (L === a && A === b) || (L === b && A === a); }
+  const texto = [s.codigo, s.material_nombre, s.color, L + 'x' + A, s.ubicacion || ''].join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).every((t) => texto.includes(t));
+}
+function renderUso() {
+  const q = g('uso-buscar').value.trim(), mat = g('uso-material').value, est = g('uso-estado').value;
+  const lista = usoLista.filter((s) => (!mat || String(s.material_id) === mat) && (!est || s.estado === est) && usoCoincide(s, q));
+  const tb = g('uso-lista'); tb.textContent = '';
+  if (!lista.length) {
+    tb.innerHTML = '<tr><td colspan="6" class="muted">' + (q ? 'Ninguna sobra coincide con la búsqueda.' : 'No hay sobras.') + '</td></tr>';
+    g('uso-pie').textContent = ''; return;
+  }
+  lista.slice(0, USO_MAX).forEach((s) => tb.appendChild(filaUso(s)));
+  g('uso-pie').textContent = lista.length > USO_MAX
+    ? 'Mostrando ' + USO_MAX + ' de ' + lista.length + ': escribe más para afinar la búsqueda.' : lista.length + ' sobra(s).';
+}
+function filaUso(s) {
+  const td = (txt, cls) => { const c = document.createElement('td'); if (cls) c.className = cls; if (txt != null) c.textContent = txt; return c; };
+  const ref = s.por_refilar ? ' (útil ' + Math.round(s.largo_util) + '×' + Math.round(s.ancho_util) + ')' : '';
+  const tdE = td(); const b = document.createElement('span'); b.className = 'badge ' + s.estado; b.textContent = s.estado; tdE.appendChild(b);
+  // Piezas: si hay varias iguales, se elige cuántas cambian de estado.
+  const tdC = td();
+  let cant = null;
+  if (s.cantidad > 1) {
+    cant = document.createElement('input'); cant.type = 'number'; cant.min = '1'; cant.max = String(s.cantidad); cant.value = '1';
+    cant.className = 'uso-cant'; cant.setAttribute('aria-label', 'Piezas de ' + s.codigo);
+    tdC.append(cant, document.createTextNode(' de ' + s.cantidad));
+  } else tdC.textContent = '1';
+  const tdB = td(null, 'uso-acciones');
+  const boton = (txt, cls, estado) => {
+    const x = document.createElement('button'); x.type = 'button'; x.className = 'mini' + (cls ? ' ' + cls : ''); x.textContent = txt;
+    x.addEventListener('click', () => usoCambiar(s, estado, cant));
+    return x;
+  };
+  if (s.estado === 'reservada') tdB.appendChild(boton('Liberar', 'ghost', 'disponible'));
+  else if (s.estado === 'disponible') tdB.appendChild(boton('Reservar', 'ghost', 'reservada'));
+  tdB.appendChild(boton('✓ Utilizada', '', 'utilizada'));
+  const tr = document.createElement('tr');
+  tr.append(td(s.codigo, 'uso-cod'), td(Math.round(s.largo) + '×' + Math.round(s.ancho) + ref), td(s.material_nombre), tdE, tdC, tdB);
+  return tr;
+}
+const USO_TXT = { utilizada: 'utilizada', reservada: 'reservada', disponible: 'liberada (disponible)' };
+async function usoCambiar(s, estado, cant) {
+  let n = s.cantidad;
+  if (cant) {
+    n = parseInt(cant.value, 10);
+    if (!(n >= 1 && n <= s.cantidad)) { toast('Elige entre 1 y ' + s.cantidad + ' piezas'); return; }
+  }
+  const desc = s.codigo + ' (' + Math.round(s.largo) + '×' + Math.round(s.ancho) + (s.cantidad > 1 ? ', ' + n + ' de ' + s.cantidad + ' piezas' : '') + ')';
+  if (estado === 'utilizada' && !confirm('¿Marcar ' + desc + ' como utilizada? Dejará de estar disponible para los cortes (se puede reactivar en Inventario → Utilizadas).')) return;
+  const r = await API.usoSobra(s.id, estado, n);
+  if (!r || r.error) { toast('Error: ' + ((r && r.error) || 'sin respuesta del servidor')); return; }
+  toast(desc + ' → ' + USO_TXT[estado] + ' ✓');
+  await cargarUso();
+  cargarInv(false);
+}
+g('uso-buscar').addEventListener('input', renderUso);
+['uso-material', 'uso-estado'].forEach((id) => g(id).addEventListener('change', renderUso));
 
 function mostrarSesionesLista() {
   g('sesion-sin').classList.remove('hide');

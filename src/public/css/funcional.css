@@ -380,3 +380,13 @@ tr.pro-fila-total td { font-weight: 700; border-top: 1px solid var(--line, #2a2f
 .pro-aj-qc-acciones > button { flex: 0 0 auto; }
 .pro-qc-n { color: var(--muted, #9aa3b2); font-family: var(--mono, monospace); font-size: 12px; min-width: 18px; }
 .pro-qc-incluye { margin: 0 0 6px; }
+/* Inventario → Sobras: modo "Registrar uso" (panel a todo el ancho) */
+#sob-grid.grid-uno { grid-template-columns: 1fr; }
+.sob-nota-util { margin: 6px 0 0; }
+.uso-filtros { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; margin-bottom: 10px; }
+.uso-filtros > div { flex: 0 1 220px; }
+.uso-filtros > .uso-buscar { flex: 1 1 320px; }
+.uso-cod { font-family: var(--mono, monospace); font-weight: 600; white-space: nowrap; }
+.uso-cant { width: 64px !important; padding: 5px 6px !important; font-size: 14px !important; }
+.uso-acciones { white-space: nowrap; text-align: right; }
+.uso-acciones button + button { margin-left: 6px; }

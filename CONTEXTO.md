@@ -58,7 +58,7 @@ sobras/
 │       │        cotizacion-imprimir.js (botón Imprimir de la cotización)
 │       └── css/ style.css (tema, DEL USUARIO — NO TOCAR) · funcional.css (estilos de Claude)
 │                orden-imprimir.css (impresión, tema claro) · cotizacion.css (cotización A4) · etiquetas.css · print.css
-├── db/  init.sql + migrations/ (001–026, idempotentes; correr con scripts/migrar.sh)
+├── db/  init.sql + migrations/ (001–027, idempotentes; correr con scripts/migrar.sh)
 ├── scripts/  hash-password.js · migrar.sh
 ├── extras/   archivos personales sueltos (ignorado por git)
 ├── docker-compose.yml (producción) · docker-compose.dev.yml (dev local)
@@ -68,7 +68,9 @@ sobras/
 
 ## 🧠 Lógica de negocio (resumen)
 
-- **Sobras:** medida bruta + refilado por 4 lados → `largo_util`/`ancho_util`. Código `S`+2 letras color+ID (SPA0001). Costo = área × precio/m². Estados: disponible → reservada (al guardar orden) → utilizada (al confirmar) / disponible (al cancelar).
+- **Sobras:** medida bruta + refilado por 4 lados → `largo_util`/`ancho_util`. Código `S`+2 letras color+ID (SPA0001). Costo = área × precio/m². Estados: disponible → reservada (al guardar orden) → utilizada (al confirmar) / disponible (al cancelar). La lista de Inventario → Sobras (escritorio y móvil) NO muestra las utilizadas (tienen su subpestaña Utilizadas).
+  - **Registrar uso** (3er modo junto a Ingreso libre / Sesión de ingreso): buscar sobras por código, color, material o medida ("600x400" en cualquier orden) y marcarlas como utilizadas (pide confirmación), reservarlas o liberarlas. `POST /api/sobras/:id/uso` {estado, cantidad}: si la sobra tiene varias piezas y se cambia solo una parte, se separa en una fila nueva (nuevo código) con esa cantidad y el nuevo estado.
+  - Migración 027: quita la restricción vieja `chk_estado` (de la 002, solo disponible/bloqueada) que la 016 nunca eliminó; la validación queda en `sobras_estado_check`.
 - **Tableros:** mismos estados que las sobras (migración 019). Reservada al guardar orden → utilizada al confirmar / disponible al cancelar. Los optimizadores solo usan tableros `disponible`.
 - **Materiales:** si tienen veta, las piezas no rotan.
 - **Muebles:** despiece con 4 cantos por pieza (filo + mm); `cortePieza()` resta cantos para la medida real. Importación Polyboard por posición de columnas. Foto PNG en `public/img/muebles/` (volumen Docker).

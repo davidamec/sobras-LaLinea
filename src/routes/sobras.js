@@ -132,6 +132,45 @@ router.patch('/:id', async (req, res) => {
   res.json(enriquecer(rows[0], await materialDe(rows[0].material_id)));
 });
 
+// Registrar uso: cambia el estado de una sobra (reservar, marcar utilizada o liberar).
+// Si la sobra tiene cantidad > 1 y se indica una cantidad menor, se separa: la fila original queda con
+// el resto y se crea una fila nueva (mismo material, medidas y datos) con esa cantidad y el nuevo estado.
+const usoSchema = z.object({
+  estado: z.enum(['disponible', 'reservada', 'utilizada']),
+  cantidad: z.coerce.number().int().positive().optional(),
+});
+router.post('/:id/uso', async (req, res) => {
+  const p = usoSchema.safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'Datos inválidos' });
+  const client = await db.pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query('SELECT * FROM sobras WHERE id=$1 FOR UPDATE', [req.params.id]);
+    const s = rows[0];
+    if (!s) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'Sobra no encontrada' }); }
+    const n = Math.min(p.data.cantidad || s.cantidad, s.cantidad);
+    let fila;
+    if (n >= s.cantidad) {
+      ({ rows: [fila] } = await client.query('UPDATE sobras SET estado=$1 WHERE id=$2 RETURNING *', [p.data.estado, s.id]));
+    } else {
+      await client.query('UPDATE sobras SET cantidad = cantidad - $1 WHERE id=$2', [n, s.id]);
+      ({ rows: [fila] } = await client.query(
+        `INSERT INTO sobras (material_id,color,grosor,largo,ancho,cantidad,estado,motivo,por_refilar,
+           refilar_izq,refilar_der,refilar_sup,refilar_inf,nota_estado,ubicacion,notas,sesion_id)
+         SELECT material_id,color,grosor,largo,ancho,$1,$2,motivo,por_refilar,
+           refilar_izq,refilar_der,refilar_sup,refilar_inf,nota_estado,ubicacion,notas,sesion_id
+           FROM sobras WHERE id=$3 RETURNING *`, [n, p.data.estado, s.id]));
+    }
+    await client.query('COMMIT');
+    res.json({ ...enriquecer(fila, await materialDe(fila.material_id)), separada: n < s.cantidad });
+  } catch (e) {
+    await client.query('ROLLBACK');
+    res.status(500).json({ error: 'No se pudo cambiar el estado: ' + e.message });
+  } finally {
+    client.release();
+  }
+});
+
 router.delete('/:id', async (req, res) => {
   const { rowCount } = await db.query('DELETE FROM sobras WHERE id=$1', [req.params.id]);
   if (!rowCount) return res.status(404).json({ error: 'Sobra no encontrada' });
