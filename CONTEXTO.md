@@ -1,7 +1,7 @@
 # CONTEXTO.md — Proyecto Sobras (La Línea)
 
 > Archivo único de contexto: qué es, cómo funciona, cómo se despliega.
-> Actualizado: 2026-10-04 (Proyectos: varios muebles, ganancia, precio final, cotizaciones y control de calidad del despiece).
+> Actualizado: 2026-10-14 (vista móvil ampliada: ingreso por sesión, registrar uso, tableros, órdenes, resumen y proyectos).
 
 ## 🪚 ¿Qué es?
 
@@ -12,7 +12,7 @@ Optimizador de cortes de melamina 2D guillotine. El usuario registra sobras (ret
 - **Backend:** Node.js 20 + Express (puerto 3600)
 - **DB:** PostgreSQL (contenedor compartido `servicios-postgres-n8n-1`, base `sobras`, usuario `n8n`)
 - **Motor de corte:** `src/rectpack-engine.js` — JS puro, Best-Fit + MaxRects guillotine (reemplazó a opcut/Python; el Dockerfile ya no instala Python)
-- **Frontend:** HTML/CSS/JS vanilla; vistas móvil y escritorio separadas; PWA (service worker RED-primero desde v2)
+- **Frontend:** HTML/CSS/JS vanilla; vistas móvil y escritorio separadas (`/` elige por user-agent; `/?vista=escritorio` o `/?vista=movil` fuerzan una); PWA (service worker RED-primero desde v2)
 - **Seguridad:** helmet + CSP + rate-limit + zod + bcrypt + express-session
 - **Editor de texto de cotizaciones:** Quill 2 (BSD-3), servido desde `node_modules` en `/vendor/quill` (la CSP solo permite 'self'); el HTML se limpia con `sanitize-html` (MIT) antes de guardarlo
 - **Deploy:** Docker Compose → Nginx → `https://sobras.electrodrone.net` (interno :3600)
@@ -53,8 +53,8 @@ sobras/
 │   └── public/
 │       ├── desktop.html / mobile.html / login.html
 │       ├── sw.js              service worker (CACHE 'sobras-v2', red primero)
-│       ├── js/  common.js (API client + dibujarPlan SVG) · desktop.js · desktop-colores.js · desktop-proyectos.js
-│       │        mobile.js · etiquetas-print.js · orden-imprimir.js (solo dibuja SVGs; el HTML lo genera el servidor)
+│       ├── js/  common.js (API client + dibujarPlan SVG + funciones compartidas escritorio/móvil) · desktop.js · desktop-colores.js · desktop-proyectos.js
+│       │        mobile.js (vista del taller) · etiquetas-print.js · orden-imprimir.js (solo dibuja SVGs; el HTML lo genera el servidor)
 │       │        cotizacion-imprimir.js (botón Imprimir de la cotización)
 │       └── css/ style.css (tema, DEL USUARIO — NO TOCAR) · funcional.css (estilos de Claude)
 │                orden-imprimir.css (impresión, tema claro) · cotizacion.css (cotización A4) · etiquetas.css · print.css
@@ -71,12 +71,14 @@ sobras/
 - **Sobras:** medida bruta + refilado por 4 lados → `largo_util`/`ancho_util`. Código `S`+2 letras color+ID (SPA0001). Costo = área × precio/m². Estados: disponible → reservada (al guardar orden) → utilizada (al confirmar) / disponible (al cancelar). La lista de Inventario → Sobras (escritorio y móvil) NO muestra las utilizadas (tienen su subpestaña Utilizadas).
   - **Registrar uso** (3er modo junto a Ingreso libre / Sesión de ingreso): buscar sobras por código, color, material o medida ("600x400" en cualquier orden) y marcarlas como utilizadas (pide confirmación), reservarlas o liberarlas. `POST /api/sobras/:id/uso` {estado, cantidad}: si la sobra tiene varias piezas y se cambia solo una parte, se separa en una fila nueva (nuevo código) con esa cantidad y el nuevo estado.
   - Migración 027: quita la restricción vieja `chk_estado` (de la 002, solo disponible/bloqueada) que la 016 nunca eliminó; la validación queda en `sobras_estado_check`.
-- **Tableros:** mismos estados que las sobras (migración 019). Reservada al guardar orden → utilizada al confirmar / disponible al cancelar. Los optimizadores solo usan tableros `disponible`.
+- **Tableros:** mismos estados que las sobras (migración 019). Reservada al guardar orden → utilizada al confirmar / disponible al cancelar. Los optimizadores solo usan tableros `disponible`. Inventario → Costos/Área (y el Resumen del móvil) NO suman sobras ni tableros utilizados.
 - **Materiales:** si tienen veta, las piezas no rotan.
 - **Muebles:** despiece con 4 cantos por pieza (filo + mm); `cortePieza()` resta cantos para la medida real. Importación Polyboard por posición de columnas. Foto PNG en `public/img/muebles/` (volumen Docker).
 - **Paramétricos:** piezas con fórmulas (`Fondo+15`, `Ancho/2-3`) evaluadas server-side en `/api/parametricos/:id/evaluar`.
 - **Optimización:** grupos por material → `rectpack-engine.optimizar(sobras, piezas, kerf, estrategia)`. Sobras/tableros con `cantidad` ×N se expanden en copias `id#1`, `id#2`… (cada copia es una hoja); el resto del sistema las mapea al id real. Estrategias: compacto (gastar chicas), expandido (preservar chicas), mixto. Luego `secuenciaPlan()` reconstruye cortes RIP-FIRST con cotas, avisos de seguridad y qué pieza libera cada corte (`c.piezas`).
-- **Órdenes:** normal (`datos.plan`) o multi-color (`datos.multi_color:true, datos.planes[]`). Cada plan lleva `sobras_ids` y `tableros_ids` por separado (según `plan.modo`). Órdenes creadas ANTES de la migración 019 guardaban IDs de tableros dentro de `sobras_ids` → cancelarlas y regenerarlas. La vista imprimible (`GET /api/ordenes/:id/imprimir`) la genera el SERVIDOR: sobras a usar → checklist de piezas por mueble con foto y casillas → planos SVG (dibujados por el cliente con `dibujarPlan(plan, div, {light:true})`) → restos. Confirmar/cancelar solo toca las sobras/tableros de ESA orden. El modal de confirmar (`mostrarChecklist` en desktop.js) soporta `datos.plan` y `datos.planes` y envía sobras y tableros por separado.
+- **Órdenes:** normal (`datos.plan`) o multi-color (`datos.multi_color:true, datos.planes[]`). Cada plan lleva `sobras_ids` y `tableros_ids` por separado (según `plan.modo`). Órdenes creadas ANTES de la migración 019 guardaban IDs de tableros dentro de `sobras_ids` → cancelarlas y regenerarlas. La vista imprimible (`GET /api/ordenes/:id/imprimir`) la genera el SERVIDOR: sobras a usar → checklist de piezas por mueble con foto y casillas → planos SVG (dibujados por el cliente con `dibujarPlan(plan, div, {light:true})`) → restos. Confirmar/cancelar solo toca las sobras/tableros de ESA orden. El modal de confirmar (`mostrarChecklist(ordenId, alConfirmar)` en common.js, lo usan escritorio y móvil) soporta `datos.plan` y `datos.planes` y envía sobras y tableros por separado.
+- **Vista móvil (mobile.html + mobile.js, `<body class="movil">`):** barra inferior con 5 secciones. **Ingreso** = Ingreso libre o Sesión de ingreso (lista de sesiones, nueva/abrir/reabrir/borrar, contador de etiquetas y hojas, tablas de la sesión con editar/borrar, imprimir etiquetas, cerrar); el toast dice el código creado (SPA0012). **Uso** = Registrar uso (mismo buscador y endpoint que escritorio). **Sobras** = Inventario (sin utilizadas; buscar, filtrar, editar, borrar con confirmación, etiquetas de las últimas, "Mostrar más" de 30 en 30) y Utilizadas (reactivar). **Tableros** = registrar (con "medida completa"), editar, borrar, buscar; por defecto sin utilizados. **Más** = Órdenes de corte (ver vista imprimible, confirmar corte con el modal compartido, cancelar; se CREAN solo en escritorio), Resumen del inventario por material (valor y m²) y Proyectos (solo consulta + cotización; si no tiene número se asigna, igual que al imprimir en escritorio). Editar una sobra abre el formulario de Ingreso aparte y al guardar vuelve a donde estaba. Recuerda en `localStorage` (claves `sobras-m-*`) la sección, el modo, la sesión abierta y el último material. Un 401 de la API lleva al login. Optimización, muebles, materiales, marcas y la edición de proyectos quedan en escritorio: la sección Más tiene "Abrir versión de escritorio" y el escritorio muestra "📱 Móvil" en pantallas táctiles o angostas para volver.
+  - **Compartido en common.js** (no duplicar): `usoCoincide(s, q)` (buscador de Registrar uso, también para tableros), `registrarUso(s, estado, n)` (confirmación + `API.usoSobra` + toast), `mostrarChecklist(ordenId, alConfirmar)`, `API.sobra(id)`.
 - **Proyectos (pestaña Proyectos, solo escritorio, migraciones 020–026):** costo, ganancia e IVA de cada trabajo; NO toca el inventario. Subpestañas: Proyectos · Clientes · Herrajes · Eléctricos · ⚙️ Ajustes. Es la vista INTERNA (costos y ganancia); lo que ve el cliente es la cotización (pestaña 📄 Cotización del proyecto).
   - **Varios muebles por proyecto** (`proyecto_muebles`, migración 022): en el editor son pestañas tipo hojas de Excel (📊 Resumen · un mueble por pestaña · + Mueble; duplicar/quitar mueble). **Por mueble:** Polyboard, herrajes, eléctricos, estructuras, días de construcción (mínimo 0.5 POR MUEBLE) e instalación, transporte. **Global del proyecto:** cliente, % de ganancia por rubro, IVA y tarifa. Las líneas (`proyecto_items`) tienen `mueble_id`. Totales del proyecto = suma de los de sus muebles (`costos.sumarTotales`). Al duplicar un mueble, sus líneas viajan con `copia_de` para conservar el precio congelado. Las columnas de costo que quedaron en `proyectos` (costo_polyboard, dias_*, transporte, *_con_iva) están OBSOLETAS (la 022 las copió a un primer mueble).
   - **Costo de cada mueble (todo SIN IVA**: el IVA de compras vuelve como crédito tributario**)** = **Polyboard** (tableros+cantos, un solo valor; viene CON IVA → ÷ (1+IVA), casilla `polyboard_con_iva`) + **herrajes** + **accesorios eléctricos** (catálogo de precios de referencia, guardados sin IVA; al cargar se puede escribir el precio de factura con IVA y se divide) + **estructuras metálicas** (líneas libres; casilla `estructuras_con_iva`) + **mano de obra** construcción e instalación (días × tarifa; pasos de 0.5, construcción mínimo 0.5, instalación puede ser 0) + **transporte**. Quitar IVA es ÷ 1.15, NO × 0.85.
@@ -93,7 +95,7 @@ sobras/
 
 ## ⚠️ Reglas de trabajo
 
-- **NO tocar `src/public/css/style.css`** (tema del usuario). Estilos nuevos van en `funcional.css`.
+- **NO tocar `src/public/css/style.css`** (tema del usuario). Estilos nuevos van en `funcional.css` (los del móvil con prefijo `m-` o bajo `.movil`).
 - No inventar funciones de API: verificar contra `common.js` (ej: `API.parametricos()`, `API.patchSobra()`).
 - Cambios de esquema: nueva migración `db/migrations/NNN_*.sql` idempotente.
 - No borrar historial de git (nada de force push).

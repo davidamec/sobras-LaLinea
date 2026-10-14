@@ -390,3 +390,59 @@ tr.pro-fila-total td { font-weight: 700; border-top: 1px solid var(--line, #2a2f
 .uso-cant { width: 64px !important; padding: 5px 6px !important; font-size: 14px !important; }
 .uso-acciones { white-space: nowrap; text-align: right; }
 .uso-acciones button + button { margin-left: 6px; }
+
+/* ==== Vista móvil (mobile.html, <body class="movil">) ==== */
+/* El aviso (toast) invisible no debe tapar los toques de lo que queda debajo. */
+.toast { pointer-events: none; }
+/* Al enfocar un campo o ir a un elemento, dejar libre el encabezado fijo y la barra inferior. */
+html:has(> body.movil) { scroll-padding-top: 72px; scroll-padding-bottom: 96px; }
+.movil .wrap { padding: 14px 12px 100px; }
+.movil .card { padding: 14px 14px 16px; margin-bottom: 14px; }
+/* Barra inferior: 5 botones con el icono arriba del texto */
+.movil .bottomnav { gap: 4px; padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); }
+.movil .bottomnav button { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0; padding: 6px 2px; font-size: 11.5px; }
+.movil .bottomnav .m-ico { font-size: 19px; line-height: 1.15; }
+/* Selector de modo / sub-sección (Ingreso libre · Sesión, Inventario · Utilizadas, …) */
+.m-seg { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--card-2, #1d231e);
+  border: 1px solid var(--line, #2a322c); border-radius: var(--radius, 11px); }
+.m-seg button { flex: 1; min-width: 0; background: transparent; color: var(--muted, #95a39a); box-shadow: none;
+  padding: 9px 6px; font-size: 14px; font-weight: 600; }
+.m-seg button:hover { background: rgba(255, 255, 255, .03); }
+.m-seg button.active { background: var(--accent-soft, rgba(54,200,120,.13)); color: var(--accent, #36c878); }
+.m-ancho { width: 100%; }
+.movil #t-nuevo { margin-bottom: 14px; }
+a.m-boton { display: block; text-align: center; text-decoration: none; padding: 12px 16px; border-radius: var(--r-sm, 8px);
+  border: 1px solid var(--accent-line, rgba(54,200,120,.32)); color: var(--accent, #36c878); font-weight: 600; }
+a.m-boton:hover { background: var(--accent-soft, rgba(54,200,120,.13)); }
+.movil input[type=search] { -webkit-appearance: none; appearance: none; }
+/* Listas en tarjetas: medida, código, estado y acciones */
+.m-lista { margin-top: 8px; }
+.m-item { padding: 12px 0; border-bottom: 1px solid var(--line-soft, #222a24); }
+.m-item:last-child { border-bottom: 0; }
+.m-fila { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.m-fila > :first-child { min-width: 0; overflow-wrap: anywhere; }
+.m-fila > :last-child { flex: 0 0 auto; }
+.m-med { font-weight: 700; font-family: var(--mono, monospace); font-variant-numeric: tabular-nums; }
+.m-cod { font-family: var(--mono, monospace); font-weight: 700; }
+.m-meta { font-size: 12.5px; color: var(--muted, #95a39a); margin-top: 2px; overflow-wrap: anywhere; }
+.m-acciones { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; margin-top: 8px; }
+.m-piezas { margin-right: auto; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted, #95a39a); }
+.m-etiq { display: flex; gap: 8px; align-items: center; margin-top: 10px; }
+.m-etiq input { width: 76px; flex: 0 0 auto; }
+.m-etiq button { flex: 1; }
+.movil #sesion-contador { margin-top: 0; }
+.movil .sob-nota-util { margin: 8px 0 0; font-size: 12px; }
+/* Confirmar corte (modal) en pantalla angosta: casillas grandes y botones a todo el ancho */
+.movil .modal-box { width: calc(100% - 24px); padding: 16px; }
+.movil .modal-box .modal-scroll { max-height: 55vh; }
+.movil .modal-box .modal-acciones button { flex: 1; }
+.movil .modal-box label.fila-chk { padding: 8px 0; font-size: 14px; color: var(--ink, #e9ede9); }
+.movil .modal-box label.fila-chk input { width: 20px; height: 20px; flex: 0 0 auto; }
+/* Estado "utilizada" (el tema solo define disponible/reservada/bloqueada) */
+.badge.utilizada { background: rgba(149, 163, 154, .12); color: var(--muted, #95a39a); border-color: var(--line, #2a322c); }
+
+/* Encabezado de escritorio: botón "📱 Móvil" solo en pantallas táctiles o angostas (para volver a la vista móvil) */
+.hdr-acc { display: flex; gap: 8px; align-items: center; }
+#ir-movil { display: none; }
+@media (pointer: coarse), (max-width: 900px) { #ir-movil { display: inline-block; } }
+@media (max-width: 600px) { header .sub { display: none; } }

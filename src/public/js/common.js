@@ -55,6 +55,7 @@ window.API = {
     return r.json();
   },
   async borrar(id) { return fetch('/api/sobras/' + id, { method: 'DELETE' }); },
+  async sobra(id) { const r = await fetch('/api/sobras/' + id); return r.json(); },
   // Registrar uso: estado 'utilizada' | 'reservada' | 'disponible'; cantidad = piezas (si la sobra tiene varias).
   async usoSobra(id, estado, cantidad) {
     const r = await fetch('/api/sobras/' + id + '/uso', { method: 'POST',
@@ -405,6 +406,88 @@ window.validarSobra = function (s) {
   if (!s.material_id) return 'Elige un material';
   if (!(s.largo > 0) || !(s.ancho > 0)) return 'Largo y ancho deben ser mayores a 0';
   return null;
+};
+
+// ===== Registrar uso (compartido escritorio/móvil) =====
+// Búsqueda de sobras (y tableros): cada palabra debe aparecer en código, material, color, medida o
+// ubicación; "600x400" busca esa medida (en cualquier orden).
+window.usoCoincide = function (s, q) {
+  if (!q) return true;
+  const L = Math.round(s.largo), A = Math.round(s.ancho);
+  const med = q.replace(/\s+/g, '').match(/^(\d+)[x×*](\d+)$/i);
+  if (med) { const a = +med[1], b = +med[2]; return (L === a && A === b) || (L === b && A === a); }
+  const texto = [s.codigo, s.material_nombre, s.color, L + 'x' + A, s.ubicacion || ''].join(' ').toLowerCase();
+  return q.toLowerCase().split(/\s+/).every((t) => texto.includes(t));
+};
+// Cambia el estado de n piezas de la sobra s ('utilizada' pide confirmación) y avisa con un toast.
+// Devuelve true si se cambió.
+window.registrarUso = async function (s, estado, n) {
+  const desc = s.codigo + ' (' + Math.round(s.largo) + '×' + Math.round(s.ancho) +
+    (s.cantidad > 1 ? ', ' + n + ' de ' + s.cantidad + ' piezas' : '') + ')';
+  if (estado === 'utilizada' && !confirm('¿Marcar ' + desc + ' como utilizada? Dejará de estar disponible para los cortes ' +
+    '(se puede reactivar en la lista de Utilizadas).')) return false;
+  const r = await API.usoSobra(s.id, estado, n);
+  if (!r || r.error) { toast('Error: ' + ((r && r.error) || 'sin respuesta del servidor')); return false; }
+  const txt = { utilizada: 'utilizada', reservada: 'reservada', disponible: 'liberada (disponible)' }[estado];
+  toast(desc + ' → ' + txt + ' ✓');
+  return true;
+};
+
+// ===== Confirmar una orden de corte (compartido escritorio/móvil) =====
+// Modal con las sobras/tableros de la orden (normal: datos.plan; multi-color: datos.planes[]): se marcan
+// las que SÍ se usaron y pasan a utilizadas. alConfirmar() se llama después de confirmar.
+window.mostrarChecklist = async function (ordenId, alConfirmar) {
+  const orden = await API.orden(ordenId);
+  if (!orden || orden.error) { toast('Orden no encontrada'); return; }
+  const datos = orden.datos;
+  let planes = [];
+  if (datos && datos.multi_color && datos.planes) planes = datos.planes.map((pl) => ({ plan: pl.plan, color: pl.color || '' }));
+  else if (datos && datos.plan) planes = [{ plan: datos.plan, color: '' }];
+  planes = planes.filter((p) => p.plan && p.plan.sobras_usadas);
+  if (!planes.length) { toast('Datos incompletos'); return; }
+
+  const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  const lista = el('div', 'modal-scroll');
+  planes.forEach((p) => {
+    const esTableros = p.plan.modo === 'tableros';
+    const info = p.plan.sobras_info || {};
+    if (p.color) { const d = el('div', 'muted'); d.style.margin = '6px 0 2px'; d.appendChild(el('b', null, '🎨 ' + p.color)); lista.appendChild(d); }
+    p.plan.sobras_usadas.forEach((su) => {
+      const chk = el('input', 'chk-sobra'); chk.type = 'checkbox'; chk.checked = true;
+      chk.dataset.tipo = esTableros ? 'tablero' : 'sobra';
+      chk.value = parseInt(String(su.sobra_id).replace(/^S/, ''), 10);
+      const lab = el('label', 'fila-chk');
+      lab.append(chk, esTableros ? '🪵 ' : '', el('b', null, String((info[su.sobra_id] || {}).codigo || su.sobra_id)),
+        ' — ' + Math.round(su.largo || 0) + ' × ' + Math.round(su.ancho || 0) + ' mm');
+      lista.appendChild(lab);
+    });
+  });
+  const ayuda = el('p', 'muted'); ayuda.style.marginBottom = '10px';
+  ayuda.append('Marca las sobras/tableros que ', el('b', null, 'sí'), ' se usaron en este corte:');
+  const ok = el('button', null, 'Confirmar corte realizado'); ok.type = 'button'; ok.id = 'btn-confirmar-corte';
+  const no = el('button', 'ghost', 'Cancelar'); no.type = 'button'; no.id = 'btn-cancelar-chk';
+  const acciones = el('div', 'modal-acciones'); acciones.append(ok, no);
+  const modal = el('div', 'modal-box');
+  modal.append(el('h3', null, '✅ Confirmar corte — Orden N°' + ordenId), ayuda, lista, acciones);
+  const overlay = el('div', 'modal-overlay'); overlay.appendChild(modal);
+  document.body.appendChild(overlay);
+
+  ok.addEventListener('click', async () => {
+    const checks = [...lista.querySelectorAll('.chk-sobra:checked')];
+    if (!checks.length) { toast('Debes marcar al menos una sobra o tablero'); return; }
+    const sobrasConf = checks.filter((c) => c.dataset.tipo !== 'tablero').map((c) => parseInt(c.value, 10));
+    const tablerosConf = checks.filter((c) => c.dataset.tipo === 'tablero').map((c) => parseInt(c.value, 10));
+    const r = await API.confirmarOrden(ordenId, sobrasConf, tablerosConf);
+    if (r && r.ok) {
+      toast('Corte confirmado ✓');
+      overlay.remove();
+      if (alConfirmar) alConfirmar();
+    } else {
+      toast((r && r.error) || 'Error al confirmar');
+    }
+  });
+  no.addEventListener('click', () => overlay.remove());
+  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
 };
 
 // Abrevia el nombre del filo (última palabra, máx 6 letras): "PVC Plomo" -> "Plomo".

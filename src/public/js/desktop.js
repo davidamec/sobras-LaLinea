@@ -1617,9 +1617,10 @@ const PALETA_COS = ['#60a5fa', '#34d399', '#f59e0b', '#f87171', '#a78bfa', '#22d
 const COLOR_OTROS = '#94a3b8';
 
 async function cargarCostos() {
-  const [sobrasRaw, tableros] = await Promise.all([API.listar(), API.tableros()]);
-  // Excluir sobras utilizadas (ya fueron consumidas en cortes)
+  const [sobrasRaw, tablerosTodos] = await Promise.all([API.listar(), API.tableros()]);
+  // Excluir sobras y tableros utilizados (ya fueron consumidos en cortes)
   const sobras = sobrasRaw.filter((s) => s.estado !== 'utilizada');
+  const tableros = tablerosTodos.filter((t) => t.estado !== 'utilizada');
   const map = {};
   const acc = (id, nombre, campo, costo, piezas) => {
     if (!map[id]) map[id] = { id, nombre, sob: 0, sobN: 0, tab: 0, tabN: 0 };
@@ -1719,9 +1720,10 @@ function dibujarPastel(cont, leyenda, datos) {
 // ===== ÁREA (resumen de m² por material) =====
 
 async function cargarArea() {
-  const [sobrasRaw, tableros] = await Promise.all([API.listar(), API.tableros()]);
-  // Excluir sobras utilizadas (ya fueron consumidas en cortes)
+  const [sobrasRaw, tablerosTodos] = await Promise.all([API.listar(), API.tableros()]);
+  // Excluir sobras y tableros utilizados (ya fueron consumidos en cortes)
   const sobras = sobrasRaw.filter((s) => s.estado !== 'utilizada');
+  const tableros = tablerosTodos.filter((t) => t.estado !== 'utilizada');
   const map = {};
   const acc = (id, nombre, campo, area, cant) => {
     if (!map[id]) map[id] = { id, nombre, sob: 0, sobC: 0, tab: 0, tabC: 0 };
@@ -1864,15 +1866,7 @@ async function cargarUso() {
   usoLista = (await API.listar()).filter((s) => s.estado !== 'utilizada');
   renderUso();
 }
-// Cada palabra debe aparecer en código, material, color, medida o ubicación; "600x400" busca esa medida (en cualquier orden).
-function usoCoincide(s, q) {
-  if (!q) return true;
-  const L = Math.round(s.largo), A = Math.round(s.ancho);
-  const med = q.replace(/\s+/g, '').match(/^(\d+)[x×*](\d+)$/i);
-  if (med) { const a = +med[1], b = +med[2]; return (L === a && A === b) || (L === b && A === a); }
-  const texto = [s.codigo, s.material_nombre, s.color, L + 'x' + A, s.ubicacion || ''].join(' ').toLowerCase();
-  return q.toLowerCase().split(/\s+/).every((t) => texto.includes(t));
-}
+// usoCoincide(s, q) y registrarUso(s, estado, n) viven en common.js (los usa también el móvil).
 function renderUso() {
   const q = g('uso-buscar').value.trim(), mat = g('uso-material').value, est = g('uso-estado').value;
   const lista = usoLista.filter((s) => (!mat || String(s.material_id) === mat) && (!est || s.estado === est) && usoCoincide(s, q));
@@ -1910,18 +1904,13 @@ function filaUso(s) {
   tr.append(td(s.codigo, 'uso-cod'), td(Math.round(s.largo) + '×' + Math.round(s.ancho) + ref), td(s.material_nombre), tdE, tdC, tdB);
   return tr;
 }
-const USO_TXT = { utilizada: 'utilizada', reservada: 'reservada', disponible: 'liberada (disponible)' };
 async function usoCambiar(s, estado, cant) {
   let n = s.cantidad;
   if (cant) {
     n = parseInt(cant.value, 10);
     if (!(n >= 1 && n <= s.cantidad)) { toast('Elige entre 1 y ' + s.cantidad + ' piezas'); return; }
   }
-  const desc = s.codigo + ' (' + Math.round(s.largo) + '×' + Math.round(s.ancho) + (s.cantidad > 1 ? ', ' + n + ' de ' + s.cantidad + ' piezas' : '') + ')';
-  if (estado === 'utilizada' && !confirm('¿Marcar ' + desc + ' como utilizada? Dejará de estar disponible para los cortes (se puede reactivar en Inventario → Utilizadas).')) return;
-  const r = await API.usoSobra(s.id, estado, n);
-  if (!r || r.error) { toast('Error: ' + ((r && r.error) || 'sin respuesta del servidor')); return; }
-  toast(desc + ' → ' + USO_TXT[estado] + ' ✓');
+  if (!(await registrarUso(s, estado, n))) return;
   await cargarUso();
   cargarInv(false);
 }
@@ -2130,7 +2119,7 @@ async function cargarOrdenes() {
     cont.querySelectorAll('.imprimir-orden').forEach((b) => b.addEventListener('click', () => {
       window.open('/api/ordenes/' + b.dataset.id + '/imprimir', '_blank');
     }));
-    cont.querySelectorAll('.confirmar-orden').forEach((b) => b.addEventListener('click', () => mostrarChecklist(parseInt(b.dataset.id))));
+    cont.querySelectorAll('.confirmar-orden').forEach((b) => b.addEventListener('click', () => mostrarChecklist(parseInt(b.dataset.id), cargarOrdenes)));
     cont.querySelectorAll('.cancelar-orden').forEach((b) => b.addEventListener('click', async () => {
       if (!confirm('¿Cancelar esta orden? Las sobras volverán a disponibles.')) return;
       const r = await API.cancelarOrden(parseInt(b.dataset.id));
@@ -2246,69 +2235,7 @@ function verOrdenColores(orden) {
   window.scrollTo(0, 0);
 }
 
-async function mostrarChecklist(ordenId) {
-  const orden = await API.orden(ordenId);
-  if (!orden) return toast('Orden no encontrada');
-  const datos = orden.datos;
-
-  // Normalizar a lista de planes: orden normal (datos.plan) o multi-color (datos.planes)
-  let planes = [];
-  if (datos && datos.multi_color && datos.planes) {
-    planes = datos.planes.map((pl) => ({ plan: pl.plan, color: pl.color || '' }));
-  } else if (datos && datos.plan) {
-    planes = [{ plan: datos.plan, color: '' }];
-  }
-  planes = planes.filter((p) => p.plan && p.plan.sobras_usadas);
-  if (!planes.length) return toast('Datos incompletos');
-
-  let html = '<div class="modal-scroll">';
-  planes.forEach((p) => {
-    const plan = p.plan;
-    const esTableros = plan.modo === 'tableros';
-    const sobrasInfo = plan.sobras_info || {};
-    if (p.color) html += '<div class="muted" style="margin:6px 0 2px"><b>🎨 ' + p.color + '</b></div>';
-    plan.sobras_usadas.forEach((su) => {
-      const info = sobrasInfo[su.sobra_id] || {};
-      const codigo = info.codigo || su.sobra_id;
-      const medida = Math.round(su.largo || 0) + ' × ' + Math.round(su.ancho || 0);
-      html += '<label class="fila-chk">' +
-        '<input type="checkbox" class="chk-sobra" data-tipo="' + (esTableros ? 'tablero' : 'sobra') + '"' +
-        ' value="' + parseInt(String(su.sobra_id).replace(/^S/, ''), 10) + '" checked>' +
-        (esTableros ? '🪵 ' : '') + '<b>' + codigo + '</b> — ' + medida + ' mm</label>';
-    });
-  });
-  html += '</div>';
-  html += '<div class="modal-acciones">' +
-    '<button id="btn-confirmar-corte">Confirmar corte realizado</button>' +
-    '<button id="btn-cancelar-chk" class="ghost">Cancelar</button></div>';
-
-  const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay';
-  const modal = document.createElement('div');
-  modal.className = 'modal-box';
-  modal.innerHTML = '<h3>✅ Confirmar corte — Orden N°' + ordenId + '</h3>' +
-    '<p class="muted" style="margin-bottom:10px">Marca las sobras/tableros que <b>sí</b> se usaron en este corte:</p>' +
-    html;
-  overlay.appendChild(modal);
-  document.body.appendChild(overlay);
-
-  document.getElementById('btn-confirmar-corte').addEventListener('click', async () => {
-    const checks = [...document.querySelectorAll('.chk-sobra:checked')];
-    if (!checks.length) { toast('Debes marcar al menos una sobra o tablero'); return; }
-    const sobrasConf = checks.filter((c) => c.dataset.tipo !== 'tablero').map((c) => parseInt(c.value));
-    const tablerosConf = checks.filter((c) => c.dataset.tipo === 'tablero').map((c) => parseInt(c.value));
-    const r = await API.confirmarOrden(ordenId, sobrasConf, tablerosConf);
-    if (r && r.ok) {
-      toast('Corte confirmado ✓');
-      overlay.remove();
-      cargarOrdenes();
-    } else {
-      toast((r && r.error) || 'Error al confirmar');
-    }
-  });
-  document.getElementById('btn-cancelar-chk').addEventListener('click', () => overlay.remove());
-  overlay.addEventListener('click', (e) => { if (e.target === overlay) overlay.remove(); });
-}
+// mostrarChecklist(ordenId, alConfirmar) vive en common.js (la usa también el móvil).
 
 async function cargarSobrasUtilizadas() {
   const cont = g('uti-lista');

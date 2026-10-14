@@ -9,17 +9,42 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <meta name="theme-color" content="#0f1115">
 </head>
-<body>
+<body class="movil">
 <header>
   <span>📋 Sobras</span>
   <button class="lk" id="salir">Salir</button>
 </header>
 
 <div class="wrap">
-  <!-- REGISTRAR SOBRA -->
+  <!-- INGRESO: libre o por sesión (lote con contador de etiquetas) -->
   <div id="sec-reg">
-    <div class="card">
-      <h2>Nueva sobra</h2>
+    <div class="m-seg" id="reg-modos">
+      <button id="modo-libre" class="active">Ingreso libre</button>
+      <button id="modo-sesion">Sesión de ingreso</button>
+    </div>
+
+    <!-- Sesión de ingreso: lista de sesiones o la sesión abierta -->
+    <div class="card hide" id="card-sesion">
+      <div id="sesion-sin">
+        <h2>Sesión de ingreso</h2>
+        <p class="muted">Ingresa tablas en lote: el sistema cuenta las etiquetas y avisa cuándo se llena cada hoja. La sesión queda guardada para retomarla o reimprimirla.</p>
+        <button class="m-ancho" id="sesion-nueva">+ Nueva sesión</button>
+        <h3 class="h3-sep">Sesiones registradas</h3>
+        <div id="sesion-lista"></div>
+      </div>
+      <div id="sesion-activa-box" class="hide">
+        <h2 id="sesion-titulo">Sesión</h2>
+        <div class="reglajes" id="sesion-contador"></div>
+        <div class="m-acciones">
+          <button class="ghost mini" id="sesion-imprimir">🏷️ Etiquetas</button>
+          <button class="ghost mini" id="sesion-cerrar">Cerrar sesión</button>
+          <button class="ghost mini" id="sesion-volver">← Sesiones</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" id="card-registro">
+      <h2 id="s-titulo">Nueva sobra</h2>
       <label for="material">Material</label><select id="material"></select>
       <div class="row">
         <div><label for="largo">Largo (mm)</label><input id="largo" type="number" inputmode="decimal"></div>
@@ -27,9 +52,9 @@
       </div>
       <p class="muted hide" id="veta-hint" style="margin:4px 0 0">🪵 Este material tiene veta — el Largo es el sentido de la textura.</p>
       <div class="row">
-        <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" value="1" min="1"></div>
+        <div><label for="cantidad">Cantidad</label><input id="cantidad" type="number" inputmode="numeric" value="1" min="1"></div>
         <div><label for="estado">Estado</label>
-          <select id="estado"><option value="disponible">Disponible</option><option value="bloqueada">Bloqueada</option></select></div>
+          <select id="estado"><option value="disponible">Disponible</option><option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option></select></div>
       </div>
       <label style="margin-top:12px"><input type="checkbox" id="por_refilar" style="width:auto;margin-right:6px">Necesita refilado</label>
       <div id="refilado-box" class="refilado-box hide">
@@ -65,41 +90,139 @@
       </div>
       <label for="nota_estado">Nota (golpes, fallas)</label><input id="nota_estado">
       <label for="ubicacion">Ubicación</label><input id="ubicacion">
-      <button style="width:100%;margin-top:14px" id="guardar">Guardar sobra</button>
+      <button class="m-ancho" style="margin-top:14px" id="guardar">Guardar sobra</button>
+      <button class="ghost m-ancho hide" style="margin-top:8px" id="s-cancelar">Cancelar edición</button>
+    </div>
+
+    <!-- Tablas ingresadas en la sesión abierta -->
+    <div class="card hide" id="card-ses-tablas">
+      <h2>Tablas de esta sesión</h2>
+      <div id="sesion-tablas"></div>
     </div>
   </div>
 
-  <!-- INVENTARIO DE SOBRAS -->
-  <div id="sec-inv" class="hide">
+  <!-- REGISTRAR USO: buscar sobras y marcarlas como utilizadas o reservadas (o liberarlas) -->
+  <div id="sec-uso" class="hide">
     <div class="card">
+      <h2>Registrar uso</h2>
+      <p class="muted" style="margin-top:0">Busca la sobra que usaste o vas a usar y cambia su estado. Si tiene varias piezas iguales, elige cuántas.</p>
+      <label for="uso-buscar">Buscar</label>
+      <input id="uso-buscar" type="search" enterkeyhint="search" autocomplete="off" placeholder="Código (SPA0012), color o medida (600x400)">
+      <div class="row">
+        <div><label for="uso-material">Material</label><select id="uso-material"><option value="">Todos</option></select></div>
+        <div><label for="uso-estado">Mostrar</label>
+          <select id="uso-estado"><option value="">Todas</option><option value="disponible">Disponibles</option>
+            <option value="reservada">Reservadas</option></select></div>
+      </div>
+      <div id="uso-lista" class="m-lista"></div>
+      <p class="muted" id="uso-pie"></p>
+    </div>
+  </div>
+
+  <!-- SOBRAS: inventario (sin utilizadas) y utilizadas -->
+  <div id="sec-inv" class="hide">
+    <div class="m-seg">
+      <button id="inv-ver-inv" class="active">Inventario</button>
+      <button id="inv-ver-uti">Utilizadas</button>
+    </div>
+    <div class="card" id="card-inv">
       <h2>Sobras</h2>
+      <input id="f-buscar" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar: código, color o medida (600x400)">
       <div class="row">
         <div><label for="f-material">Material</label><select id="f-material"><option value="">Todos</option></select></div>
         <div><label for="f-estado">Estado</label><select id="f-estado">
           <option value="">Todos</option><option value="disponible">Disponible</option>
-          <option value="bloqueada">Bloqueada</option></select></div>
+          <option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option></select></div>
       </div>
-      <div style="display:flex;gap:8px;align-items:center;margin-top:10px">
-        <input id="et-num" type="number" value="20" min="1" style="width:80px">
-        <button class="ghost mini" id="et-ultimas" style="flex:1">🏷️ Imprimir últimas</button>
+      <p class="muted sob-nota-util">Las utilizadas no aparecen aquí: están en la pestaña Utilizadas.</p>
+      <div id="lista" class="m-lista"></div>
+      <button class="ghost m-ancho hide" id="inv-mas"></button>
+      <p class="muted" id="sob-total"></p>
+      <div class="m-etiq">
+        <input id="et-num" type="number" inputmode="numeric" value="20" min="1" aria-label="Cantidad de etiquetas">
+        <button class="ghost mini" id="et-ultimas">🏷️ Etiquetas de las últimas</button>
       </div>
-      <div id="lista" style="margin-top:10px"></div>
+    </div>
+    <div class="card hide" id="card-uti">
+      <h2>Sobras utilizadas</h2>
+      <p class="muted" style="margin-top:0">Usadas en cortes confirmados o registradas en Registrar uso. Puedes reactivarlas.</p>
+      <input id="uti-buscar" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar: código, color o medida">
+      <div id="uti-lista" class="m-lista"></div>
+      <button class="ghost m-ancho hide" id="uti-mas"></button>
     </div>
   </div>
 
   <!-- TABLEROS COMPLETOS -->
   <div id="sec-tab" class="hide">
+    <button class="m-ancho" id="t-nuevo">+ Registrar tablero</button>
+    <div class="card hide" id="card-t-form">
+      <h2 id="t-titulo">Registrar tablero</h2>
+      <label for="t-material">Material</label><select id="t-material"></select>
+      <label class="lbl-chk" style="margin-top:12px"><input type="checkbox" id="t-completa">Medida completa del tablero (estándar del material)</label>
+      <div class="row">
+        <div><label for="t-largo">Largo (mm)</label><input id="t-largo" type="number" inputmode="decimal"></div>
+        <div><label for="t-ancho">Ancho (mm)</label><input id="t-ancho" type="number" inputmode="decimal"></div>
+      </div>
+      <div class="row">
+        <div><label for="t-cantidad">Cantidad</label><input id="t-cantidad" type="number" inputmode="numeric" value="1" min="1"></div>
+        <div><label for="t-estado">Estado</label>
+          <select id="t-estado"><option value="disponible">Disponible</option><option value="reservada">Reservada</option><option value="bloqueada">Bloqueada</option><option value="utilizada">Utilizada</option></select></div>
+      </div>
+      <label for="t-ubicacion">Ubicación</label><input id="t-ubicacion">
+      <label for="t-notas">Notas</label><input id="t-notas">
+      <button class="m-ancho" style="margin-top:14px" id="t-guardar">Guardar tablero</button>
+      <button class="ghost m-ancho" style="margin-top:8px" id="t-cancelar">Cancelar</button>
+    </div>
     <div class="card">
       <h2>Tableros completos</h2>
-      <div id="t-lista"></div>
+      <input id="t-buscar" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar: código, color o medida">
+      <label for="t-f-estado">Estado</label>
+      <select id="t-f-estado"><option value="">En inventario (sin utilizados)</option><option value="disponible">Disponible</option>
+        <option value="reservada">Reservado</option><option value="bloqueada">Bloqueado</option><option value="utilizada">Utilizados</option></select>
+      <div id="t-lista" class="m-lista"></div>
+      <p class="muted" id="tab-total"></p>
+    </div>
+  </div>
+
+  <!-- MÁS: órdenes de corte, resumen del inventario, proyectos y versión de escritorio -->
+  <div id="sec-mas" class="hide">
+    <div class="m-seg">
+      <button id="mas-ver-ord" class="active">Órdenes</button>
+      <button id="mas-ver-res">Resumen</button>
+      <button id="mas-ver-pro">Proyectos</button>
+    </div>
+    <div class="card" id="card-ord">
+      <h2>Órdenes de corte</h2>
+      <p class="muted" style="margin-top:0">Al confirmar un corte, las sobras y tableros que se usaron pasan a utilizados. Las órdenes se crean desde la computadora (Cortes).</p>
+      <select id="ord-filtro" aria-label="Órdenes a mostrar"><option value="pendiente">Pendientes</option><option value="">Todas</option></select>
+      <div id="ord-lista" class="m-lista"></div>
+    </div>
+    <div class="card hide" id="card-res">
+      <h2>Resumen del inventario</h2>
+      <div id="res-total" class="reglajes"></div>
+      <div id="res-lista" class="m-lista"></div>
+      <p class="muted" id="res-util"></p>
+    </div>
+    <div class="card hide" id="card-pro">
+      <h2>Proyectos</h2>
+      <p class="muted" style="margin-top:0">Consulta y cotización para el cliente. Los proyectos se crean y editan desde la computadora.</p>
+      <input id="pro-buscar" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar: proyecto o cliente">
+      <div id="pro-lista" class="m-lista"></div>
+    </div>
+    <div class="card">
+      <h2>Versión de escritorio</h2>
+      <p class="muted" style="margin-top:0">La optimización de cortes, los muebles, materiales y marcas, y la edición de proyectos y cotizaciones están pensadas para pantalla grande. Si las necesitas desde el celular, abre la versión completa (para volver, toca «📱 Móvil» arriba).</p>
+      <a class="m-boton" href="/?vista=escritorio">🖥️ Abrir versión de escritorio</a>
     </div>
   </div>
 </div>
 
 <nav class="bottomnav">
-  <button id="nav-reg" class="active">➕ Sobra</button>
-  <button id="nav-inv">📦 Sobras</button>
-  <button id="nav-tab">🪵 Tableros</button>
+  <button id="nav-reg" class="active"><span class="m-ico">➕</span>Ingreso</button>
+  <button id="nav-uso"><span class="m-ico">✅</span>Uso</button>
+  <button id="nav-inv"><span class="m-ico">📦</span>Sobras</button>
+  <button id="nav-tab"><span class="m-ico">🪵</span>Tableros</button>
+  <button id="nav-mas"><span class="m-ico">☰</span>Más</button>
 </nav>
 
 <script src="/js/common.js"></script>
