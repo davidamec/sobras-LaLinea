@@ -3,7 +3,7 @@
 // Las llamadas a /api y /auth siempre van a la red (datos frescos).
 const CACHE = 'sobras-v2';
 const SHELL = [
-  '/css/style.css', '/css/funcional.css', '/js/common.js', '/js/mobile.js',
+  '/css/style.css', '/css/funcional.css', '/js/common.js', '/js/registro-trabajos.js', '/js/mobile.js',
   '/js/desktop.js', '/js/desktop-colores.js', '/js/desktop-proyectos.js',
   '/js/login.js', '/manifest.webmanifest',
   '/img/icon-192.png', '/img/icon-512.png',

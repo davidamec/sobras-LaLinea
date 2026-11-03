@@ -190,6 +190,7 @@
       <button id="mas-ver-ord" class="active">Órdenes</button>
       <button id="mas-ver-res">Resumen</button>
       <button id="mas-ver-pro">Proyectos</button>
+      <button id="mas-ver-rt">Registro</button>
     </div>
     <div class="card" id="card-ord">
       <h2>Órdenes de corte</h2>
@@ -205,9 +206,20 @@
     </div>
     <div class="card hide" id="card-pro">
       <h2>Proyectos</h2>
-      <p class="muted" style="margin-top:0">Consulta y cotización para el cliente. Los proyectos se crean y editan desde la computadora.</p>
+      <p class="muted" style="margin-top:0">Consulta, cotización para el cliente y registro del trabajo (cobrado, notas y fotos). Los proyectos se crean y editan desde la computadora.</p>
       <input id="pro-buscar" type="search" enterkeyhint="search" autocomplete="off" placeholder="Buscar: proyecto o cliente">
       <div id="pro-lista" class="m-lista"></div>
+    </div>
+    <div class="card hide" id="card-rt">
+      <h2>Registro de trabajos</h2>
+      <p class="muted" style="margin-top:0">Trabajos culminados y cobrados, contados en el mes de su fecha de cobro (precio final con IVA). Se marcan en Proyectos → «📒 Registro».</p>
+      <div class="row">
+        <div><label for="rt-anio">Año</label><select id="rt-anio"></select></div>
+        <div><label for="rt-mes">Mes</label><select id="rt-mes"></select></div>
+      </div>
+      <div class="reglajes" id="rt-total"></div>
+      <div id="rt-meses" class="m-lista"></div>
+      <div id="rt-lista"></div>
     </div>
     <div class="card">
       <h2>Versión de escritorio</h2>
@@ -226,6 +238,7 @@
 </nav>
 
 <script src="/js/common.js"></script>
+<script src="/js/registro-trabajos.js"></script>
 <script src="/js/mobile.js"></script>
 </body>
 </html>

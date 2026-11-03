@@ -20,6 +20,7 @@ let proPrecioFinal = null;                         // precio final negociado (co
 let proCot = { numero: null, fecha: null, tiempo_entrega: '', condiciones: '' }; // cotización del proyecto abierto
 let proArchivos = [];                              // archivos del despiece del proyecto abierto (se suben al momento)
 let proQc = { checks: {}, notas: '' };             // control de calidad del despiece (uno por proyecto)
+let proRegistro = null;                            // registro del proyecto abierto (cobrado, notas, fotos; se guarda al momento)
 let proCfg = { tarifa_dia: 25, iva_pct: 15, ganancia_pct: {} }; // Proyectos → Ajustes (para proyectos nuevos)
 let proSucio = false;                              // cambios sin guardar en el editor
 
@@ -70,28 +71,8 @@ function proBotonMini(txt, cls, titulo, fn) {
   b.addEventListener('click', fn);
   return b;
 }
-// Reduce la foto en el navegador (máx `max` px, JPEG) para que pese poco.
-function proReducirFoto(file, max = 400) {
-  return new Promise((resolve, reject) => {
-    const fr = new FileReader();
-    fr.onerror = () => reject(new Error('No se pudo leer el archivo'));
-    fr.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('El archivo no es una imagen'));
-      img.onload = () => {
-        const k = Math.min(1, max / Math.max(img.width, img.height));
-        const cv = document.createElement('canvas');
-        cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k));
-        const ctx = cv.getContext('2d');
-        ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height); // fondo blanco para PNG transparentes
-        ctx.drawImage(img, 0, 0, cv.width, cv.height);
-        resolve(cv.toDataURL('image/jpeg', 0.85));
-      };
-      img.src = fr.result;
-    };
-    fr.readAsDataURL(file);
-  });
-}
+// Reduce la foto en el navegador (máx `max` px, JPEG) para que pese poco (reducirFoto está en common.js).
+const proReducirFoto = (file, max = 400) => reducirFoto(file, max);
 // ---- Editor de texto (Quill, licencia BSD-3): se carga solo cuando se necesita ----
 let proQuillCarga = null;
 function proCargarQuill() {
@@ -140,15 +121,16 @@ async function proCargarCfg() {
 function proVerSub(sub) {
   proSub = sub;
   const vista = (sub === 'herrajes' || sub === 'electricos') ? 'catalogo' : sub;
-  ['proyectos', 'clientes', 'catalogo', 'ajustes'].forEach((v) => g('sub-pro-' + v + '-view').classList.toggle('hide', v !== vista));
-  ['proyectos', 'clientes', 'herrajes', 'electricos', 'ajustes'].forEach((s) => g('sub-pro-' + s).classList.toggle('active', s === sub));
+  ['proyectos', 'registro', 'clientes', 'catalogo', 'ajustes'].forEach((v) => g('sub-pro-' + v + '-view').classList.toggle('hide', v !== vista));
+  ['proyectos', 'registro', 'clientes', 'herrajes', 'electricos', 'ajustes'].forEach((s) => g('sub-pro-' + s).classList.toggle('active', s === sub));
   if (sub === 'proyectos') { proCargarLista(); proRefrescarAjustes(); }
+  if (sub === 'registro') rtCargar();
   if (sub === 'clientes') cliCargar();
   if (sub === 'herrajes') insIniciar('herraje');
   if (sub === 'electricos') insIniciar('electrico');
   if (sub === 'ajustes') proAjCargar();
 }
-['proyectos', 'clientes', 'herrajes', 'electricos', 'ajustes'].forEach((s) => g('sub-pro-' + s).addEventListener('click', () => proVerSub(s)));
+['proyectos', 'registro', 'clientes', 'herrajes', 'electricos', 'ajustes'].forEach((s) => g('sub-pro-' + s).addEventListener('click', () => proVerSub(s)));
 function iniciarProyectos() { proVerSub(proSub); }
 
 // =====================================================================
@@ -410,7 +392,7 @@ function proRenderLista() {
   const tb = g('pro-lista'); tb.textContent = '';
   if (!lista.length) {
     const tr = proEl('tr'); const td = proEl('td', 'muted', q ? 'Nada coincide con la búsqueda.' : 'Aún no hay proyectos. Crea el primero con «+ Nuevo proyecto».');
-    td.colSpan = 7; tr.appendChild(td); tb.appendChild(tr);
+    td.colSpan = 8; tr.appendChild(td); tb.appendChild(tr);
     g('pro-lista-pie').textContent = ''; return;
   }
   lista.forEach((p) => {
@@ -438,9 +420,19 @@ function proRenderLista() {
     const f = p.totales.final; // con precio negociado, si lo hay
     const tdT = proEl('td', 'pro-num', fmtMoneda(f.total));
     if (f.negociado) { tdT.title = 'Precio final negociado (calculado: ' + fmtMoneda(p.totales.total) + ')'; tdT.appendChild(proEl('span', 'pro-tag', ' final')); }
+    // Culminado y cobrado: se marca aquí mismo (fecha de hoy; se cambia en la hoja 📒 Registro o en Registro de trabajos).
+    const tdC = proEl('td', 'pro-cobrado');
+    const chk = proEl('input'); chk.type = 'checkbox'; chk.checked = !!p.cobrado_fecha;
+    chk.title = p.cobrado_fecha ? 'Cobrado el ' + proFecha(p.cobrado_fecha) : 'Marcar como culminado y cobrado (hoy)';
+    chk.setAttribute('aria-label', 'Culminado y cobrado: ' + p.nombre);
+    chk.addEventListener('change', async () => {
+      if (await RT.marcarCobrado(p, chk.checked)) proRegistroCambio(p); else chk.checked = !!p.cobrado_fecha;
+    });
+    tdC.appendChild(chk);
+    if (p.cobrado_fecha) tdC.appendChild(proEl('span', 'pro-cobrado-f', proFecha(p.cobrado_fecha)));
     tr.append(proEl('td', null, proFecha(p.fecha)), tdN, proEl('td', null, p.cliente_nombre),
       proEl('td', 'pro-num', fmtMoneda(p.totales.costo)), proEl('td', 'pro-num' + (f.ganancia < 0 ? ' pro-negativo' : ''), proMoneda(f.ganancia)),
-      tdT, tdB);
+      tdT, tdC, tdB);
     tb.appendChild(tr);
   });
   const suma = (fn) => fmtMoneda(proR2(lista.reduce((a, p) => a + fn(p.totales), 0)));
@@ -491,6 +483,7 @@ async function proNuevo(clienteId) {
   proCot = { numero: null, fecha: null, tiempo_entrega: proCfg.cot_tiempo_entrega || '', condiciones: proCfg.cot_condiciones || '' };
   proArchivos = [];
   proQc = { checks: {}, notas: '' };
+  proRegistro = null;
   g('pro-nombre').value = '';
   g('pro-fecha').value = proHoy();
   proLlenarClientes(clienteId || '');
@@ -504,14 +497,15 @@ async function proNuevo(clienteId) {
   proRenderLista();
   g('pro-nombre').focus({ preventScroll: true });
 }
-async function proAbrir(id) {
+// tab: pestaña a mostrar (ver proIrA); por defecto la de proCargarEnEditor.
+async function proAbrir(id, tab) {
   // Ya abierto: solo mostrarlo (recargarlo descartaría los cambios sin guardar).
-  if (proEditId === id && !g('pro-editor').classList.contains('hide')) { proMostrarEditor(); return; }
+  if (proEditId === id && !g('pro-editor').classList.contains('hide')) { if (tab != null) proIrA(tab); proMostrarEditor(); return; }
   if (!proPuedeDescartar()) return;
   await proPrepararEditor();
   const p = await API.proyecto(id);
   if (!p || p.error) { toast((p && p.error) || 'No se pudo abrir el proyecto'); return; }
-  proCargarEnEditor(p);
+  proCargarEnEditor(p, tab);
   proMostrarEditor();
 }
 // tab: pestaña a mostrar (índice de mueble o -1 = Resumen). Por defecto: Resumen si hay varios muebles.
@@ -545,6 +539,8 @@ function proCargarEnEditor(p, tab) {
   }));
   proArchivos = p.archivos || [];
   proQc = { checks: { ...(p.qc_checks || {}) }, notas: p.qc_notas || '' };
+  proRegistro = { id: p.id, nombre: p.nombre, cliente_nombre: p.cliente_nombre, totales: p.totales,
+    cobrado_fecha: p.cobrado_fecha, registro_notas: p.registro_notas, fotos: p.fotos || [] };
   g('pro-titulo').textContent = 'Editar proyecto — ' + p.cliente_nombre;
   g('pro-guardar').textContent = 'Guardar cambios';
   g('pro-actualizar-precios').classList.remove('hide');
@@ -578,22 +574,26 @@ function proRenderHojas() {
   bar.appendChild(hoja('📄 Cotización', -2, 'pro-hoja-res'));
   const qc = proQcAvance();
   bar.appendChild(hoja('✅ Control ' + qc.hechos + '/' + qc.total, -3, 'pro-hoja-res' + (qc.total && qc.hechos >= qc.total ? ' pro-hoja-ok' : '')));
+  const cobrado = proRegistro && proRegistro.cobrado_fecha;
+  bar.appendChild(hoja('📒 Registro' + (cobrado ? ' ✓' : ''), -4, 'pro-hoja-res' + (cobrado ? ' pro-hoja-ok' : '')));
   proMuebles.forEach((m, i) => bar.appendChild(hoja(m.nombre.trim() || 'Mueble ' + (i + 1), i)));
   const mas = proEl('button', 'pro-hoja pro-hoja-mas', '+ Mueble');
   mas.type = 'button'; mas.title = 'Agregar otro mueble al proyecto';
   mas.addEventListener('click', proNuevoMueble);
   bar.appendChild(mas);
 }
-// Muestra una pestaña: índice de mueble, -1 = Resumen, -2 = Cotización, -3 = Control de calidad.
+// Muestra una pestaña: índice de mueble, -1 = Resumen, -2 = Cotización, -3 = Control de calidad, -4 = Registro.
 function proIrA(idx) {
   proTab = idx;
   g('pro-vista-resumen').classList.toggle('hide', idx !== -1);
   g('pro-vista-cot').classList.toggle('hide', idx !== -2);
   g('pro-vista-qc').classList.toggle('hide', idx !== -3);
+  g('pro-vista-reg').classList.toggle('hide', idx !== -4);
   g('pro-vista-mueble').classList.toggle('hide', idx < 0);
   if (idx >= 0) proCargarMuebleEnVista();
   if (idx === -2) proRenderCot();
   if (idx === -3) proRenderQc();
+  if (idx === -4) proRenderRegistro();
   proRenderHojas();
   proRecalcular();
 }
@@ -1181,6 +1181,93 @@ g('pro-cliente-nuevo').addEventListener('click', () => {
     cerrar();
   });
 });
+
+// ---- Pestaña 📒 Registro del proyecto abierto: culminado y cobrado, notas y fotos (se guardan al momento) ----
+function proRenderRegistro() {
+  const cont = g('pro-reg-cuerpo'); cont.textContent = '';
+  if (!proEditId || !proRegistro) {
+    cont.appendChild(proEl('p', 'pro-aviso', 'Guarda el proyecto primero para registrar el cobro, las notas y las fotos del trabajo.'));
+    return;
+  }
+  cont.appendChild(RT.tarjeta(proRegistro, { cabecera: false, alCambiar: proRegistroCambio }));
+}
+// El registro de un proyecto cambió (en la lista, en la hoja 📒 Registro o en Registro de trabajos): se copia a las
+// demás vistas del mismo proyecto. Si cambió el cobro, se repintan la lista, las hojas y Registro de trabajos.
+function proRegistroCambio(p, que = 'cobro') {
+  const copiar = (x) => { x.cobrado_fecha = p.cobrado_fecha; x.registro_notas = p.registro_notas; x.fotos = (p.fotos || []).slice(); };
+  [...proLista, ...rtLista].forEach((x) => { if (x.id === p.id && x !== p) copiar(x); });
+  if (proRegistro && proRegistro.id === p.id && proRegistro !== p) { copiar(proRegistro); if (proTab === -4) proRenderRegistro(); }
+  if (que !== 'cobro') return;
+  proRenderHojas();
+  proRenderLista();
+  if (proSub === 'registro') rtRender();
+}
+
+// =====================================================================
+// REGISTRO DE TRABAJOS: lo cobrado en cada mes (con la ganancia) y, por trabajo, fecha de cobro, notas y fotos
+// =====================================================================
+let rtLista = [];                     // proyectos (con su registro)
+let rtAnio = new Date().getFullYear();
+let rtMes = null;                     // mes elegido (1–12) o null = todo el año
+async function rtCargar() {
+  const r = await API.proyectos();
+  rtLista = Array.isArray(r) ? r : [];
+  rtRender();
+}
+function rtRender() {
+  const anios = RT.anios(rtLista);
+  if (!anios.includes(rtAnio)) rtAnio = anios[0];
+  const sel = g('rt-anio'); sel.textContent = '';
+  anios.forEach((a) => sel.appendChild(proOpt(a, String(a), a === rtAnio)));
+  const { meses, anual } = RT.resumen(rtLista, rtAnio);
+  const ahora = new Date();
+  const mesActual = ahora.getFullYear() === rtAnio ? ahora.getMonth() + 1 : 0;
+  const fila = (x, tit, cls) => {
+    const tr = proEl('tr', cls);
+    const v = (txt) => (x.trabajos ? txt : '—');
+    tr.append(proEl('td', null, tit), proEl('td', 'pro-num', v(String(x.trabajos))),
+      ...['total', 'iva', 'subtotal', 'costo'].map((k) => proEl('td', 'pro-num', v(fmtMoneda(x[k])))),
+      proEl('td', 'pro-num' + (x.ganancia < 0 ? ' pro-negativo' : ''), v(proMoneda(x.ganancia))),
+      proEl('td', 'pro-num', v(proCant(x.margen) + '%')));
+    return tr;
+  };
+  const tb = g('rt-meses'); tb.textContent = '';
+  meses.forEach((x) => {
+    const cls = [x.trabajos ? 'rt-mes-con' : 'rt-mes-vacio', x.mes === rtMes ? 'pro-sel' : '', x.mes === mesActual ? 'rt-mes-actual' : ''];
+    const tr = fila(x, x.nombre + (x.mes === mesActual ? ' (este mes)' : ''), cls.filter(Boolean).join(' '));
+    if (x.trabajos) {
+      tr.title = rtMes === x.mes ? 'Ver todo el año' : 'Ver los trabajos de ' + x.nombre.toLowerCase();
+      tr.addEventListener('click', () => { rtMes = rtMes === x.mes ? null : x.mes; rtRender(); });
+    }
+    tb.appendChild(tr);
+  });
+  const tf = g('rt-anual'); tf.textContent = '';
+  tf.appendChild(fila(anual, 'Total ' + rtAnio, 'rt-total'));
+  rtRenderLista();
+}
+function rtRenderLista() {
+  const q = g('rt-buscar').value.trim().toLowerCase();
+  const lista = RT.cobrados(rtLista, rtAnio, rtMes).filter((p) => !q || (p.nombre + ' ' + p.cliente_nombre).toLowerCase().includes(q));
+  g('rt-lista-tit').textContent = rtMes ? 'Trabajos de ' + RT.MESES[rtMes - 1].toLowerCase() + ' ' + rtAnio : 'Trabajos realizados en ' + rtAnio;
+  g('rt-todo').classList.toggle('hide', !rtMes);
+  const cont = g('rt-lista'); cont.textContent = '';
+  if (!lista.length) {
+    cont.appendChild(proEl('p', 'muted', q ? 'Ningún trabajo coincide con la búsqueda.'
+      : 'Aún no hay trabajos cobrados en ' + (rtMes ? 'este mes' : rtAnio) + '. Márcalos con la casilla «Cobrado» de la lista de proyectos.'));
+    return;
+  }
+  const porMes = {};
+  lista.forEach((p) => { const m = Number(p.cobrado_fecha.slice(5, 7)); porMes[m] = (porMes[m] || 0) + 1; });
+  let mes = 0;
+  lista.forEach((p) => {
+    const m = Number(p.cobrado_fecha.slice(5, 7));
+    if (m !== mes) { mes = m; cont.appendChild(proEl('h3', 'pro-sec rt-mes-tit', RT.MESES[m - 1] + ' ' + rtAnio + ' · ' + porMes[m] + ' trabajo(s)')); }
+    cont.appendChild(RT.tarjeta(p, { abrir: () => proAbrir(p.id, -4), alCambiar: proRegistroCambio }));
+  });
+}
+g('rt-anio').addEventListener('change', () => { rtAnio = Number(g('rt-anio').value); rtMes = null; rtRender(); });
+g('rt-todo').addEventListener('click', () => { rtMes = null; rtRender(); });
+g('rt-buscar').addEventListener('input', rtRenderLista);
 
 // =====================================================================
 // AJUSTES de Proyectos: tarifa, IVA y % de ganancia que se copian a cada proyecto nuevo

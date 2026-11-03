@@ -15,7 +15,7 @@ const db = require('../db');
 const config = require('../config');
 const { proyectosConTotales } = require('../costos');
 const { limpiarHtml } = require('../html-seguro');
-const { guardarImagen, borrarImagen } = require('../imagenes');
+const { decodificarImagen, guardarImagen, borrarImagen } = require('../imagenes');
 const { cotizacionHtml } = require('../cotizacion-html');
 
 const router = express.Router();
@@ -24,6 +24,7 @@ const ah = (fn) => (req, res, next) => fn(req, res, next).catch(next);
 router.param('id', (req, res, next, id) => (/^\d+$/.test(id) ? next() : res.status(400).json({ error: 'Id inválido' })));
 router.param('mid', (req, res, next, id) => (/^\d+$/.test(id) ? next() : res.status(400).json({ error: 'Id inválido' })));
 router.param('aid', (req, res, next, id) => (/^\d+$/.test(id) ? next() : res.status(400).json({ error: 'Id inválido' })));
+router.param('fid', (req, res, next, id) => (/^\d+$/.test(id) ? next() : res.status(400).json({ error: 'Id inválido' })));
 
 // Archivos del despiece: volumen de Docker, NO se sirve como estático (se descargan con sesión).
 const DIR_DESPIECES = path.join(__dirname, '..', 'public', 'uploads', 'despieces');
@@ -31,6 +32,14 @@ const MAX_ARCHIVO_MB = 10;
 function borrarDespiece(archivo) {
   if (!archivo) return;
   try { fs.unlinkSync(path.join(DIR_DESPIECES, path.basename(archivo))); } catch (e) { /* no existía */ }
+}
+// Fotos del trabajo realizado (Registro de trabajos): mismo criterio, se ven solo con sesión.
+const DIR_TRABAJOS = path.join(__dirname, '..', 'public', 'uploads', 'trabajos');
+const MAX_FOTOS = 100; // por proyecto
+function borrarFotoTrabajo(f) {
+  [f.archivo, f.miniatura].filter(Boolean).forEach((a) => {
+    try { fs.unlinkSync(path.join(DIR_TRABAJOS, path.basename(a))); } catch (e) { /* no existía */ }
+  });
 }
 
 // Días de trabajo en pasos de medio día.
@@ -298,10 +307,12 @@ router.post('/:id/actualizar-precios', ah(async (req, res) => {
 router.delete('/:id', ah(async (req, res) => {
   const { rows: fotos } = await db.query('SELECT cot_foto FROM proyecto_muebles WHERE proyecto_id=$1 AND cot_foto IS NOT NULL', [req.params.id]);
   const { rows: archivos } = await db.query('SELECT archivo FROM proyecto_archivos WHERE proyecto_id=$1', [req.params.id]);
+  const { rows: fotosTrabajo } = await db.query('SELECT archivo, miniatura FROM proyecto_fotos WHERE proyecto_id=$1', [req.params.id]);
   const { rowCount } = await db.query('DELETE FROM proyectos WHERE id=$1', [req.params.id]);
   if (!rowCount) return res.status(404).json({ error: 'Proyecto no encontrado' });
   fotos.forEach((f) => borrarImagen('cotizaciones', f.cot_foto));
   archivos.forEach((a) => borrarDespiece(a.archivo));
+  fotosTrabajo.forEach(borrarFotoTrabajo);
   res.json({ ok: true });
 }));
 
@@ -370,6 +381,63 @@ router.delete('/archivos/:aid', ah(async (req, res) => {
   const { rows } = await db.query('DELETE FROM proyecto_archivos WHERE id=$1 RETURNING archivo', [req.params.aid]);
   if (!rows[0]) return res.status(404).json({ error: 'Archivo no encontrado' });
   borrarDespiece(rows[0].archivo);
+  res.json({ ok: true });
+}));
+
+// ---- Registro de trabajos: culminado y cobrado (fecha de cobro), notas y fotos del trabajo realizado ----
+// Se guarda al momento (no con el botón "Guardar" del editor), solo los campos enviados.
+const registroSchema = z.object({
+  cobrado_fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(), // null = no cobrado
+  registro_notas: z.string().max(5000).nullable().optional(),
+});
+router.put('/:id/registro', ah(async (req, res) => {
+  const p = registroSchema.safeParse(req.body);
+  if (!p.success) return res.status(400).json({ error: 'Revisa la fecha de cobro o las notas' });
+  const d = p.data;
+  const { rows } = await db.query(
+    `UPDATE proyectos SET
+       cobrado_fecha = CASE WHEN $2::boolean THEN $3::date ELSE cobrado_fecha END,
+       registro_notas = CASE WHEN $4::boolean THEN $5 ELSE registro_notas END
+     WHERE id=$1 RETURNING to_char(cobrado_fecha, 'YYYY-MM-DD') AS cobrado_fecha, registro_notas`,
+    [req.params.id, d.cobrado_fecha !== undefined, d.cobrado_fecha ?? null,
+      d.registro_notas !== undefined, (d.registro_notas || '').trim() || null]);
+  if (!rows[0]) return res.status(404).json({ error: 'Proyecto no encontrado' });
+  res.json(rows[0]);
+}));
+// POST /api/proyectos/:id/fotos { foto, mini } — data URLs JPEG/PNG (el navegador ya las reduce).
+router.post('/:id/fotos', ah(async (req, res) => {
+  const foto = decodificarImagen(req.body && req.body.foto, 1500);
+  if (foto.error) return res.status(400).json({ error: foto.error });
+  const mini = req.body && req.body.mini ? decodificarImagen(req.body.mini, 200) : null;
+  const { rows: cuenta } = await db.query(
+    'SELECT (SELECT COUNT(*) FROM proyecto_fotos WHERE proyecto_id=$1)::int AS n, EXISTS(SELECT 1 FROM proyectos WHERE id=$1) AS existe',
+    [req.params.id]);
+  if (!cuenta[0].existe) return res.status(404).json({ error: 'Proyecto no encontrado (guárdalo primero)' });
+  if (cuenta[0].n >= MAX_FOTOS) return res.status(400).json({ error: 'Máximo ' + MAX_FOTOS + ' fotos por proyecto' });
+  const base = `trabajo_${req.params.id}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+  const archivo = base + '.' + foto.ext;
+  const miniatura = mini && !mini.error ? base + '_mini.' + mini.ext : null;
+  fs.mkdirSync(DIR_TRABAJOS, { recursive: true });
+  fs.writeFileSync(path.join(DIR_TRABAJOS, archivo), foto.buf);
+  if (miniatura) fs.writeFileSync(path.join(DIR_TRABAJOS, miniatura), mini.buf);
+  const { rows } = await db.query(
+    'INSERT INTO proyecto_fotos (proyecto_id, archivo, miniatura) VALUES ($1,$2,$3) RETURNING id', [req.params.id, archivo, miniatura]);
+  res.json({ id: rows[0].id });
+}));
+// GET /api/proyectos/fotos/:fid[?mini=1] — la imagen (solo con sesión; no cambia, se puede cachear).
+router.get('/fotos/:fid', ah(async (req, res) => {
+  const { rows } = await db.query('SELECT archivo, miniatura FROM proyecto_fotos WHERE id=$1', [req.params.fid]);
+  if (!rows[0]) return res.status(404).json({ error: 'Foto no encontrada' });
+  const archivo = path.basename((req.query.mini && rows[0].miniatura) || rows[0].archivo);
+  res.set('Cache-Control', 'private, max-age=604800');
+  res.sendFile(archivo, { root: DIR_TRABAJOS }, (err) => {
+    if (err && !res.headersSent) res.status(404).json({ error: 'La foto ya no está en el servidor' });
+  });
+}));
+router.delete('/fotos/:fid', ah(async (req, res) => {
+  const { rows } = await db.query('DELETE FROM proyecto_fotos WHERE id=$1 RETURNING archivo, miniatura', [req.params.fid]);
+  if (!rows[0]) return res.status(404).json({ error: 'Foto no encontrada' });
+  borrarFotoTrabajo(rows[0]);
   res.json({ ok: true });
 }));
 

@@ -77,6 +77,8 @@ app.use(session({
 const loginLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
 const apiLimiter = rateLimit({
   windowMs: 60 * 1000, max: 120, standardHeaders: true, legacyHeaders: false,
+  // Las fotos del Registro de trabajos no cuentan (una lista carga muchas miniaturas); igual piden sesión.
+  skip: (req) => req.method === 'GET' && /^\/proyectos\/fotos\/\d+$/.test(req.path),
   handler: (req, res) => res.status(429).json({ error: 'Demasiadas peticiones, espera un momento' }),
 });
 

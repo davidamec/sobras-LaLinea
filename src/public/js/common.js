@@ -259,6 +259,19 @@ window.API = {
     return r.json();
   },
   async borrarArchivoDespiece(aid) { const r = await fetch('/api/proyectos/archivos/' + aid, { method: 'DELETE' }); return r.json(); },
+  // ---- Registro de trabajos: culminado y cobrado, notas y fotos del trabajo realizado ----
+  // datos: { cobrado_fecha: 'YYYY-MM-DD' | null } y/o { registro_notas }. La foto se ve en /api/proyectos/fotos/:id.
+  async registroProyecto(id, datos) {
+    const r = await fetch('/api/proyectos/' + id + '/registro', { method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) });
+    return r.json();
+  },
+  async subirFotoTrabajo(id, foto, mini) {
+    const r = await fetch('/api/proyectos/' + id + '/fotos', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ foto, mini }) });
+    return r.json();
+  },
+  async borrarFotoTrabajo(fid) { const r = await fetch('/api/proyectos/fotos/' + fid, { method: 'DELETE' }); return r.json(); },
 };
 
 // Carga el ancho de sierra global al iniciar (lo usan refilado, optimizador y lista de corte).
@@ -400,6 +413,35 @@ window.leerFormSobra = function (g) {
     nota_estado: txt('nota_estado'),
     ubicacion: txt('ubicacion'),
   };
+};
+
+// ===== Fotos: se reducen en el navegador antes de subirlas (compartido escritorio/móvil) =====
+// Carga un archivo de imagen (FileReader: la CSP no permite blob:). Devuelve el <img> ya cargado.
+window.cargarImagen = function (file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onerror = () => reject(new Error('No se pudo leer el archivo'));
+    fr.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('El archivo no es una imagen'));
+      img.onload = () => resolve(img);
+      img.src = fr.result;
+    };
+    fr.readAsDataURL(file);
+  });
+};
+// JPEG de como máximo `max` px por lado (fondo blanco para PNG transparentes). Devuelve un data URL.
+window.imagenAJpeg = function (img, max, calidad = 0.85) {
+  const k = Math.min(1, max / Math.max(img.width, img.height));
+  const cv = document.createElement('canvas');
+  cv.width = Math.max(1, Math.round(img.width * k)); cv.height = Math.max(1, Math.round(img.height * k));
+  const ctx = cv.getContext('2d');
+  ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL('image/jpeg', calidad);
+};
+window.reducirFoto = async function (file, max = 400, calidad = 0.85) {
+  return imagenAJpeg(await cargarImagen(file), max, calidad);
 };
 
 window.validarSobra = function (s) {

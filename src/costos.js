@@ -152,14 +152,15 @@ function avanceQc(p) {
   return { hechos: ids.filter((id) => c[id]).length, total: ids.length };
 }
 
-// Proyectos (con nombre del cliente), sus muebles con totales y los totales del proyecto.
-// where/params filtran (ej: 'WHERE p.id=$1').
+// Proyectos (con nombre del cliente), sus muebles con totales, los totales del proyecto y su registro
+// (cobrado_fecha, registro_notas, fotos). where/params filtran (ej: 'WHERE p.id=$1').
 async function proyectosConTotales(where = '', params = []) {
   const { rows } = await db.query(
     `SELECT p.id, p.cliente_id, c.nombre AS cliente_nombre, p.nombre,
             to_char(p.fecha, 'YYYY-MM-DD') AS fecha, p.notas, p.tarifa_dia, p.iva_pct, p.ganancia_pct, p.precio_final,
             p.cot_numero, to_char(p.cot_fecha, 'YYYY-MM-DD') AS cot_fecha, p.cot_tiempo_entrega, p.cot_condiciones,
             p.qc_checks, p.qc_notas,
+            to_char(p.cobrado_fecha, 'YYYY-MM-DD') AS cobrado_fecha, p.registro_notas,
             p.created_at, p.updated_at
        FROM proyectos p
        JOIN clientes c ON c.id = p.cliente_id
@@ -182,10 +183,16 @@ async function proyectosConTotales(where = '', params = []) {
       ORDER BY m.orden, m.id`, [rows.map((p) => p.id)]);
   const porProyecto = {};
   for (const m of muebles) (porProyecto[m.proyecto_id] = porProyecto[m.proyecto_id] || []).push(m);
+  // Fotos del trabajo realizado (Registro de trabajos): solo ids; la imagen se pide a /api/proyectos/fotos/:id.
+  const { rows: fotos } = await db.query(
+    'SELECT id, proyecto_id FROM proyecto_fotos WHERE proyecto_id = ANY($1::int[]) ORDER BY id', [rows.map((p) => p.id)]);
+  const fotosDe = {};
+  for (const f of fotos) (fotosDe[f.proyecto_id] = fotosDe[f.proyecto_id] || []).push({ id: f.id });
   return rows.map((p) => {
     const ms = (porProyecto[p.id] || []).map((m) => ({ ...m, totales: totalesMueble(m, p) }));
     const totales = conPrecioFinal(sumarTotales(ms.map((m) => m.totales)), p);
-    return { ...p, muebles: ms, totales, cotizacion: preciosCotizacion(ms, totales, p.iva_pct), qc: avanceQc(p) };
+    return { ...p, muebles: ms, totales, cotizacion: preciosCotizacion(ms, totales, p.iva_pct), qc: avanceQc(p),
+      fotos: fotosDe[p.id] || [] };
   });
 }
 

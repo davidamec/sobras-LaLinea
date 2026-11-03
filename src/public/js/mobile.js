@@ -552,19 +552,19 @@ let tabTimer;
 g('t-buscar').addEventListener('input', () => { clearTimeout(tabTimer); tabTimer = setTimeout(renderTableros, 150); });
 g('t-f-estado').addEventListener('change', renderTableros);
 
-// ===== MÁS: órdenes de corte, resumen y proyectos =====
-let subMas = ['ord', 'res', 'pro'].includes(recordado('mas')) ? recordado('mas') : 'ord';
+// ===== MÁS: órdenes de corte, resumen, proyectos y registro de trabajos =====
+const SUBS_MAS = ['ord', 'res', 'pro', 'rt'];
+let subMas = SUBS_MAS.includes(recordado('mas')) ? recordado('mas') : 'ord';
 function verMas(s) {
   subMas = s; recordar('mas', s);
-  segmento(['mas-ver-ord', 'mas-ver-res', 'mas-ver-pro'], 'mas-ver-' + s);
-  g('card-ord').classList.toggle('hide', s !== 'ord');
-  g('card-res').classList.toggle('hide', s !== 'res');
-  g('card-pro').classList.toggle('hide', s !== 'pro');
+  segmento(SUBS_MAS.map((x) => 'mas-ver-' + x), 'mas-ver-' + s);
+  SUBS_MAS.forEach((x) => g('card-' + x).classList.toggle('hide', s !== x));
   if (s === 'ord') cargarOrdenes();
   if (s === 'res') cargarResumen();
   if (s === 'pro') cargarProyectos();
+  if (s === 'rt') cargarRegistro();
 }
-['ord', 'res', 'pro'].forEach((s) => g('mas-ver-' + s).addEventListener('click', () => verMas(s)));
+SUBS_MAS.forEach((s) => g('mas-ver-' + s).addEventListener('click', () => verMas(s)));
 
 // ---- Órdenes de corte: ver (vista imprimible), confirmar el corte o cancelar ----
 async function cargarOrdenes() {
@@ -662,9 +662,12 @@ function renderProyectos() {
     top.append(el('b', null, p.nombre), el('b', 'm-med', fmtMoneda(p.totales.final.total)));
     const qc = p.qc && p.qc.hechos > 0 ? (p.qc.hechos >= p.qc.total ? '✓ despiece revisado' : 'control ' + p.qc.hechos + '/' + p.qc.total) : null;
     const acc = el('div', 'm-acciones');
-    acc.appendChild(boton(p.cot_numero ? '📄 Cotización N° ' + numCot(p.cot_numero) : '📄 Cotización', 'ghost mini', () => verCotizacion(p)));
+    acc.append(boton(p.cot_numero ? '📄 Cotización N° ' + numCot(p.cot_numero) : '📄 Cotización', 'ghost mini', () => verCotizacion(p)),
+      boton('📒 Registro' + (p.fotos.length ? ' (' + p.fotos.length + ' foto' + (p.fotos.length > 1 ? 's' : '') + ')' : ''), 'ghost mini', () => abrirRegistro(p)));
     const item = el('div', 'm-item');
-    item.append(top, el('div', 'm-meta', [p.cliente_nombre, fechaISO(p.fecha), p.muebles.length + ' mueble(s)', qc].filter(Boolean).join(' · ')), acc);
+    item.append(top, el('div', 'm-meta', [p.cliente_nombre, fechaISO(p.fecha), p.muebles.length + ' mueble(s)', qc].filter(Boolean).join(' · ')));
+    if (p.cobrado_fecha) item.appendChild(el('div', 'm-meta est-ok', '✓ Culminado y cobrado el ' + fechaISO(p.cobrado_fecha)));
+    item.appendChild(acc);
     cont.appendChild(item);
   });
 }
@@ -682,6 +685,73 @@ async function verCotizacion(p) {
 }
 let proTimer;
 g('pro-buscar').addEventListener('input', () => { clearTimeout(proTimer); proTimer = setTimeout(renderProyectos, 150); });
+
+// ---- Registro de un proyecto (culminado y cobrado, notas y fotos): panel a pantalla completa ----
+// El botón "atrás" del celular cierra el panel (se agrega un paso al historial al abrirlo).
+let panelRegistro = null;
+function abrirRegistro(p) {
+  if (panelRegistro) return;
+  const panel = el('div', 'rt-panel');
+  const cab = el('div', 'rt-panel-cab');
+  cab.append(el('b', null, '📒 ' + p.nombre), boton('✕ Cerrar', 'ghost mini', () => history.back()));
+  panel.append(cab, RT.tarjeta(p));
+  document.body.appendChild(panel);
+  panelRegistro = panel;
+  history.pushState({ panel: 'registro' }, '');
+}
+window.addEventListener('popstate', () => {
+  if (!panelRegistro) return;
+  panelRegistro.remove(); panelRegistro = null;
+  if (subMas === 'pro') renderProyectos();
+  if (subMas === 'rt') renderRegistro();
+});
+
+// ---- Registro de trabajos: lo cobrado por mes (con la ganancia) y los trabajos de cada mes ----
+let rtLista = [];
+let rtAnio = new Date().getFullYear();
+let rtMes = 0; // 0 = todo el año
+async function cargarRegistro() {
+  vacio(g('rt-lista'), 'Cargando…');
+  const lista = await API.proyectos();
+  rtLista = Array.isArray(lista) ? lista : [];
+  renderRegistro();
+}
+function renderRegistro() {
+  const anios = RT.anios(rtLista);
+  if (!anios.includes(rtAnio)) rtAnio = anios[0];
+  const selA = g('rt-anio'); selA.textContent = '';
+  anios.forEach((a) => selA.appendChild(new Option(String(a), a, false, a === rtAnio)));
+  const { meses, anual } = RT.resumen(rtLista, rtAnio);
+  const selM = g('rt-mes'); selM.textContent = '';
+  selM.appendChild(new Option('Todo el año', 0, false, !rtMes));
+  meses.forEach((m) => selM.appendChild(new Option(m.nombre + (m.trabajos ? ' (' + m.trabajos + ')' : ''), m.mes, false, m.mes === rtMes)));
+  const x = rtMes ? meses[rtMes - 1] : anual;
+  const caja = g('rt-total'); caja.textContent = '';
+  const gan = (v) => (v < 0 ? '−' + fmtMoneda(-v) : fmtMoneda(v));
+  caja.append(el('b', null, 'Cobrado ' + fmtMoneda(x.total) + ' · ' + x.trabajos + ' trabajo(s)'), el('br'),
+    el('span', 'muted', 'Ganancia ' + gan(x.ganancia) + ' (' + x.margen + '%) · IVA ' + fmtMoneda(x.iva) + ' · costo ' + fmtMoneda(x.costo)));
+  // Todo el año: un renglón por mes con trabajos (tocar para verlos). Un mes: sus trabajos.
+  const contM = g('rt-meses'); contM.textContent = '';
+  const contL = g('rt-lista'); contL.textContent = '';
+  if (!rtMes) {
+    const conTrabajos = meses.filter((m) => m.trabajos).reverse();
+    if (!conTrabajos.length) { vacio(contM, 'Aún no hay trabajos cobrados en ' + rtAnio + '.'); return; }
+    conTrabajos.forEach((m) => {
+      const top = el('div', 'm-fila');
+      top.append(el('b', null, m.nombre), el('b', 'm-med', fmtMoneda(m.total)));
+      const item = el('div', 'm-item rt-mes');
+      item.append(top, el('div', 'm-meta', m.trabajos + ' trabajo(s) · ganancia ' + gan(m.ganancia) + ' · IVA ' + fmtMoneda(m.iva)));
+      item.addEventListener('click', () => { rtMes = m.mes; renderRegistro(); window.scrollTo(0, 0); });
+      contM.appendChild(item);
+    });
+    return;
+  }
+  const lista = RT.cobrados(rtLista, rtAnio, rtMes);
+  if (!lista.length) { vacio(contL, 'No hay trabajos cobrados en ' + RT.MESES[rtMes - 1].toLowerCase() + '.'); return; }
+  lista.forEach((p) => contL.appendChild(RT.tarjeta(p, { alCambiar: (x, que) => { if (que === 'cobro') renderRegistro(); } })));
+}
+g('rt-anio').addEventListener('change', () => { rtAnio = Number(g('rt-anio').value); rtMes = 0; renderRegistro(); });
+g('rt-mes').addEventListener('change', () => { rtMes = Number(g('rt-mes').value); renderRegistro(); });
 
 // ===== Inicio: vuelve a la sección (y la sesión de ingreso abierta) donde se quedó =====
 (async () => {

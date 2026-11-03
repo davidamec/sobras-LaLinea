@@ -603,6 +603,7 @@
   <div id="sec-pro" class="hide">
     <div class="pro-subtabs">
       <button id="sub-pro-proyectos" class="sub active">📋 Proyectos</button>
+      <button id="sub-pro-registro" class="sub">📒 Registro de trabajos</button>
       <button id="sub-pro-clientes" class="sub">👤 Clientes</button>
       <button id="sub-pro-herrajes" class="sub">🔩 Herrajes</button>
       <button id="sub-pro-electricos" class="sub">💡 Eléctricos</button>
@@ -731,6 +732,12 @@
             </div>
             <div id="pro-qc-cuerpo"></div>
             </div><!-- fin pro-vista-qc -->
+
+            <!-- Registro del trabajo: culminado y cobrado (fecha de cobro), notas y fotos del trabajo realizado -->
+            <div id="pro-vista-reg" class="pro-hoja-cuerpo hide">
+            <p class="muted">Cuando el trabajo esté culminado y cobrado, márcalo: se contará en Registro de trabajos en el mes de la fecha de cobro, con el precio final del proyecto. Las notas y fotos se guardan al momento.</p>
+            <div id="pro-reg-cuerpo"></div>
+            </div><!-- fin pro-vista-reg -->
           </div>
 
           <div class="pro-resumen">
@@ -758,13 +765,33 @@
           <input id="pro-buscar" placeholder="Buscar por proyecto o cliente" autocomplete="off">
           <button id="pro-nuevo" type="button">+ Nuevo proyecto</button>
         </div>
-        <table><thead><tr><th>Fecha</th><th>Proyecto</th><th>Cliente</th><th class="pro-num">Costo</th><th class="pro-num">Ganancia</th><th class="pro-num">Total c/IVA</th><th></th></tr></thead>
+        <table><thead><tr><th>Fecha</th><th>Proyecto</th><th>Cliente</th><th class="pro-num">Costo</th><th class="pro-num">Ganancia</th><th class="pro-num">Total c/IVA</th><th class="pro-cobrado" title="Trabajo culminado y cobrado">Cobrado</th><th></th></tr></thead>
           <tbody id="pro-lista"></tbody></table>
         <p class="muted" id="pro-lista-pie"></p>
       </div>
     </div>
 
     <!-- Clientes: ficha + historial de trabajos -->
+    <div id="sub-pro-registro-view" class="hide">
+      <div class="card">
+        <h2>Cobrado por mes</h2>
+        <div class="pro-inline rt-barra">
+          <label for="rt-anio">Año</label><select id="rt-anio"></select>
+          <span class="muted">Trabajos marcados como «culminado y cobrado», en el mes de su fecha de cobro. Lo cobrado es el precio final del proyecto (el negociado o, si no hay, el calculado), con IVA. Haz clic en un mes para ver sus trabajos.</span>
+        </div>
+        <table class="rt-tabla"><thead><tr><th>Mes</th><th class="pro-num">Trabajos</th><th class="pro-num">Cobrado c/IVA</th><th class="pro-num">IVA</th><th class="pro-num">Sin IVA</th><th class="pro-num">Costo</th><th class="pro-num">Ganancia</th><th class="pro-num">Margen</th></tr></thead>
+          <tbody id="rt-meses"></tbody><tfoot id="rt-anual"></tfoot></table>
+      </div>
+      <div class="card">
+        <h2 id="rt-lista-tit">Trabajos realizados</h2>
+        <div class="pro-inline pro-barra">
+          <input id="rt-buscar" placeholder="Buscar por proyecto o cliente" autocomplete="off">
+          <button class="ghost mini hide" id="rt-todo" type="button">Ver todo el año</button>
+        </div>
+        <div id="rt-lista"></div>
+      </div>
+    </div>
+
     <div id="sub-pro-clientes-view" class="hide">
       <div class="grid2">
         <div class="card">
@@ -956,6 +983,7 @@
 </div>
 
 <script src="/js/common.js"></script>
+<script src="/js/registro-trabajos.js"></script>
 <script src="/js/desktop.js"></script>
 <script src="/js/desktop-colores.js"></script>
 <script src="/js/desktop-proyectos.js"></script>
